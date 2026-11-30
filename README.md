@@ -6,7 +6,7 @@
 - **Frontend:** 3 ứng dụng React + Vite: Sàn TMĐT & Kênh Người Bán, Quản trị, Kho vận WMS.
 - **CSDL:** PostgreSQL, mỗi service một database riêng.
 
-Toàn bộ logic nghiệp vụ, phân quyền, luồng trạng thái và danh mục API được mô tả trong **[LOGIC_HE_THONG_DO_AN_3.md](LOGIC_HE_THONG_DO_AN_3.md)**.
+Toàn bộ logic nghiệp vụ, phân quyền, luồng trạng thái và danh mục API được mô tả trong **[LOGIC_HE_THONG_DO_AN_3.md](LOGIC_HE_THONG_DO_AN_3.md)**, tài liệu tích hợp kiến trúc & CSDL tại **[TAI_LIEU_TICH_HOP_KIEN_TRUC_CSDL_HE_THONG.md](TAI_LIEU_TICH_HOP_KIEN_TRUC_CSDL_HE_THONG.md)** và chi tiết kiến trúc chuyển tiền / VietQR Webhook tại **[LOGIC_CHUYEN_TIEN_VIETQR_WEBHOOK.md](LOGIC_CHUYEN_TIEN_VIETQR_WEBHOOK.md)**.
 
 ---
 
@@ -106,7 +106,7 @@ Mỗi service có bộ unit test (JUnit 5 + Mockito, **không cần CSDL**) cho 
 | `identity-service` | Chống tự đăng ký/tự nâng quyền ADMIN, chỉ chính chủ sửa tài khoản, đổi mật khẩu cần mật khẩu cũ |
 | `order-service` | Giá lấy từ WMS, voucher 2 tầng & phân bổ giảm giá, hủy đơn nhả tồn/hoàn voucher, máy trạng thái & đồng bộ xuất kho WMS trước `DELIVERING`/`COMPLETED`, rollback thanh toán |
 | `wms-core-service` | Giữ chỗ tồn kho khi lập phiếu xuất, không nhập kho 2 lần, điều chỉnh kiểm kê nội bộ (`/inventory/add`), tách doanh thu B2B Kho Tổng & GMV Shop, hợp đồng cung ứng 7 bước (Admin → Shop ký → Chuyển kho → Thủ kho duyệt → NV xuất → Shop nhận) |
-| `payment-service` | Số tiền do server tính, IPN MoMo bắt buộc chữ ký, Crypto chờ Admin xác minh |
+| `payment-service` | Số tiền do server tính, IPN MoMo bắt buộc chữ ký, Ví CTUT Pay (nạp VietQR `NAP...`, P2P nguyên tử, trả đơn), Bank Webhook (SePay / Casso V2 / MacroDroid), Crypto chờ Admin xác minh |
 
 ```bash
 cd wms-ecommerce-system && ./mvnw test "-Dtest=!*ApplicationTests" "-Dsurefire.failIfNoSpecifiedTests=false"
@@ -132,7 +132,7 @@ Do-An-3/
 │   ├── identity-service/        # Tài khoản, đăng nhập, vai trò
 │   ├── wms-core-service/        # Kho, tồn kho, phiếu nhập/xuất, hợp đồng cung ứng, tài chính
 │   ├── order-service/           # Đặt hàng, tách đơn, voucher, giao vận
-│   ├── payment-service/         # MoMo, Crypto
+│   ├── payment-service/         # Ví CTUT Pay, VietQR + Bank Webhook, MoMo, Crypto
 │   ├── interaction-service/     # Bình luận, đánh giá
 │   └── Dockerfile               # Dockerfile dùng chung cho các service
 ├── ecommerce-frontend/          # Sàn TMĐT + Kênh Người Bán (/seller)
@@ -142,7 +142,9 @@ Do-An-3/
 ├── docker-compose.yml
 ├── start-frontends.bat          # Khởi động nhanh 3 Frontend (Windows)
 ├── .env.example                 # Mẫu biến môi trường (sao chép thành .env)
-└── LOGIC_HE_THONG_DO_AN_3.md    # Tài liệu logic hệ thống
+├── LOGIC_HE_THONG_DO_AN_3.md    # Tài liệu logic hệ thống
+├── LOGIC_CHUYEN_TIEN_VIETQR_WEBHOOK.md        # Logic chuyển tiền, Ví CTUT Pay & VietQR Webhook
+└── TAI_LIEU_TICH_HOP_KIEN_TRUC_CSDL_HE_THONG.md # Kiến trúc tích hợp, ERD, Use Case & Class Diagram
 ```
 
 ---

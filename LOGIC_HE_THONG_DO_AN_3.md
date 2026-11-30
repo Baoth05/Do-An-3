@@ -6,8 +6,9 @@
 > **Mô hình kiến trúc:** Microservices (Spring Boot 4.1 / Spring Cloud Gateway / Netflix Eureka) + 3 Web Frontend (React + Vite)  
 > **Cơ chế lưu trữ:** Database-per-service (5 cơ sở dữ liệu PostgreSQL độc lập)  
 > **Cổng truy cập tập trung:** API Gateway `http://localhost:8080`  
-> **Ngày cập nhật:** 27/11/2026 — đã đối chiếu với mã nguồn (bao gồm Ví tiền thật CTUT Pay, Hồ sơ & trang `/profile/edit`, mở rộng gian hàng & sản phẩm nhiều ảnh)
-> **Tài liệu tích hợp CSDL & Sơ đồ thiết kế (Use Case, Class Diagram, ERD, Data Dictionary):** xem [TAI_LIEU_TICH_HOP_KIEN_TRUC_CSDL_HE_THONG.md](TAI_LIEU_TICH_HOP_KIEN_TRUC_CSDL_HE_THONG.md)
+> **Ngày cập nhật:** 30/11/2026 — đã đối chiếu với mã nguồn (bao gồm Ví tiền thật CTUT Pay, VietQR `img.vietqr.io`, Webhook ngân hàng SePay / Casso V2 / MacroDroid & Ngrok)  
+> **Tài liệu tích hợp CSDL & Sơ đồ thiết kế (Use Case, Class Diagram, ERD, Data Dictionary):** xem [TAI_LIEU_TICH_HOP_KIEN_TRUC_CSDL_HE_THONG.md](TAI_LIEU_TICH_HOP_KIEN_TRUC_CSDL_HE_THONG.md)  
+> **Tài liệu chuyên sâu Logic Chuyển tiền, Ví CTUT Pay & VietQR Webhook:** xem [LOGIC_CHUYEN_TIEN_VIETQR_WEBHOOK.md](LOGIC_CHUYEN_TIEN_VIETQR_WEBHOOK.md)
 
 ---
 
@@ -330,20 +331,25 @@ Chủ shop chọn GHTK / GHN / Viettel Post khi bàn giao (`PUT /orders/{id}/shi
 ## 9. THANH TOÁN & CƠ CHẾ ROLLBACK TỰ ĐỘNG
 
 ### 9.1. Phương thức thanh toán
+*(Xem chi tiết kiến trúc, sơ đồ tuần tự và thuật toán bóc tách Webhook tại [LOGIC_CHUYEN_TIEN_VIETQR_WEBHOOK.md](LOGIC_CHUYEN_TIEN_VIETQR_WEBHOOK.md).)*
+
 1. **COD:** đơn `UNPAID`, chuyển `PAID` khi shop xác nhận giao thành công.
-2. **MoMo (V2 API, `captureWallet`):**
+2. **VietQR ngân hàng (`VIETQR` / `BANK_QR`):**
+   - `POST /payments/create` (`phuongThuc = "VIETQR"`) sinh giao dịch `VQR...`, tạo mã QR động qua `https://img.vietqr.io/image/...` kèm nội dung `DOAN CHECKOUTxxxxxxxx`.
+   - Giao diện `Checkout.jsx` tự polling `GET /payments/status/{maGiaoDichGoc}` mỗi **2 giây**; khi Webhook ngân hàng (`POST /payments/bank-webhook`) nhận đúng tiền và mã phiên → cập nhật `GiaoDichMoMo = SUCCESS` và đồng bộ đơn `ĐÃ THANH TOÁN` (`CONFIRMED`).
+3. **MoMo (V2 API, `captureWallet`):**
    - `POST /payments/create` nhận `maGiaoDichGoc` hoặc `donHangId`; **số tiền do server tính** từ tổng `tong_thanh_toan` của các đơn (không tin số tiền client gửi). Chỉ chủ đơn được tạo thanh toán; đơn đã thanh toán/đã hủy bị từ chối.
-   - Ký request bằng HMAC-SHA256; nếu không gọi được cổng MoMo thì trả mã QR chuyển khoản trực tiếp (VietQR).
+   - Ký request bằng HMAC-SHA256; nếu không gọi được cổng MoMo thì fallback sang mã VietQR trực tiếp.
    - **IPN** `POST /payments/momo-ipn`: bắt buộc có chữ ký hợp lệ và đúng `partnerCode`; số tiền IPN phải khớp số tiền đã lưu; chống xử lý lặp (idempotent).
-3. **Crypto (EVM/BSC):**
+4. **Crypto (EVM/BSC):**
    - `POST /payments/crypto/submit`: TxHash đúng định dạng `^0x[0-9a-fA-F]{64}$`, chưa từng dùng (chống replay); phiên checkout phải thuộc người gửi và chưa bị hủy.
    - Hệ thống **chưa kết nối node blockchain**, nên giao dịch lưu `PENDING` (chờ xác minh), đơn chuyển thanh toán `CHỜ XÁC MINH`. Admin đối soát trên explorer tại `/payments` (`admin-frontend`) rồi **xác nhận** (`/payments/crypto/{id}/confirm` → đơn `PAID`) hoặc **từ chối** (`/payments/crypto/{id}/reject` → rollback).
-4. **Ví Tiền Thật CTUT Pay (`CTUT_PAY` / `WALLET`):**
+5. **Ví Tiền Thật CTUT Pay (`CTUT_PAY` / `WALLET`):**
    - Mỗi tài khoản có bản ghi ví trong `payment_db` (`vi_dien_tu`, khởi tạo `0 đ`, khóa lạc quan `@Version`) và sổ cái biến động (`giao_dich_vi`).
-   - **Nạp tiền thật (`POST /payments/wallet/topup`):** hỗ trợ `BANK_QR` (sinh mã VietQR, trạng thái `PENDING` chờ Admin duyệt tại `/payments` qua `/payments/wallet/topup/{id}/confirm|reject`) hoặc `MOMO` (tự động cộng số dư khi nhận MoMo IPN hợp lệ).
-   - **Chuyển tiền trực tiếp P2P (`POST /payments/wallet/transfer`):** xác minh tài khoản nhận qua `identity-service`, kiểm tra số dư khả dụng, thực hiện trừ ví người gửi & cộng ví người nhận nguyên tử trong 1 transaction và ghi 2 bút toán `CHUYEN_DI` / `NHAN_TIEN`.
-   - **Thanh toán đơn hàng (`POST /payments/wallet/pay-order`):** server tự tính tổng `tong_thanh_toan` từ `order-service`, kiểm tra quyền sở hữu, trừ ví thật, ghi giao dịch `THANH_TOAN_DON` và cập nhật đơn sang `ĐÃ THANH TOÁN` (`CONFIRMED`).
-5. **Admin xác nhận thủ công** (`/payments/confirm-manual/{donHangId}`) khi đối soát chuyển khoản.
+   - **Nạp tiền thật (`POST /payments/wallet/topup`):** hỗ trợ `BANK_QR` (sinh mã `NAPxxxxxxxx`, nội dung `DOAN NAPxxxxxxxx`, ảnh VietQR qua `img.vietqr.io`) hoặc `MOMO` (`MOMO_WALLET_TOPUP`). Tự động cộng số dư sau 1–3 giây khi nhận Webhook hợp lệ tại `POST /payments/bank-webhook` (tương thích SePay `Authorization: Apikey`, Casso V2 `secure-token` + `data[]`, hoặc thông báo VCB/MoMo từ MacroDroid Android) hoặc MoMo IPN; đồng thời giữ luồng Admin duyệt/từ chối dự phòng tại `/payments`. Giao diện polling `GET /payments/wallet/topup/{maGiaoDich}` mỗi **2 giây** để thông báo kết quả tức thì.
+   - **Chuyển tiền trực tiếp P2P (`POST /payments/wallet/transfer`):** tra cứu trước họ tên người nhận qua `GET /payments/wallet/recipient?taiKhoan=` (`identity-service`), kiểm tra số dư khả dụng (`>= 1.000 đ`), trừ ví người gửi & cộng ví người nhận nguyên tử trong 1 transaction (`@Version`) và ghi cặp bút toán `CK-xxxxxxxx-OUT` (`CHUYEN_DI`) / `CK-xxxxxxxx-IN` (`NHAN_TIEN`).
+   - **Thanh toán đơn hàng (`POST /payments/wallet/pay-order`):** server tự tính tổng `tong_thanh_toan` từ `order-service`, kiểm tra quyền sở hữu, trừ ví thật, ghi giao dịch `TT-xxxxxxxx` (`THANH_TOAN_DON`) và cập nhật đơn sang `ĐÃ THANH TOÁN` (`CONFIRMED`).
+6. **Admin xác nhận thủ công** (`/payments/confirm-manual/{donHangId}`) khi đối soát chuyển khoản.
 
 ### 9.2. Thanh toán gộp theo phiên
 Một lần thanh toán cho `maGiaoDichGoc` cập nhật trạng thái **tất cả** đơn con của phiên. Chỉ payment-service (gọi nội bộ) hoặc Admin được đổi trạng thái thanh toán.
@@ -493,11 +499,14 @@ Tất cả gọi qua Gateway `:8080`. Các API của wms-core cũng gọi đư�
 ### 13.4. payment-service
 | Method | Endpoint | Mục đích | Quyền |
 |:---:|---|---|---|
-| POST | `/payments/create` | Tạo thanh toán MoMo / QR | Chính chủ đơn |
+| POST | `/payments/create` | Tạo thanh toán MoMo / VietQR (`VIETQR` / `MOMO`) | Chính chủ đơn |
 | POST | `/payments/momo-ipn` | Webhook kết quả MoMo (bắt buộc chữ ký; hỗ trợ cả đơn hàng & nạp ví) | Public (MoMo gọi) |
+| POST | `/payments/bank-webhook` | Webhook hợp nhất nhận biến động số dư (SePay, Casso V2, MacroDroid VCB/MoMo) | Public (`BANK_WEBHOOK_SECRET`) |
 | GET | `/payments/status/{donHangId}` | Trạng thái thanh toán | Chính chủ / Admin |
-| GET | `/payments/wallet` | Lấy thông tin ví thật & lịch sử giao dịch của tôi | Đăng nhập (Mua sắm) |
+| GET | `/payments/wallet` | Lấy thông tin ví thật, TK nhận VietQR & lịch sử giao dịch của tôi | Đăng nhập (Mua sắm) |
 | POST | `/payments/wallet/topup` | Tạo lệnh nạp tiền thật (`BANK_QR` / `MOMO`) | Đăng nhập (Mua sắm) |
+| GET | `/payments/wallet/topup/{maGiaoDich}` | Polling trạng thái lệnh nạp theo thời gian thực | Chính chủ lệnh / Admin |
+| GET | `/payments/wallet/recipient?taiKhoan=` | Tra cứu họ tên tài khoản người nhận P2P | Đăng nhập (Mua sắm) |
 | POST | `/payments/wallet/transfer` | Chuyển tiền P2P sang tài khoản khác | Đăng nhập (Mua sắm) |
 | POST | `/payments/wallet/pay-order` | Thanh toán đơn hàng / phiên checkout bằng ví CTUT Pay | Đăng nhập (Mua sắm) |
 | GET | `/payments/wallet/topups` | Danh sách lệnh nạp ví toàn hệ thống | Admin |
@@ -538,7 +547,9 @@ Giá trị mặc định dùng cho môi trường phát triển; **khi triển k
 | `ORDER_PAYMENT_TIMEOUT_MINUTES` | order | `30` | Thời hạn thanh toán online |
 | `WMS_URL`, `ORDER_URL` | order, payment, interaction | `http://wms-core-service`, `http://order-service` | Gọi nội bộ theo **tên service trên Eureka** (RestTemplate `@LoadBalanced`, timeout kết nối 3s / đọc 5s) |
 | `EUREKA_URL` | gateway + 5 service | `http://localhost:8761/eureka/` | Địa chỉ Discovery Server |
-| `MOMO_*` | payment | Sandbox MoMo | Thông tin cổng MoMo |
+| `MOMO_*` | payment | Sandbox MoMo / `0971694448` | Thông tin cổng MoMo & tài khoản MoMo thụ hưởng |
+| `BANK_BIN`, `BANK_NAME`, `BANK_ACCOUNT_NUMBER`, `BANK_ACCOUNT_NAME` | payment | `970436`, `Vietcombank (VCB)`, `1040414143`, `TRUONG HOANG BAO` | Tài khoản ngân hàng nhận VietQR trực tiếp |
+| `BANK_WEBHOOK_SECRET` | payment | `ctut-bank-webhook-secret-change-me` | Khóa bí mật xác thực `POST /payments/bank-webhook` |
 | `VITE_API_GATEWAY_URL` | 3 frontend (`.env`) | `http://localhost:8080` | Địa chỉ Gateway |
 
 ---
@@ -577,7 +588,7 @@ Dữ liệu demo có thể bật bằng biến môi trường:
 
 Những nội dung sau **chưa được triển khai ở backend hoặc đang ở mức mô phỏng/đối soát thủ công**, cần trình bày đúng là hướng mở rộng:
 - **Redis Cache / RabbitMQ:** đã có cấu hình kết nối trong `application.yaml` nhưng chưa được sử dụng trong mã nguồn. Hướng mở rộng: cache danh sách sản phẩm Sàn; chuyển đồng bộ order ↔ WMS ↔ payment sang message queue thay cho gọi REST trực tiếp.
-- **Đối soát chuyển khoản ngân hàng nạp ví (`BANK_QR`) & Crypto on-chain:** Ví CTUT Pay đã lưu số dư và sổ cái giao dịch thật trên PostgreSQL (`vi_dien_tu`, `giao_dich_vi`), hỗ trợ nạp qua `MOMO` IPN tự động; tuy nhiên nạp qua `BANK_QR` và thanh toán Crypto vẫn do Admin đối soát xác nhận thủ công (chưa tích hợp webhook ngân hàng SePay/Casso hay node RPC blockchain trực tiếp).
+- **Đối soát Crypto on-chain:** Ví CTUT Pay (`vi_dien_tu`, `giao_dich_vi`) và thanh toán VietQR (`BANK_QR` / `VIETQR`) đã hỗ trợ tự động cộng ví / xác nhận đơn hàng qua Webhook ngân hàng (`POST /payments/bank-webhook` tương thích SePay, Casso V2 và MacroDroid qua Ngrok) hoặc `MOMO` IPN (kèm phương án Admin đối soát dự phòng tại `/payments`); riêng giao dịch **Crypto** vẫn do Admin đối soát xác nhận thủ công trên explorer (chưa kết nối trực tiếp node RPC blockchain).
 - **Điểm uy tín shop (Shop Rating):** đã có API lấy đánh giá theo shop, chưa có chỉ số tổng hợp ở backend.
 - **Tra cứu hành trình vận đơn:** đã sinh mã vận đơn, chưa tích hợp API của GHTK/GHN/Viettel Post.
 - **Ký số hợp đồng:** dùng mã PIN cấu hình chung (bản demo); hướng mở rộng là OTP/chữ ký số theo từng người dùng.

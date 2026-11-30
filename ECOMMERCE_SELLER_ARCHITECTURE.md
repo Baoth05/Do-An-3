@@ -66,7 +66,7 @@ Hệ sinh thái CTUT Gear vận hành theo mô hình chuỗi cung ứng **B2B2C 
 | **THỦ KHO TỔNG** | `WAREHOUSE_MANAGER`, `THUKHO` | ❌ Bị chặn (403) | ✅ **Toàn quyền WMS** | ❌ Bị chặn (403) | ❌ Bị chặn mua sắm | Thao tác nhập/xuất kho tổng, xuất hàng theo hợp đồng cung ứng, tạo PO, quản lý danh mục & nhà cung cấp. |
 | **NHÂN VIÊN KHO** | `WAREHOUSE_STAFF`, `NVKHO` | ❌ Bị chặn (403) | ✅ **Thao tác kho** | ❌ Bị chặn (403) | ❌ Bị chặn mua sắm | Thao tác ghi nhận nhập/xuất kho, kiểm đếm vị trí kệ hàng, in phiếu kho A4. |
 | **CHỦ CỬA HÀNG** | `STORE_OWNER`, `SELLER` | ❌ Bị chặn (403) | ❌ Bị chặn (403) | ✅ **Toàn quyền Shop của mình** | ✅ **Được mua sắm** | Đăng bán hàng (`/publish`), ký hợp đồng cung ứng B2B, quản lý đơn hàng shop, phát hành voucher shop. |
-| **KHÁCH HÀNG** | `CUSTOMER` | ❌ Bị chặn (403) | ❌ Bị chặn (403) | ⚡ **Chuyển đổi 1 chạm sang Seller** | ✅ **Xem & Mua sắm** | Xem hàng, giỏ hàng đa shop, checkout tách đơn, theo dõi đơn, lưu voucher, ví ảo CTUT Pay, chat shop. |
+| **KHÁCH HÀNG** | `CUSTOMER` | ❌ Bị chặn (403) | ❌ Bị chặn (403) | ⚡ **Chuyển đổi 1 chạm sang Seller** | ✅ **Xem & Mua sắm** | Xem hàng, giỏ hàng đa shop, checkout tách đơn, theo dõi đơn, lưu voucher, Ví tiền thật CTUT Pay (nạp VietQR/Webhook, chuyển P2P), chat shop. |
 
 ---
 
@@ -214,9 +214,9 @@ ecommerce-frontend/
 - Gợi ý câu hỏi nhanh 1 chạm (tồn kho, bảo hành 1 đổi 1, mã giảm giá).
 - Shop tự động phản hồi thông minh theo ngữ cảnh câu hỏi.
 
-### 6.5. Trang Cá Nhân Đa Năng & Ví Ảo CTUT Pay (`/profile`)
+### 6.5. Trang Cá Nhân Đa Năng & Ví Tiền Thật CTUT Pay (`/profile`)
 - **Hồ Sơ Cá Nhân & Sổ Địa Chỉ:** Quản lý thông tin giao nhận, đồng bộ tức thì với phiên đăng nhập.
-- **Ví Điện Tử CTUT Pay:** Số dư thực, lịch sử biến động nạp tiền và thanh toán đơn hàng.
+- **Ví Điện Tử CTUT Pay (`payment_db` — tiền thật):** Số dư lưu tại bảng `vi_dien_tu` (khởi tạo `0 đ`, khóa lạc quan `@Version`), sổ cái `giao_dich_vi`; hỗ trợ tạo lệnh nạp VietQR (`img.vietqr.io`) tự động cộng tiền sau 1–3 giây qua `POST /payments/bank-webhook` (SePay / Casso V2 / MacroDroid) & polling mỗi 2 giây, tra cứu & chuyển tiền P2P (`CHUYEN_DI`/`NHAN_TIEN`), và thanh toán đơn hàng (`CTUT_PAY`). *(Chi tiết tại [LOGIC_CHUYEN_TIEN_VIETQR_WEBHOOK.md](LOGIC_CHUYEN_TIEN_VIETQR_WEBHOOK.md)).*
 - **Theo Dõi Đơn Mua:** 6 trạng thái đơn hàng kiểu Shopee.
 - **Trung Tâm Khiếu Nại & Báo Lỗi:** Tạo ticket hỗ trợ tự động có Ticket ID để sàn và shop xử lý.
 
