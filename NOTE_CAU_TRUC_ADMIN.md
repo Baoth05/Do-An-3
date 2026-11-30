@@ -52,7 +52,9 @@ admin-frontend/
 │   │   ├── AddStaffForm.css    # Kiểu dáng biểu mẫu nhân viên
 │   │   ├── EditStaffForm.jsx   # Form chỉnh sửa thông tin & đổi vai trò nhân sự
 │   │   ├── StrategicReport.jsx & .css # Báo cáo chiến lược & biểu đồ doanh thu
-│   │   └── FinancialManagement.jsx & .css # Quản trị dòng tiền & tài chính
+│   │   ├── FinancialManagement.jsx & .css # Quản trị dòng tiền & tài chính
+│   │   ├── SupplyContractManagement.jsx # Duyệt hợp đồng cung ứng B2B 2 vòng
+│   │   └── PaymentManagement.jsx & .css # Đối soát nạp ví CTUT Pay, hướng dẫn VietQR Webhook & duyệt Crypto (`/payments`)
 │   ├── services/               # Kết nối API Backend
 │   │   ├── api.js              # Cấu hình Axios trỏ về API Gateway (Port 8080)
 │   │   ├── authService.js      # Dịch vụ xác thực đăng nhập/đăng ký
@@ -91,6 +93,12 @@ admin-frontend/
 - **Thêm nhân viên mới (`AddStaffForm.jsx`)**: Biểu mẫu tạo tài khoản nội bộ, kiểm tra ràng buộc độ dài số điện thoại (VARCHAR 15), mã hóa mật khẩu qua BCrypt và lưu vào Database.
 - **Sửa thông tin nhân viên (`EditStaffForm.jsx`)**: Cập nhật họ tên, số điện thoại, email và cấp lại vai trò nhân viên.
 - **Khóa tài khoản nhân viên**: Tạm dừng quyền đăng nhập khi nhân sự nghỉ phép hoặc chuyển công tác.
+
+### 3.4. Đối Soát Thanh Toán & Nạp Ví CTUT Pay (`PaymentManagement.jsx` — `/payments`)
+- **Duyệt nạp ví CTUT Pay (`GET /payments/wallet/topups`):** Theo dõi toàn bộ lệnh nạp `NAP_TIEN` (`BANK_QR`, `MOMO`); duyệt cộng số dư thật (`/payments/wallet/topup/{id}/confirm`) hoặc từ chối (`/reject`) khi đối soát thủ công.
+- **Hướng dẫn kết nối VietQR + Webhook tự động:** Hiển thị endpoint `POST /payments/bank-webhook` (SePay / Casso V2 / MacroDroid + Ngrok) giúp tự động cộng ví sau 1–3 giây mà không cần Admin duyệt tay.
+- **Đối soát Crypto on-chain (`/payments/crypto`):** Kiểm tra `txHash` trên blockchain explorer rồi xác nhận (`/confirm`) hoặc từ chối (`/reject` để tự động rollback đơn hàng).
+- *(Chi tiết luồng chuyển tiền & webhook xem thêm tại [LOGIC_CHUYEN_TIEN_VIETQR_WEBHOOK.md](LOGIC_CHUYEN_TIEN_VIETQR_WEBHOOK.md)).*
 
 ---
 

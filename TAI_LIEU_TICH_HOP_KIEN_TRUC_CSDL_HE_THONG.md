@@ -3,7 +3,8 @@
 > **Hệ thống:** Quản trị Kho vận 2 tầng kết hợp Sàn Thương mại Điện tử Tập trung (**CTUT Gear B2B2C**)  
 > **Mã đề tài:** DA-TMDT-04  
 > **Kiến trúc:** Microservices (Spring Boot / Spring Cloud Gateway / Netflix Eureka) + Database-per-Service (5 PostgreSQL DB) + 3 Web Frontend (React + Vite)  
-> **Cập nhật theo mã nguồn thực tế:** 27/11/2026  
+> **Cập nhật theo mã nguồn thực tế:** 30/11/2026  
+> **Tài liệu chuyên sâu Logic Chuyển tiền & VietQR Webhook:** [LOGIC_CHUYEN_TIEN_VIETQR_WEBHOOK.md](LOGIC_CHUYEN_TIEN_VIETQR_WEBHOOK.md)  
 
 ---
 
@@ -113,32 +114,40 @@ sequenceDiagram
     end
 ```
 
-#### B. Luồng Vận Hành Ví Tiền Thật CTUT Pay (Nạp Tiền, Admin Duyệt & Chuyển P2P)
+#### B. Luồng Vận Hành Ví Tiền Thật CTUT Pay (Nạp VietQR + Webhook, Admin Duyệt & Chuyển P2P)
 
 ```mermaid
 sequenceDiagram
     actor KH as Khách hàng A
     actor ADM as Quản trị viên (:5174)
+    participant WH as SePay / Casso V2 / MacroDroid
     participant PAY as payment-service (:8085)
     participant ID as identity-service (:8084)
 
     KH->>PAY: GET /payments/wallet
-    PAY-->>KH: Tự khởi tạo vi_dien_tu (0 đ) nếu chưa có + lịch sử giao_dich_vi
+    PAY-->>KH: Tự khởi tạo vi_dien_tu (0 đ) nếu chưa có + cấu hình bank nhận + lịch sử giao_dich_vi
 
     KH->>PAY: POST /payments/wallet/topup (soTien, phuongThuc=BANK_QR|MOMO)
     alt phuongThuc = BANK_QR
-        PAY-->>KH: Giao dịch PENDING + mã VietQR chuyển khoản
-        ADM->>PAY: GET /payments/wallet/topups -> POST /payments/wallet/topup/{id}/confirm
-        PAY->>PAY: Cộng so_du vào vi_dien_tu (@Version) & cập nhật giao_dich_vi -> COMPLETED
+        PAY-->>KH: Giao dịch PENDING (maGiaoDich=NAPxxxxxxxx) + QR img.vietqr.io (DOAN NAPxxxxxxxx)
+        Note over KH,PAY: Giao diện tự polling GET /payments/wallet/topup/{maGiaoDich} mỗi 2 giây
+        alt Tự động qua Webhook ngân hàng (1–3 giây)
+            WH->>PAY: POST /payments/bank-webhook (Secret + nội dung NAPxxxxxxxx + đủ tiền)
+            PAY->>PAY: Cộng so_du vào vi_dien_tu (@Version) & đổi giao_dich_vi -> COMPLETED
+        else Admin duyệt thủ công dự phòng
+            ADM->>PAY: GET /payments/wallet/topups -> POST /payments/wallet/topup/{id}/confirm
+            PAY->>PAY: Cộng so_du vào vi_dien_tu (@Version) & đổi giao_dich_vi -> COMPLETED
+        end
     else phuongThuc = MOMO
         PAY-->>KH: Giao dịch PENDING + payUrl / qrCodeUrl MoMo
         Note over PAY: Webhook POST /payments/momo-ipn hợp lệ tự cộng so_du & đổi COMPLETED
     end
 
-    KH->>PAY: POST /payments/wallet/transfer (taiKhoanNhan=B, soTien, noiDung)
+    KH->>PAY: GET /payments/wallet/recipient?taiKhoan=B
     PAY->>ID: GET /auth/profile/{B} (SYSTEM)
-    ID-->>PAY: UserSummary B (id, taiKhoan, trangThai)
-    PAY->>PAY: Trừ ví A + Cộng ví B (@Version) + Ghi 2 dòng CHUYEN_DI & NHAN_TIEN (COMPLETED)
+    ID-->>PAY: RecipientPreviewResponse (hoTen, trangThai)
+    KH->>PAY: POST /payments/wallet/transfer (taiKhoanNhan=B, soTien, noiDung)
+    PAY->>PAY: Trừ ví A + Cộng ví B (@Version) + Ghi cặp CK-xxx-OUT (CHUYEN_DI) & CK-xxx-IN (NHAN_TIEN)
     PAY-->>KH: Giao dịch CHUYEN_DI COMPLETED
 ```
 
@@ -239,11 +248,11 @@ flowchart LR
 | **UC-11** | Bình luận & Đánh giá đã mua | Khách hàng, Chủ shop | Hỏi đáp phân cấp (`parent_id`); đánh giá 1–5 sao tự kiểm tra `orders/purchased` để gắn nhãn `da_mua_hang` | `binh_luan`, `danh_gia`, `don_hang` |
 | **UC-12** | Tự động hủy đơn quá hạn | Scheduler (5 phút/lần) | Hủy đơn online `PENDING` & `UNPAID` quá `30` phút (`CANCELLED_PAYMENT_FAILED`), nhả tồn giữ chỗ & hoàn voucher | `don_hang`, `voucher`, `phieu_xuat_kho`, `ton_kho` |
 | **UC-13** | Xem Ví CTUT Pay & Sổ cái | Khách hàng, Chủ shop | `GET /payments/wallet` tự tạo ví `0 đ` nếu chưa có; trả số dư thật + lịch sử nạp/chuyển/nhận/trả đơn | `vi_dien_tu`, `giao_dich_vi` |
-| **UC-14** | Nạp tiền thật (`BANK_QR` / `MOMO`) | Khách hàng, Chủ shop | Sinh giao dịch `NAP_TIEN` trạng thái `PENDING` kèm mã QR VietQR hoặc link MoMo; số dư chỉ tăng khi Admin duyệt hoặc MoMo IPN xác thực | `vi_dien_tu`, `giao_dich_vi`, `giao_dich_momo` |
-| **UC-15** | Chuyển tiền trực tiếp P2P | Khách hàng, Chủ shop | Xác minh người nhận qua `identity-service`, kiểm tra số dư & khóa `@Version`, ghi cặp `CHUYEN_DI` / `NHAN_TIEN` | `vi_dien_tu`, `giao_dich_vi`, `nguoi_dung` |
-| **UC-16** | Thanh toán đơn hàng đa kênh | Khách hàng | Chọn `CTUT_PAY` (trừ ví thật tức thì -> `PAID`/`CONFIRMED`), `MOMO` (QR/Gateway), `CRYPTO` (nộp TxHash `0x...`), hoặc `COD` | `vi_dien_tu`, `giao_dich_vi`, `giao_dich_momo`, `giao_dich_crypto`, `don_hang` |
-| **UC-17** | Admin duyệt nạp ví & đối soát Crypto | Admin | Tại `/payments` (`admin-frontend`): duyệt/từ chối lệnh nạp ví `BANK_QR` và xác nhận/từ chối giao dịch Crypto (`confirm` -> `PAID`; `reject` -> rollback đơn) | `vi_dien_tu`, `giao_dich_vi`, `giao_dich_crypto`, `don_hang` |
-| **UC-18** | Webhook MoMo IPN | MoMo Gateway | Kiểm tra chữ ký HMAC-SHA256, `partnerCode`, đối chiếu số tiền idempotent; xử lý cả thanh toán đơn (`don_hang`) lẫn nạp ví (`MOMO_WALLET_TOPUP`) | `giao_dich_momo`, `giao_dich_vi`, `vi_dien_tu`, `don_hang` |
+| **UC-14** | Nạp tiền thật (`BANK_QR` / `MOMO`) & Polling | Khách hàng, Chủ shop | Sinh giao dịch `NAPxxxxxxxx` trạng thái `PENDING` kèm VietQR (`img.vietqr.io`) hoặc link MoMo; giao diện polling mỗi 2s; số dư tăng tự động qua Bank Webhook / MoMo IPN hoặc Admin duyệt | `vi_dien_tu`, `giao_dich_vi`, `giao_dich_momo` |
+| **UC-15** | Tra cứu & Chuyển tiền P2P | Khách hàng, Chủ shop | Tra cứu họ tên người nhận (`/wallet/recipient`), kiểm tra số dư & khóa `@Version`, ghi cặp `CK-xxx-OUT` (`CHUYEN_DI`) / `CK-xxx-IN` (`NHAN_TIEN`) | `vi_dien_tu`, `giao_dich_vi`, `nguoi_dung` |
+| **UC-16** | Thanh toán đơn hàng đa kênh | Khách hàng | Chọn `CTUT_PAY` (trừ ví thật tức thì -> `PAID`/`CONFIRMED`), `VIETQR` (QR + Bank Webhook tự động), `MOMO`, `CRYPTO` (nộp TxHash `0x...`), hoặc `COD` | `vi_dien_tu`, `giao_dich_vi`, `giao_dich_momo`, `giao_dich_crypto`, `don_hang` |
+| **UC-17** | Admin duyệt nạp ví & đối soát Crypto | Admin | Tại `/payments` (`admin-frontend`): duyệt/từ chối lệnh nạp ví `BANK_QR` (dự phòng khi chưa có Webhook) và xác nhận/từ chối giao dịch Crypto | `vi_dien_tu`, `giao_dich_vi`, `giao_dich_crypto`, `don_hang` |
+| **UC-18** | Webhook Ngân hàng & MoMo IPN | SePay / Casso / MacroDroid / MoMo | `POST /payments/bank-webhook` xác thực `BANK_WEBHOOK_SECRET`, parse SePay / Casso V2 / thông báo VCB-MoMo tự cộng ví hoặc chốt đơn `VIETQR`; `POST /payments/momo-ipn` xác thực HMAC-SHA256 | `giao_dich_momo`, `giao_dich_vi`, `vi_dien_tu`, `don_hang` |
 | **UC-19** | Quản lý hồ sơ gian hàng mở rộng | Chủ shop | Chỉnh ảnh đại diện, ảnh bìa, giờ mở cửa, liên kết MXH, chính sách bảo hành/giao hàng, bộ ảnh gian hàng | `kho_va_cua_hang` |
 | **UC-20..21** | Hợp đồng cung ứng 7 bước | Chủ shop, Admin, Thủ kho, NV kho | Shop lập & ký số (`DS-SHA256-...`) → Admin duyệt 2 vòng → Thủ kho duyệt xuống → NV kho xuất Kho Tổng → Shop nhận vào kho shop | `hop_dong_cung_ung`, `chi_tiet_hop_dong_cung_ung`, `phieu_xuat_kho`, `ton_kho`, `the_kho` |
 | **UC-22** | Chỉnh sửa nhiều ảnh & Mở bán | Chủ shop | Trang `/seller/products/:id/edit` cập nhật `gia_ban_hien_tai`, `dang_ban`, `hinh_anh_rieng`, `danh_sach_hinh_anh`, `mo_ta_san_pham`, `thong_so_ky_thuat` | `ton_kho` |
@@ -579,7 +588,7 @@ flowchart LR
 | `momo_request_id` | `momoRequestId` | `VARCHAR(255)` | | Request ID gửi sang MoMo |
 | `momo_trans_id` | `momoTransId` | `BIGINT` (`Long`) | | Mã giao dịch trả về từ MoMo IPN |
 | `so_tien` | `soTien` | `DECIMAL(38,2)` (`BigDecimal`) | `NOT NULL` | Số tiền giao dịch (server tính) |
-| `phuong_thuc` | `phuongThuc` | `VARCHAR(255)` | | `"MOMO"` (đơn hàng) hoặc `"MOMO_WALLET_TOPUP"` (nạp ví) |
+| `phuong_thuc` | `phuongThuc` | `VARCHAR(255)` | | `"MOMO"`, `"VIETQR"` (đơn hàng) hoặc `"MOMO_WALLET_TOPUP"` (nạp ví) |
 | `thong_tin_don_hang` | `thongTinDonHang` | `VARCHAR(255)` | | Mô tả giao dịch |
 | `pay_url` | `payUrl` | `TEXT` | | URL cổng thanh toán MoMo |
 | `qr_code_url` | `qrCodeUrl` | `TEXT` | | URL ảnh QR MoMo / VietQR fallback |
@@ -618,7 +627,7 @@ flowchart LR
 | Cột SQL | Thuộc tính Java | Kiểu dữ liệu | Ràng buộc | Mô tả |
 |---|---|---|---|---|
 | `id` | `id` | `BIGINT` (`Long`) | `PK` | Khóa chính bút toán sổ cái ví |
-| `ma_giao_dich` | `maGiaoDich` | `VARCHAR(60)` | `UNIQUE, NOT NULL` | Mã bút toán (`WLT-...`, `TRF-...`, `WPO-...`) |
+| `ma_giao_dich` | `maGiaoDich` | `VARCHAR(60)` | `UNIQUE, NOT NULL` | Mã bút toán (`NAPxxxxxxxx`, `CK-xxxxxxxx-OUT`/`-IN`, `TT-xxxxxxxx`) |
 | `nguoi_dung_id` | `nguoiDungId` | `BIGINT` | `NOT NULL, LFK` | ID chủ ví phát sinh biến động |
 | `tai_khoan` | `taiKhoan` | `VARCHAR(50)` | | Tên tài khoản chủ ví |
 | `loai_giao_dich` | `loaiGiaoDich` | `VARCHAR(30)` | `NOT NULL` | `NAP_TIEN`, `CHUYEN_DI`, `NHAN_TIEN`, `THANH_TOAN_DON`, `HOAN_TIEN` |
@@ -1486,6 +1495,8 @@ classDiagram
     class WalletController {
         +getMyWallet() ResponseEntity
         +createTopUp(TopUpRequest) ResponseEntity
+        +getTopUpStatus(String) ResponseEntity
+        +previewRecipient(String) ResponseEntity
         +transfer(TransferRequest) ResponseEntity
         +payOrder(WalletPayRequest) ResponseEntity
         +getAllTopUpsForAdmin() ResponseEntity
@@ -1495,12 +1506,22 @@ classDiagram
     class WalletService {
         +getMyWallet() WalletSummaryResponse
         +createTopUp(TopUpRequest) WalletTransaction
+        +getTopUpStatus(String) WalletTransaction
+        +previewRecipient(String) RecipientPreviewResponse
+        +handleBankWebhook(BankWebhookRequest, String, String) Map
         +handleMomoTopUpIpn(String, boolean) void
         +confirmTopUp(Long, String) WalletTransaction
         +rejectTopUp(Long, String) WalletTransaction
         +getTopUpsForAdmin() List~WalletTransaction~
         +transfer(TransferRequest) WalletTransaction
         +payOrderWithWallet(WalletPayRequest) WalletTransaction
+    }
+    class PaymentController {
+        +createPayment(PaymentRequest) ResponseEntity
+        +handleMomoIpn(MomoIpnRequest) ResponseEntity
+        +handleBankWebhook(String, Map, String, String, String) ResponseEntity
+        +getPaymentStatus(String) ResponseEntity
+        +confirmManualPayment(String, Long, String) ResponseEntity
     }
     class PaymentService {
         +createPayment(PaymentRequest) PaymentResponse
@@ -1544,6 +1565,8 @@ classDiagram
     }
 
     AuthController --> AuthService
+    PaymentController --> PaymentService
+    PaymentController --> WalletService : routes bank-webhook
     WalletController --> WalletService
     PaymentService --> WalletService : routes MOMO_WALLET_TOPUP IPN
     WalletService --> AuthService : IdentityClient GET profile
