@@ -9,21 +9,18 @@ spring:
       discovery:
         locator:
           enabled: true
-      # Cấu hình CORS toàn cục cho Gateway cho phép mọi cổng frontend cục bộ
+      # Cấu hình CORS toàn cục cho Gateway cho phép cả localhost lẫn IP mạng LAN & Ngrok
       globalcors:
         cors-configurations:
           '[/**]':
-            allowedOrigins:
-              - "http://localhost:5173"
-              - "http://localhost:5174"
-              - "http://localhost:5175"
-              - "http://localhost:5176"
-              - "http://localhost:3000"
-              - "http://localhost:3001"
-              - "http://127.0.0.1:5173"
-              - "http://127.0.0.1:5174"
-              - "http://127.0.0.1:5175"
-              - "http://127.0.0.1:3000"
+            allowedOriginPatterns:
+              - "http://localhost:*"
+              - "http://127.0.0.1:*"
+              - "http://192.168.*:*"
+              - "http://10.*:*"
+              - "http://172.*:*"
+              - "https://*.ngrok-free.dev"
+              - "https://*.ngrok-free.app"
             allowedMethods: "*"
             allowedHeaders: "*"
             allowCredentials: true

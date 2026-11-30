@@ -1,9 +1,21 @@
 // src/services/api.js
 import axios from 'axios';
 
+const resolveGatewayUrl = () => {
+  const envUrl = import.meta.env.VITE_API_GATEWAY_URL;
+  const host = typeof window !== 'undefined' && window.location?.hostname ? window.location.hostname : 'localhost';
+  if (!envUrl) return `http://${host}:8080`;
+  if (host !== 'localhost' && host !== '127.0.0.1' && envUrl.includes('localhost')) {
+    return `http://${host}:8080`;
+  }
+  return envUrl;
+};
+
 const api = axios.create({
 
+
   baseURL: import.meta.env.VITE_API_GATEWAY_URL || 'http://10.10.72.0:8080',
+
 
   timeout: 4000,
   headers: {
