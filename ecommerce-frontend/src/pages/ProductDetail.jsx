@@ -12,12 +12,11 @@ import {
   FiMessageSquare,
   FiShoppingBag,
   FiCheck,
-  FiSend,
   FiUser,
   FiChevronLeft,
   FiChevronRight,
-  FiEdit3,
   FiHeart,
+
 } from 'react-icons/fi';
 import './ProductDetail.css';
 
@@ -43,25 +42,12 @@ const ProductDetail = () => {
   const [storeInfo, setStoreInfo] = useState(null);
   const [shopStats, setShopStats] = useState({ productCount: 0, reviewCount: 0 });
   const [reviews, setReviews] = useState([]);
-  const [comments, setComments] = useState([]);
   const [quantity, setQuantity] = useState(1);
   const [selectedImageIdx, setSelectedImageIdx] = useState(0);
   const [reviewFilter, setReviewFilter] = useState('ALL'); // ALL, 5, 4, 3, 2, 1, WITH_COMMENT
-  const [showReviewForm, setShowReviewForm] = useState(false);
   const [addedNotice, setAddedNotice] = useState(false);
   const [wishlisted, setWishlisted] = useState(false);
   const [loading, setLoading] = useState(true);
-
-  // Form Đánh Giá mới
-  const [newReviewStar, setNewReviewStar] = useState(5);
-  const [newReviewContent, setNewReviewContent] = useState('');
-  const [isSubmittingReview, setIsSubmittingReview] = useState(false);
-  const [reviewSuccessMsg, setReviewSuccessMsg] = useState('');
-
-  // Form Bình Luận mới
-  const [newCommentContent, setNewCommentContent] = useState('');
-  const [isSubmittingComment, setIsSubmittingComment] = useState(false);
-  const [commentSuccessMsg, setCommentSuccessMsg] = useState('');
 
   const { addToCart } = useContext(CartContext);
   const navigate = useNavigate();
@@ -106,9 +92,9 @@ const ProductDetail = () => {
             marketplaceService.getWishlist().some((w) => String(w.maHangHoa || w.id) === itemKey)
           );
           const storeId = found.khoHangId;
-          const [revs, comms, storeRes, storeProdsRes, storeReviewsRes] = await Promise.all([
+          // Chỉ gọi API lấy đánh giá và thông tin shop (đã bỏ getComments)
+          const [revs, storeRes, storeProdsRes, storeReviewsRes] = await Promise.all([
             found.sku ? marketplaceService.getReviews(found.sku) : Promise.resolve([]),
-            found.sku ? marketplaceService.getComments(found.sku) : Promise.resolve([]),
             storeId ? marketplaceService.getStoreById(storeId) : Promise.resolve(null),
             storeId ? marketplaceService.getProductsByStore(storeId) : Promise.resolve([]),
             storeId ? marketplaceService.getStoreReviews(storeId) : Promise.resolve([]),
@@ -124,7 +110,6 @@ const ProductDetail = () => {
           });
           const revList = Array.isArray(revs) ? revs : [];
           setReviews(revList);
-          setComments(Array.isArray(comms) ? comms : []);
           setStoreInfo(storeRes || null);
           setShopStats({
             productCount: Array.isArray(storeProdsRes) ? storeProdsRes.length : 0,
@@ -183,70 +168,6 @@ const ProductDetail = () => {
         storeName: storeInfo?.tenKho || product.tenShop || product.tenKho,
       },
     });
-  };
-
-  const handleSubmitReview = async (e) => {
-    e.preventDefault();
-    if (!newReviewContent.trim()) {
-      alert('Vui lòng nhập nội dung đánh giá của bạn!');
-      return;
-    }
-
-    setIsSubmittingReview(true);
-    try {
-      const currentCustomer = authService.getCurrentCustomer();
-      const currentUserId = currentCustomer?.id || 101;
-      const payload = {
-        nguoiDungId: currentUserId,
-        cuaHangId: product.khoHangId || 1,
-        maHangHoa: product.sku,
-        donHangId: 'DH-SAMPLE',
-        soSao: newReviewStar,
-        noiDung: newReviewContent.trim(),
-      };
-
-      const created = await marketplaceService.createReview(payload);
-      setReviews((prev) => [created, ...prev]);
-      setShopStats((prev) => ({ ...prev, reviewCount: prev.reviewCount + 1 }));
-      setNewReviewContent('');
-      setReviewSuccessMsg('Cảm ơn bạn! Đánh giá của bạn đã được ghi nhận.');
-      setShowReviewForm(false);
-      setTimeout(() => setReviewSuccessMsg(''), 3500);
-    } catch (err) {
-      alert('Lỗi gửi đánh giá: ' + err.message);
-    } finally {
-      setIsSubmittingReview(false);
-    }
-  };
-
-  const handleSubmitComment = async (e) => {
-    e.preventDefault();
-    if (!newCommentContent.trim()) {
-      alert('Vui lòng nhập nội dung bình luận / câu hỏi!');
-      return;
-    }
-
-    setIsSubmittingComment(true);
-    try {
-      const currentCustomer = authService.getCurrentCustomer();
-      const currentUserId = currentCustomer?.id || 101;
-      const payload = {
-        nguoiDungId: currentUserId,
-        cuaHangId: product.khoHangId || 1,
-        maHangHoa: product.sku,
-        noiDung: newCommentContent.trim(),
-      };
-
-      const created = await marketplaceService.createComment(payload);
-      setComments((prev) => [created, ...prev]);
-      setNewCommentContent('');
-      setCommentSuccessMsg('Đã đăng bình luận thành công!');
-      setTimeout(() => setCommentSuccessMsg(''), 3000);
-    } catch (err) {
-      alert('Lỗi đăng bình luận: ' + err.message);
-    } finally {
-      setIsSubmittingComment(false);
-    }
   };
 
   if (loading) {
@@ -606,24 +527,14 @@ const ProductDetail = () => {
           </div>
         </section>
 
-        {/* 4. ĐÁNH GIÁ SẢN PHẨM Kiểu Shopee */}
+        {/* 4. ĐÁNH GIÁ SẢN PHẨM (Chỉ xem đánh giá từ người đã mua) */}
         <section className="shopee-white-section">
           <div className="shopee-reviews-head">
             <h3 className="shopee-plain-title">ĐÁNH GIÁ SẢN PHẨM</h3>
-            <button
-              type="button"
-              className="btn-toggle-write-review"
-              onClick={() => setShowReviewForm((prev) => !prev)}
-            >
-              <FiEdit3 size={14} /> {showReviewForm ? 'Đóng Khung Đánh Giá' : 'Viết Đánh Giá'}
-            </button>
+            <span className="review-policy-note">
+              Chỉ khách hàng đã mua sản phẩm mới có thể gửi đánh giá
+            </span>
           </div>
-
-          {reviewSuccessMsg && (
-            <div className="review-success-badge">
-              <FiCheckCircle /> {reviewSuccessMsg}
-            </div>
-          )}
 
           {/* Khung Điểm Trung Bình & Bộ Lọc Sao */}
           <div className="shopee-rating-overview-box">
@@ -664,57 +575,12 @@ const ProductDetail = () => {
             </div>
           </div>
 
-          {/* Form Viết Đánh Giá Mới */}
-          {showReviewForm && (
-            <div className="create-review-card">
-              <h4>✍️ Viết Đánh Giá Của Bạn Cho Sản Phẩm</h4>
-              <form onSubmit={handleSubmitReview}>
-                <div className="star-rating-selector">
-                  <span>Đánh giá của bạn:</span>
-                  <div className="star-buttons">
-                    {[1, 2, 3, 4, 5].map((star) => (
-                      <button
-                        type="button"
-                        key={star}
-                        className={`star-choice ${newReviewStar >= star ? 'selected' : ''}`}
-                        onClick={() => setNewReviewStar(star)}
-                      >
-                        ★
-                      </button>
-                    ))}
-                    <strong className="star-label-text">
-                      {newReviewStar === 5 ? 'Tuyệt vời' : newReviewStar === 4 ? 'Rất tốt' : newReviewStar === 3 ? 'Bình thường' : 'Chưa hài lòng'}
-                    </strong>
-                  </div>
-                </div>
-
-                <div className="review-textarea-wrap">
-                  <textarea
-                    rows="3"
-                    placeholder="Hãy chia sẻ cảm nhận thực tế về chất lượng sản phẩm, tốc độ giao hàng và đóng gói..."
-                    value={newReviewContent}
-                    onChange={(e) => setNewReviewContent(e.target.value)}
-                    required
-                  />
-                </div>
-
-                <button
-                  type="submit"
-                  className="btn-submit-review"
-                  disabled={isSubmittingReview}
-                >
-                  <FiSend /> {isSubmittingReview ? 'Đang Gửi Đánh Giá...' : 'Gửi Đánh Giá'}
-                </button>
-              </form>
-            </div>
-          )}
-
           {/* Danh Sách Đánh Giá */}
           <div className="shopee-reviews-list">
             {filteredReviews.length === 0 ? (
               <p className="no-reviews-text">
                 {reviews.length === 0
-                  ? 'Chưa có đánh giá nào cho sản phẩm này. Hãy là người đầu tiên đánh giá!'
+                  ? 'Chưa có đánh giá nào cho sản phẩm này.'
                   : 'Không có đánh giá nào khớp bộ lọc sao đã chọn.'}
               </p>
             ) : (
@@ -740,53 +606,6 @@ const ProductDetail = () => {
                     </div>
                     <p className="shopee-review-text">{r.noiDung}</p>
                   </div>
-                </div>
-              ))
-            )}
-          </div>
-        </section>
-
-        {/* 5. HỎI ĐÁP & BÌNH LUẬN VỚI SHOP */}
-        <section className="shopee-white-section">
-          <h3 className="shopee-plain-title" style={{ marginBottom: 16 }}>
-            HỎI ĐÁP & BÌNH LUẬN ({comments.length})
-          </h3>
-
-          <div className="create-comment-card">
-            {commentSuccessMsg && (
-              <div className="review-success-badge">
-                <FiCheckCircle /> {commentSuccessMsg}
-              </div>
-            )}
-            <form onSubmit={handleSubmitComment}>
-              <textarea
-                rows="3"
-                placeholder="Đặt câu hỏi về thông số kỹ thuật, bảo hành hoặc tình trạng hàng..."
-                value={newCommentContent}
-                onChange={(e) => setNewCommentContent(e.target.value)}
-                required
-              />
-              <button
-                type="submit"
-                className="btn-submit-comment"
-                disabled={isSubmittingComment}
-              >
-                <FiSend /> {isSubmittingComment ? 'Đang Đăng...' : 'Đăng Câu Hỏi'}
-              </button>
-            </form>
-          </div>
-
-          <div className="existing-comments-list">
-            {comments.length === 0 ? (
-              <p className="no-reviews-text">Chưa có câu hỏi nào. Đặt câu hỏi để được chủ shop giải đáp ngay!</p>
-            ) : (
-              comments.map((c) => (
-                <div key={c.id} className="comment-item">
-                  <div className="comment-header">
-                    <span className="comment-user">👤 Người dùng #{c.nguoiDungId || '101'}</span>
-                    {c.ngayTao && <span className="comment-date">{formatReviewDate(c.ngayTao)}</span>}
-                  </div>
-                  <p className="comment-text">{c.noiDung}</p>
                 </div>
               ))
             )}

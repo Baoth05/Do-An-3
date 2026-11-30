@@ -1,477 +1,368 @@
 /* src/pages/MultiShopCart.css */
+
+/* =========================
+   1. DESIGN TOKENS (BIẾN GIAO DIỆN)
+   Bạn có thể đổi nhanh màu thương hiệu tại đây
+   ========================= */
 .multi-shop-cart-page {
-  padding: 32px 0 60px 0;
+  --cart-bg: #f8fafc;
+  --cart-surface: #ffffff;
+  --cart-surface-subtle: #f8fafc;
+  --cart-border: #e2e8f0;
+  --cart-border-strong: #cbd5e1;
+
+  --cart-text-primary: #0f172a;
+  --cart-text-secondary: #475569;
+  --cart-text-muted: #64748b;
+
+  --cart-primary: #2563eb;
+  --cart-primary-hover: #1d4ed8;
+  --cart-primary-soft: #eff6ff;
+
+  --cart-success: #059669;
+  --cart-success-soft: #ecfdf5;
+  --cart-success-border: #a7f3d0;
+
+  --cart-warning: #b45309;
+  --cart-warning-soft: #fffbeb;
+  --cart-warning-border: #fde68a;
+
+  --cart-danger: #dc2626;
+  --cart-danger-soft: #fef2f2;
+  --cart-danger-border: #fecaca;
+
+  --cart-radius-sm: 6px;
+  --cart-radius-md: 10px;
+  --cart-radius-lg: 12px;
+  --cart-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --cart-shadow-md: 0 4px 16px rgba(15, 23, 42, 0.06);
+
+  /* Hệ cột dùng chung giữa thanh Header và từng dòng sản phẩm */
+  --cart-row-grid: 28px minmax(220px, 1fr) 124px 112px 132px 40px;
+
+  background-color: var(--cart-bg);
+  min-height: calc(100vh - 80px);
+  padding: 32px 0 64px;
+  color: var(--cart-text-primary);
 }
 
-.cart-page-header {
-  display: flex;
-  align-items: baseline;
-  gap: 16px;
-  margin-bottom: 24px;
-}
-
-.cart-page-header h2 {
-  font-size: 24px;
-  font-weight: 800;
-  color: #0f172a;
-  margin: 0;
-}
-
-.cart-items-tag {
-  font-size: 13px;
-  color: #64748b;
-  font-weight: 500;
-}
-
-.cart-layout-grid {
-  display: grid;
-  grid-template-columns: 1fr 380px;
-  gap: 28px;
-  align-items: start;
-}
-
-/* Shop Cart Block */
-.shop-cart-block {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 14px;
-  margin-bottom: 20px;
-  overflow: hidden;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
-}
-
-.shop-block-header {
-  background: #f8fafc;
-  padding: 14px 20px;
-  border-bottom: 1px solid #e2e8f0;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.shop-title-wrap {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.shop-icon-badge {
-  font-size: 16px;
-}
-
-.shop-name-link {
-  font-size: 15px;
-  font-weight: 700;
-  color: #0f172a;
-  text-decoration: none;
-}
-
-.shop-name-link:hover {
-  color: #2563eb;
-}
-
-.shop-split-badge {
-  background: #e0e7ff;
-  color: #3730a3;
-  font-size: 11px;
-  font-weight: 700;
-  padding: 4px 10px;
-  border-radius: 6px;
-}
-
-.shop-items-list {
-  padding: 8px 20px;
-}
-
-.cart-item-row {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 16px 0;
-  border-bottom: 1px solid #f1f5f9;
-}
-
-.cart-item-row:last-child {
-  border-bottom: none;
-}
-
-.cart-item-img {
-  width: 70px;
-  height: 70px;
-  border-radius: 8px;
-  object-fit: cover;
-  border: 1px solid #e2e8f0;
-}
-
-.cart-item-info {
-  flex: 1;
-}
-
-.cart-item-sku {
-  font-size: 11px;
-  color: #94a3b8;
-  font-weight: 600;
-}
-
-.cart-item-name {
-  font-size: 14px;
-  font-weight: 700;
-  color: #0f172a;
-  margin: 2px 0 6px 0;
-}
-
-.cart-item-unit-price {
-  font-size: 13px;
-  color: #64748b;
-}
-
-.cart-item-actions {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-}
-
-.qty-control {
-  display: flex;
-  align-items: center;
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
-  overflow: hidden;
-}
-
-.qty-control button {
-  background: #f8fafc;
-  border: none;
-  width: 28px;
-  height: 28px;
-  cursor: pointer;
-  font-weight: bold;
-}
-
-.qty-control span {
-  padding: 0 10px;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.cart-item-subtotal {
-  font-size: 15px;
-  font-weight: 800;
-  color: #dc2626;
-  min-width: 100px;
-  text-align: right;
-}
-
-.btn-remove-item {
-  background: none;
-  border: none;
-  color: #94a3b8;
-  cursor: pointer;
-  padding: 4px;
-}
-
-.btn-remove-item:hover {
-  color: #ef4444;
-}
-
-.shop-block-footer {
-  background: #fafafa;
-  padding: 12px 20px;
-  border-top: 1px solid #f1f5f9;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 13px;
-}
-
-.shop-voucher-input-wrap {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  background: #ffffff;
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
-  padding: 4px 10px;
-  width: 220px;
-}
-
-.shop-voucher-input-wrap input {
-  border: none;
-  outline: none;
-  font-size: 12px;
-  width: 100%;
-}
-
-/* Summary Card */
-.cart-summary-card {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 14px;
-  padding: 24px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
-  position: sticky;
-  top: 90px;
-}
-
-.cart-summary-card h3 {
-  font-size: 17px;
-  font-weight: 800;
-  margin: 0 0 16px 0;
-}
-
-.global-voucher-form {
-  margin-bottom: 16px;
-}
-
-.voucher-field {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  border: 1px solid #cbd5e1;
-  border-radius: 8px;
-  padding: 6px 12px;
-  background: #f8fafc;
-}
-
-.voucher-field input {
-  flex: 1;
-  border: none;
-  outline: none;
-  background: transparent;
-  font-size: 13px;
-}
-
-.btn-apply-voucher {
-  background: #0f172a;
-  color: #ffffff;
-  border: none;
-  padding: 6px 12px;
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.voucher-hint {
-  font-size: 11px;
-  color: #2563eb;
-  margin-top: 4px;
-  display: block;
-}
-
-.order-splitting-info {
-  background: #eff6ff;
-  border: 1px solid #bfdbfe;
-  border-radius: 8px;
-  padding: 12px;
-  margin-bottom: 20px;
-}
-
-.split-badge-title {
-  font-size: 12px;
-  font-weight: 800;
-  color: #1d4ed8;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 4px;
-}
-
-.order-splitting-info p {
-  font-size: 11px;
-  color: #1e40af;
-  margin: 0;
-  line-height: 1.4;
-}
-
-.summary-rows {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin-bottom: 24px;
-}
-
-.summary-row {
-  display: flex;
-  justify-content: space-between;
-  font-size: 14px;
-  color: #475569;
-}
-
-.discount-row {
-  color: #059669;
-  font-weight: 600;
-}
-
-.free-shipping {
-  color: #059669;
-  font-weight: 700;
-}
-
-.summary-divider {
-  height: 1px;
-  background: #e2e8f0;
-  margin: 4px 0;
-}
-
-.total-row {
-  font-size: 16px;
-  font-weight: 700;
-  color: #0f172a;
-}
-
-.total-amount {
-  font-size: 22px;
-  font-weight: 800;
-  color: #dc2626;
-}
-
-.btn-proceed-checkout {
-  width: 100%;
-  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
-  color: #ffffff;
-  border: none;
-  border-radius: 10px;
-  padding: 14px;
-  font-size: 15px;
-  font-weight: 800;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.3);
-  transition: all 0.2s;
-}
-
-.btn-proceed-checkout:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 6px 18px rgba(37, 99, 235, 0.4);
-}
-
-.secure-badge {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  font-size: 11px;
-  color: #64748b;
-  margin-top: 14px;
-}
-
-.empty-cart-container {
-  padding: 80px 0;
-  text-align: center;
-}
-
-.empty-cart-card {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 16px;
-  padding: 48px;
-  max-width: 460px;
+.cart-container {
+  max-width: 1240px;
   margin: 0 auto;
+  padding: 0 20px;
 }
 
-.empty-cart-icon {
-  color: #94a3b8;
-  margin-bottom: 16px;
+.tabular-num {
+  font-variant-numeric: tabular-nums;
 }
 
-.btn-continue-shopping {
-  display: inline-block;
-  background: #2563eb;
-  color: #ffffff;
-  text-decoration: none;
-  padding: 12px 24px;
-  border-radius: 8px;
-  font-weight: 700;
-  margin-top: 20px;
-}
-
-
-/* Checkbox & Selection Bar */
+/* =========================
+   2. HEADER TRANG GIỎ HÀNG
+   ========================= */
 .cart-page-header {
   display: flex;
   justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.cart-header-title h1 {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--cart-text-primary);
+  margin: 0 0 6px;
+}
+
+.cart-header-meta {
+  display: flex;
   align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--cart-text-muted);
+}
+
+.meta-pill {
+  background: var(--cart-surface);
+  border: 1px solid var(--cart-border);
+  color: var(--cart-text-secondary);
+  font-weight: 600;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+}
+
+.meta-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--cart-border-strong);
 }
 
 .btn-clear-all-cart {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: #fef2f2;
-  border: 1px solid #fecaca;
-  color: #dc2626;
+  background: var(--cart-surface);
+  border: 1px solid var(--cart-border);
+  color: var(--cart-text-secondary);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   padding: 8px 14px;
-  border-radius: 8px;
+  border-radius: var(--cart-radius-sm);
   cursor: pointer;
-  transition: all 0.2s;
+  transition: all 0.15s ease;
 }
 
 .btn-clear-all-cart:hover {
-  background: #fee2e2;
+  background: var(--cart-danger-soft);
+  border-color: var(--cart-danger-border);
+  color: var(--cart-danger);
 }
 
-.cart-select-all-bar {
+/* =========================
+   3. BỐ CỤC 2 CỘT CHÍNH
+   ========================= */
+.cart-layout-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 368px;
+  gap: 24px;
+  align-items: start;
+}
+
+.cart-shops-column {
   display: flex;
-  align-items: center;
-  background: #ffffff;
-  padding: 14px 20px;
-  border-radius: 10px;
-  border: 1px solid #e2e8f0;
-  margin-bottom: 16px;
-  font-size: 14px;
-  font-weight: 600;
-  color: #475569;
+  flex-direction: column;
+  gap: 16px;
 }
 
-.cart-select-all-bar .checkbox-label {
-  flex: 1;
-}
-
-.cart-col-price { width: 130px; text-align: center; }
-.cart-col-qty { width: 120px; text-align: center; }
-.cart-col-subtotal { width: 140px; text-align: right; }
-.cart-col-action { width: 80px; text-align: center; }
-
-.checkbox-label {
+/* =========================
+   4. CHECKBOX CHUẨN UI
+   ========================= */
+.ui-checkbox {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  border: 1.5px solid var(--cart-border-strong);
+  background: var(--cart-surface);
+  color: #ffffff;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  flex-shrink: 0;
+  transition: all 0.15s ease;
+}
+
+.ui-checkbox:hover {
+  border-color: var(--cart-primary);
+}
+
+.ui-checkbox.is-checked {
+  background: var(--cart-primary);
+  border-color: var(--cart-primary);
+}
+
+.ui-checkbox:focus-visible {
+  outline: 2px solid var(--cart-primary);
+  outline-offset: 2px;
+}
+
+/* =========================
+   5. THANH TIÊU ĐỀ CỘT
+   ========================= */
+.cart-table-header {
+  display: grid;
+  grid-template-columns: var(--cart-row-grid);
+  align-items: center;
+  gap: 12px;
+  background: var(--cart-surface);
+  border: 1px solid var(--cart-border);
+  border-radius: var(--cart-radius-md);
+  padding: 12px 20px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--cart-text-muted);
+  box-shadow: var(--cart-shadow-sm);
+}
+
+.select-all-text-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--cart-text-primary);
+  cursor: pointer;
+}
+
+.col-check {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.col-price,
+.col-subtotal {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.col-qty,
+.col-action {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+/* =========================
+   6. KHỐI KIỆN HÀNG GIAN HÀNG
+   ========================= */
+.shop-cart-block {
+  background: var(--cart-surface);
+  border: 1px solid var(--cart-border);
+  border-radius: var(--cart-radius-lg);
+  overflow: hidden;
+  box-shadow: var(--cart-shadow-sm);
+}
+
+.shop-block-header {
+  background: var(--cart-surface-subtle);
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--cart-border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.shop-title-wrap {
+  display: flex;
+  align-items: center;
   gap: 10px;
-  cursor: pointer;
-  user-select: none;
+  min-width: 0;
 }
 
-.check-icon {
-  font-size: 20px;
-  color: #94a3b8;
-  cursor: pointer;
-  transition: all 0.15s;
+.shop-icon-wrap {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: var(--cart-primary-soft);
+  color: var(--cart-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
-.check-icon.checked {
-  color: #2563eb;
+.shop-name-link {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--cart-text-primary);
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.cart-item-row.item-selected {
-  background: #fafcff;
+.shop-name-link:hover {
+  color: var(--cart-primary);
+}
+
+.shop-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-shrink: 0;
+}
+
+.shop-split-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--cart-surface);
+  border: 1px solid var(--cart-border);
+  color: var(--cart-text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
 }
 
 .btn-remove-shop {
   background: none;
   border: none;
-  color: #94a3b8;
+  color: var(--cart-text-muted);
   font-size: 12px;
+  font-weight: 500;
   cursor: pointer;
-  text-decoration: underline;
+  padding: 4px 6px;
+  border-radius: 4px;
+  transition: color 0.15s ease;
 }
 
 .btn-remove-shop:hover {
-  color: #dc2626;
+  color: var(--cart-danger);
+}
+
+/* =========================
+   7. DÒNG SẢN PHẨM TRONG GIỎ
+   ========================= */
+.shop-items-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.cart-item-row {
+  display: grid;
+  grid-template-columns: var(--cart-row-grid);
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid #f1f5f9;
+  transition: background-color 0.15s ease;
+}
+
+.cart-item-row:last-child {
+  border-bottom: none;
+}
+
+.cart-item-row.item-selected {
+  background-color: #fafcff;
+}
+
+.item-product-cell {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.cart-item-thumb {
+  width: 68px;
+  height: 68px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--cart-border);
+  flex-shrink: 0;
+  background: #f8fafc;
+}
+
+.cart-item-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.cart-item-info {
+  min-width: 0;
 }
 
 .cart-item-name-link {
@@ -479,59 +370,126 @@
   color: inherit;
 }
 
+.cart-item-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--cart-text-primary);
+  margin: 0 0 4px;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
 .cart-item-name-link:hover .cart-item-name {
-  color: #2563eb;
+  color: var(--cart-primary);
 }
 
-.applied-voucher-tag {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  background: #ecfdf5;
-  border: 1px solid #a7f3d0;
-  color: #065f46;
-  padding: 8px 12px;
-  border-radius: 8px;
-  font-size: 13px;
-  margin-top: 8px;
-}
-
-.remove-voucher-btn {
-  cursor: pointer;
-  font-size: 16px;
-  color: #059669;
-}
-
-.remove-voucher-btn:hover {
-  color: #dc2626;
-}
-
-.voucher-error-msg {
-  color: #dc2626;
-  font-size: 12px;
-  margin-top: 6px;
-  font-weight: 500;
-}
-
-.shop-voucher-badge {
-  background: #ecfdf5;
-  color: #047857;
+.cart-item-sku {
+  display: inline-block;
   font-size: 11px;
-  font-weight: 700;
-  padding: 3px 8px;
+  font-weight: 500;
+  color: var(--cart-text-muted);
+  background: #f1f5f9;
+  padding: 2px 7px;
   border-radius: 4px;
+}
+
+.cart-item-unit-price {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--cart-text-secondary);
+}
+
+/* Bộ tăng giảm số lượng */
+.qty-control {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  border: 1px solid var(--cart-border-strong);
+  border-radius: var(--cart-radius-sm);
+  background: var(--cart-surface);
+  overflow: hidden;
 }
 
+.qty-control button {
+  background: transparent;
+  border: none;
+  width: 30px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--cart-text-primary);
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
 
-/* Interactive Shop Vouchers in Cart */
+.qty-control button:hover:not(:disabled) {
+  background: #f1f5f9;
+}
+
+.qty-control button:disabled {
+  color: #cbd5e1;
+  cursor: not-allowed;
+}
+
+.qty-value {
+  min-width: 34px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--cart-text-primary);
+  border-left: 1px solid var(--cart-border);
+  border-right: 1px solid var(--cart-border);
+  line-height: 30px;
+  font-variant-numeric: tabular-nums;
+}
+
+.cart-item-subtotal {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--cart-text-primary);
+}
+
+.btn-remove-item {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--cart-radius-sm);
+  border: none;
+  background: transparent;
+  color: var(--cart-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-remove-item:hover {
+  background: var(--cart-danger-soft);
+  color: var(--cart-danger);
+}
+
+/* =========================
+   8. FOOTER GIAN HÀNG & VOUCHER SHOP
+   ========================= */
+.shop-block-footer {
+  background: var(--cart-surface-subtle);
+  padding: 14px 20px;
+  border-top: 1px solid var(--cart-border);
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 20px;
+}
+
 .shop-voucher-interactive-wrap {
   display: flex;
   flex-direction: column;
   gap: 8px;
   flex: 1;
+  min-width: 0;
 }
 
 .shop-v-title {
@@ -539,8 +497,16 @@
   align-items: center;
   gap: 6px;
   font-size: 12px;
-  font-weight: 700;
-  color: #b45309;
+  font-weight: 600;
+  color: var(--cart-text-secondary);
+}
+
+.shop-no-voucher-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--cart-text-muted);
 }
 
 .shop-voucher-pills-row {
@@ -550,170 +516,569 @@
 }
 
 .shop-v-pill {
-  background: #fef3c7;
-  color: #b45309;
-  border: 1px dashed #f59e0b;
-  border-radius: 6px;
-  padding: 5px 10px;
-  font-size: 11px;
-  font-weight: 700;
-  cursor: pointer;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  transition: all 0.2s;
+  gap: 6px;
+  background: var(--cart-surface);
+  color: var(--cart-primary);
+  border: 1px solid #bfdbfe;
+  border-radius: var(--cart-radius-sm);
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
 }
 
 .shop-v-pill:hover {
-  background: #fde68a;
-  transform: translateY(-1px);
+  background: var(--cart-primary-soft);
+  border-color: var(--cart-primary);
 }
 
 .shop-v-pill.applied {
-  background: #10b981;
+  background: var(--cart-primary);
   color: #ffffff;
-  border-color: #059669;
+  border-color: var(--cart-primary);
 }
 
-.shop-voucher-applied-tag {
-  display: inline-flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  background: #ecfdf5;
-  border: 1px solid #10b981;
-  color: #047857;
-  padding: 5px 12px;
-  border-radius: 6px;
+.shop-subtotal-box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.shop-subtotal-label {
+  font-size: 12px;
+  color: var(--cart-text-muted);
+}
+
+.shop-subtotal-amount {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--cart-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* =========================
+   9. CỘT TÓM TẮT THANH TOÁN (PHẢI)
+   ========================= */
+.cart-summary-card {
+  background: var(--cart-surface);
+  border: 1px solid var(--cart-border);
+  border-radius: var(--cart-radius-lg);
+  padding: 22px;
+  box-shadow: var(--cart-shadow-md);
+  position: sticky;
+  top: 88px;
+}
+
+.summary-card-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--cart-text-primary);
+  margin: 0 0 18px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.global-voucher-section {
+  margin-bottom: 18px;
+}
+
+.voucher-section-label {
+  display: block;
   font-size: 12px;
   font-weight: 600;
-  align-self: flex-start;
+  color: var(--cart-text-secondary);
+  margin-bottom: 8px;
 }
 
-.btn-remove-shop-v {
+.voucher-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--cart-border-strong);
+  border-radius: var(--cart-radius-sm);
+  padding: 4px 4px 4px 10px;
+  background: var(--cart-surface);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.voucher-field:focus-within {
+  border-color: var(--cart-primary);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.voucher-field-icon {
+  color: var(--cart-text-muted);
+  flex-shrink: 0;
+}
+
+.voucher-field input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 13px;
+  color: var(--cart-text-primary);
+  padding: 6px 0;
+}
+
+.btn-apply-voucher {
+  background: var(--cart-text-primary);
+  color: #ffffff;
+  border: none;
+  padding: 7px 14px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 600;
   cursor: pointer;
-  color: #dc2626;
-  font-size: 14px;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease;
 }
 
-.btn-remove-shop-v:hover {
-  transform: scale(1.15);
+.btn-apply-voucher:hover {
+  background: #1e293b;
 }
 
-/* Dropdown Voucher Đã Lưu */
-.saved-vouchers-dropdown-wrap {
+.voucher-error-msg {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: var(--cart-danger);
+  font-size: 12px;
   margin-top: 8px;
+  line-height: 1.4;
+}
+
+.voucher-hint {
+  font-size: 12px;
+  color: var(--cart-text-muted);
+  margin: 8px 0 0;
+  line-height: 1.4;
+}
+
+/* Dropdown Kho Voucher đã lưu */
+.saved-vouchers-dropdown-wrap {
+  margin-top: 10px;
   position: relative;
 }
 
 .btn-toggle-saved-v {
-  background: #f1f5f9;
-  border: 1px dashed #94a3b8;
-  border-radius: 6px;
-  color: #2563eb;
-  padding: 6px 12px;
-  font-size: 11px;
-  font-weight: 700;
+  width: 100%;
+  background: var(--cart-surface-subtle);
+  border: 1px solid var(--cart-border);
+  border-radius: var(--cart-radius-sm);
+  color: var(--cart-text-secondary);
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 600;
   cursor: pointer;
   display: flex;
   align-items: center;
-  gap: 6px;
-  width: 100%;
-  justify-content: center;
-  transition: all 0.2s;
+  justify-content: space-between;
+  transition: all 0.15s ease;
 }
 
 .btn-toggle-saved-v:hover {
-  background: #e2e8f0;
-  border-color: #2563eb;
+  border-color: var(--cart-primary);
+  color: var(--cart-primary);
+  background: var(--cart-primary-soft);
+}
+
+.btn-saved-v-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .saved-v-dropdown-menu {
   position: absolute;
-  top: 100%;
+  top: calc(100% + 6px);
   left: 0;
   right: 0;
-  background: #ffffff;
-  border: 1px solid #cbd5e1;
-  border-radius: 8px;
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
-  max-height: 200px;
+  background: var(--cart-surface);
+  border: 1px solid var(--cart-border);
+  border-radius: var(--cart-radius-md);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.12);
+  max-height: 220px;
   overflow-y: auto;
-  z-index: 50;
-  margin-top: 4px;
-  padding: 4px;
+  z-index: 40;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
 .saved-v-item {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: none;
   padding: 8px 10px;
-  border-radius: 6px;
+  border-radius: var(--cart-radius-sm);
   cursor: pointer;
   display: flex;
   flex-direction: column;
-  transition: background 0.15s;
+  gap: 2px;
+  transition: background-color 0.15s ease;
 }
 
 .saved-v-item:hover {
-  background: #eff6ff;
+  background: var(--cart-primary-soft);
 }
 
 .v-item-code {
-  font-weight: 800;
+  font-weight: 700;
   font-size: 12px;
-  color: #0f172a;
+  color: var(--cart-text-primary);
 }
 
-.saved-v-item small {
-  color: #64748b;
-  font-size: 10px;
+.v-item-desc {
+  font-size: 11px;
+  color: var(--cart-text-muted);
 }
 
-
-/* Toast & Alert Styles for Voucher in Cart */
-.cart-toast-notification {
-  position: fixed;
-  top: 75px;
-  right: 20px;
-  background: #0f172a;
-  color: #ffffff;
-  padding: 10px 18px;
-  border-radius: 8px;
-  font-size: 13px;
-  font-weight: 600;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
-  z-index: 9999;
-  border-left: 4px solid #10b981;
-  animation: slideToastIn 0.25s ease-out;
-}
-
-@keyframes slideToastIn {
-  from { opacity: 0; transform: translateY(-12px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-.voucher-shortage-alert {
+/* Thông báo trạng thái Voucher (dùng chung cho Shop và Toàn sàn) */
+.voucher-feedback-banner {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
-  background: #fffbeb;
-  border: 1px solid #fde68a;
-  color: #b45309;
-  padding: 8px 12px;
-  border-radius: 8px;
+  padding: 8px 10px;
+  border-radius: var(--cart-radius-sm);
   font-size: 12px;
+  line-height: 1.4;
   margin-top: 8px;
 }
 
-.shop-voucher-warning-tag {
+.voucher-feedback-banner > span {
+  flex: 1;
+}
+
+.voucher-feedback-banner.is-success {
+  background: var(--cart-success-soft);
+  border: 1px solid var(--cart-success-border);
+  color: #065f46;
+}
+
+.voucher-feedback-banner.is-warning {
+  background: var(--cart-warning-soft);
+  border: 1px solid var(--cart-warning-border);
+  color: var(--cart-warning);
+}
+
+.btn-icon-dismiss {
+  background: none;
+  border: none;
+  color: inherit;
+  opacity: 0.7;
+  cursor: pointer;
+  padding: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+}
+
+.btn-icon-dismiss:hover {
+  opacity: 1;
+  background: rgba(15, 23, 42, 0.06);
+}
+
+/* Hộp thông tin tách đơn */
+.order-splitting-info {
+  background: var(--cart-surface-subtle);
+  border: 1px solid var(--cart-border);
+  border-radius: var(--cart-radius-md);
+  padding: 12px 14px;
+  margin-bottom: 18px;
+}
+
+.split-badge-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--cart-text-primary);
+  margin-bottom: 4px;
+}
+
+.order-splitting-info p {
+  font-size: 12px;
+  color: var(--cart-text-secondary);
+  margin: 0;
+  line-height: 1.45;
+}
+
+/* Chi tiết dòng tiền */
+.summary-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.summary-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  font-size: 13.5px;
+  color: var(--cart-text-secondary);
+}
+
+.discount-row {
+  color: var(--cart-success);
+  font-weight: 600;
+}
+
+.free-shipping {
+  color: var(--cart-success);
+  font-weight: 600;
+}
+
+.summary-divider {
+  height: 1px;
+  background: var(--cart-border);
+  margin: 6px 0;
+}
+
+.total-row {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--cart-text-primary);
+}
+
+.total-amount {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--cart-primary);
+}
+
+/* Nút thanh toán chính */
+.btn-proceed-checkout {
+  width: 100%;
+  background: var(--cart-primary);
+  color: #ffffff;
+  border: none;
+  border-radius: var(--cart-radius-md);
+  padding: 13px 16px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: background-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.btn-proceed-checkout:hover:not(:disabled) {
+  background: var(--cart-primary-hover);
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.25);
+}
+
+.btn-proceed-checkout:disabled {
+  background: #cbd5e1;
+  color: #64748b;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.secure-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--cart-text-muted);
+  margin-top: 14px;
+  text-align: center;
+}
+
+/* =========================
+   10. GIỎ HÀNG TRỐNG & TOAST
+   ========================= */
+.empty-cart-container {
+  padding: 64px 20px;
+}
+
+.empty-cart-card {
+  background: var(--cart-surface);
+  border: 1px solid var(--cart-border);
+  border-radius: var(--cart-radius-lg);
+  padding: 48px 32px;
+  max-width: 440px;
+  margin: 0 auto;
+  text-align: center;
+  box-shadow: var(--cart-shadow-sm);
+}
+
+.empty-cart-icon-wrap {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  background: var(--cart-primary-soft);
+  color: var(--cart-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 18px;
+}
+
+.empty-cart-card h3 {
+  font-size: 18px;
+  font-weight: 700;
+  margin: 0 0 8px;
+  color: var(--cart-text-primary);
+}
+
+.empty-cart-card p {
+  font-size: 14px;
+  color: var(--cart-text-muted);
+  margin: 0 0 24px;
+  line-height: 1.5;
+}
+
+.btn-continue-shopping {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  background: #fffbeb;
-  border: 1px solid #fde68a;
-  color: #b45309;
-  padding: 5px 10px;
-  border-radius: 6px;
-  font-size: 11px;
+  background: var(--cart-primary);
+  color: #ffffff;
+  text-decoration: none;
+  padding: 11px 22px;
+  border-radius: var(--cart-radius-md);
+  font-size: 14px;
   font-weight: 600;
+  transition: background-color 0.15s ease;
+}
+
+.btn-continue-shopping:hover {
+  background: var(--cart-primary-hover);
+}
+
+/* Toast Notification */
+.cart-toast-notification {
+  position: fixed;
+  top: 80px;
+  right: 24px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--cart-text-primary);
+  color: #ffffff;
+  padding: 12px 16px;
+  border-radius: var(--cart-radius-md);
+  font-size: 13px;
+  font-weight: 500;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.22);
+  z-index: 9999;
+  animation: slideToastIn 0.2s ease-out;
+}
+
+.cart-toast-notification.toast-success .toast-icon {
+  color: #34d399;
+}
+
+.cart-toast-notification.toast-error .toast-icon {
+  color: #f87171;
+}
+
+@keyframes slideToastIn {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* =========================
+   11. RESPONSIVE (TABLET & MOBILE)
+   ========================= */
+@media (max-width: 1024px) {
+  .cart-layout-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .cart-summary-card {
+    position: static;
+  }
+}
+
+@media (max-width: 768px) {
+  .cart-page-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .cart-table-header {
+    grid-template-columns: 28px 1fr;
+  }
+
+  .cart-table-header .col-price,
+  .cart-table-header .col-qty,
+  .cart-table-header .col-subtotal,
+  .cart-table-header .col-action {
+    display: none;
+  }
+
+  .cart-item-row {
+    grid-template-columns: 28px 1fr auto;
+    grid-template-areas:
+      'check product action'
+      '. price qty'
+      '. subtotal subtotal';
+    row-gap: 10px;
+    padding: 14px 16px;
+  }
+
+  .cart-item-row .col-check {
+    grid-area: check;
+  }
+
+  .cart-item-row .col-product {
+    grid-area: product;
+  }
+
+  .cart-item-row .col-action {
+    grid-area: action;
+  }
+
+  .cart-item-row .col-price {
+    grid-area: price;
+    text-align: left;
+  }
+
+  .cart-item-row .col-qty {
+    grid-area: qty;
+    justify-content: flex-end;
+  }
+
+  .cart-item-row .col-subtotal {
+    grid-area: subtotal;
+    text-align: right;
+    padding-top: 6px;
+    border-top: 1px dashed var(--cart-border);
+  }
+
+  .shop-block-footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .shop-subtotal-box {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 10px;
+    border-top: 1px solid var(--cart-border);
+  }
 }
