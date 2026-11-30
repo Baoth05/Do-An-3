@@ -4,6 +4,13 @@ import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { authService } from '../services/authService';
 import { marketplaceService } from '../services/marketplaceService';
 import {
+  formatDateInput,
+  formatDateTimeVN,
+  getWalletTxBadgeMeta,
+  getWalletTxTitle,
+  isCreditWalletTx,
+} from '../utils/walletFormatters';
+import {
   FiUser, FiCreditCard, FiPackage, FiTag, FiMessageSquare,
   FiShield, FiEdit3, FiLock, FiCheckCircle, FiClock, FiPlusCircle,
   FiSend, FiShoppingBag, FiTruck, FiAlertCircle, FiArrowRight, FiCopy, FiDollarSign, FiTrash2,
@@ -49,6 +56,31 @@ const QUICK_CHAT_PROMPTS = [
   'Sản phẩm này có được bảo hành 1 đổi 1 chính hãng không?',
   'Shop có mã giảm giá riêng độc quyền nào cho mình xin với!'
 ];
+
+const ORDER_STATUS_META = {
+  PENDING: { label: 'Chờ xác nhận', cls: 'pending' },
+  CONFIRMED: { label: 'Đã tiếp nhận', cls: 'confirmed' },
+  SHIPPING: { label: 'Đang vận chuyển', cls: 'delivering' },
+  DELIVERING: { label: 'Đang vận chuyển', cls: 'delivering' },
+  COMPLETED: { label: 'Đã giao thành công', cls: 'completed' },
+  CANCELLED: { label: 'Đã hủy', cls: 'cancelled' },
+  CANCELLED_PAYMENT_FAILED: { label: 'Hủy do lỗi thanh toán', cls: 'cancelled' },
+};
+
+const getOrderAmount = (ord) => Number(ord?.tongThanhToan ?? ord?.tongTienThanhToan ?? ord?.tongTien ?? 0);
+
+const getOrderStatusCode = (ord) => ord?.trangThaiDonHang || ord?.trangThai || 'PENDING';
+
+const getOrderStatusMeta = (ord) => {
+  const code = getOrderStatusCode(ord);
+  if (code === 'CONFIRMED' && (ord?.trangThaiGiaoHang === 'DELIVERING' || ord?.trangThaiGiaoHang === 'SHIPPING')) {
+    return ORDER_STATUS_META.DELIVERING;
+  }
+  return ORDER_STATUS_META[code] || { label: code, cls: 'pending' };
+};
+
+const resolveOrderShopName = (ord, storesById) =>
+  ord?.tenShop || storesById[Number(ord?.cuaHangId)] || `Gian hàng #${ord?.cuaHangId || ord?.khoHangId || '?'}`;
 
 const CustomerProfile = () => {
   const navigate = useNavigate();
@@ -122,7 +154,6 @@ const CustomerProfile = () => {
     transactions: []
   });
   const [walletLoading, setWalletLoading] = useState(false);
-  const [walletTxFilter, setWalletTxFilter] = useState('ALL');
   const [showTopUpModal, setShowTopUpModal] = useState(false);
   const [showTransferModal, setShowTransferModal] = useState(false);
   const [topUpAmount, setTopUpAmount] = useState('2000');
@@ -145,8 +176,9 @@ const CustomerProfile = () => {
   const [viewedItems, setViewedItems] = useState(() => marketplaceService.getRecentlyViewed());
   const [wishlistSubTab, setWishlistSubTab] = useState('wishlist');
 
-  // 3. Orders (Đơn hàng đã mua)
+  // 3. Orders (Đơn hàng đã mua) & Danh bạ gian hàng thật từ wms_core_db
   const [orders, setOrders] = useState([]);
+  const [storesById, setStoresById] = useState({});
   const [orderFilter, setOrderFilter] = useState('ALL');
   const [loadingOrders, setLoadingOrders] = useState(false);
 
@@ -357,17 +389,78 @@ const CustomerProfile = () => {
             soDienThoai: profile.soDienThoai || '',
             diaChi: profile.diaChi || '',
             gioiTinh: profile.gioiTinh || '',
-            ngaySinh: profile.ngaySinh ? String(profile.ngaySinh).slice(0, 10) : '',
+            ngaySinh: formatDateInput(profile.ngaySinh),
             anhDaiDien: profile.anhDaiDien || ''
           };
           setProfileForm(normalized);
           const merged = { ...cur, ...normalized };
           localStorage.setItem('customer_user', JSON.stringify(merged));
           setCustomer(merged);
+
+          // Đồng bộ địa chỉ mặc định từ PostgreSQL vào Sổ địa chỉ
+          if (normalized.diaChi && normalized.diaChi.trim()) {
+            const dbAddr = normalized.diaChi.trim();
+            setSavedAddresses((prev) => {
+              const list = Array.isArray(prev) ? [...prev] : [];
+              const existingIdx = list.findIndex((a) => a.diaChi?.trim().toLowerCase() === dbAddr.toLowerCase());
+              let nextList;
+              if (existingIdx >= 0) {
+                nextList = list.map((a, idx) => ({
+                  ...a,
+                  hoTen: idx === existingIdx ? (normalized.hoTen || a.hoTen) : a.hoTen,
+                  soDienThoai: idx === existingIdx ? (normalized.soDienThoai || a.soDienThoai) : a.soDienThoai,
+                  isDefault: idx === existingIdx,
+                }));
+              } else {
+                nextList = [
+                  {
+                    id: 'addr-db-default',
+                    hoTen: normalized.hoTen || cur.taiKhoan,
+                    soDienThoai: normalized.soDienThoai || '',
+                    diaChi: dbAddr,
+                    isDefault: true,
+                    ngayTao: 'Đồng bộ từ CSDL',
+                  },
+                  ...list.map((a) => ({ ...a, isDefault: false })),
+                ];
+              }
+              localStorage.setItem(`customer_addresses_${cur.taiKhoan}`, JSON.stringify(nextList));
+              return nextList;
+            });
+          }
         })
         .catch(() => {});
 
       loadWalletData(true);
+
+      // Tải sẵn đơn hàng, danh bạ gian hàng và voucher từ DB để badge & thông báo luôn chính xác
+      if (cur.id) {
+        marketplaceService.getUserOrders(cur.id)
+          .then((data) => setOrders(Array.isArray(data) ? data : []))
+          .catch(() => {});
+      }
+      marketplaceService.getStores()
+        .then((storeList) => {
+          const map = {};
+          (storeList || []).forEach((s) => {
+            map[Number(s.id)] = s.tenKhoCuaHang || s.tenCuaHang || `Gian hàng #${s.id}`;
+          });
+          setStoresById(map);
+          if (Array.isArray(storeList) && storeList.length > 0) {
+            const realChatStores = storeList.map((s) => ({
+              id: Number(s.id),
+              name: s.tenKhoCuaHang || s.tenCuaHang || `Gian hàng #${s.id}`,
+              avatar: s.anhDaiDienShop || 'https://images.unsplash.com/photo-1542751371-adc38448a05e?w=120',
+              status: 'Trực tuyến',
+              introMsg: `👋 Chào bạn! Cảm ơn bạn đã ghé thăm ${s.tenKhoCuaHang || 'gian hàng'}. Shop có thể hỗ trợ gì cho bạn?`,
+            }));
+            setChatStores([...realChatStores, DEFAULT_STORES_CHAT[DEFAULT_STORES_CHAT.length - 1]]);
+          }
+        })
+        .catch(() => {});
+      marketplaceService.getUserSavedVouchers()
+        .then((saved) => setSavedVouchers(Array.isArray(saved) ? saved : []))
+        .catch(() => {});
 
       try {
         const storeSaved = localStorage.getItem(`seller_store_${cur.taiKhoan}`);
@@ -545,7 +638,7 @@ const CustomerProfile = () => {
                     soDienThoai: o.soDienThoai || customer.soDienThoai,
                     diaChi: addrText,
                     isDefault: currentList.length === 0,
-                    ngayTao: o.ngayTao ? new Date(o.ngayTao).toLocaleDateString('vi-VN') : 'Đã giao trước đó',
+                    ngayTao: o.createdAt ? formatDateTimeVN(o.createdAt) : 'Đã giao trước đó',
                   });
                   changed = true;
                 }
@@ -597,16 +690,34 @@ const CustomerProfile = () => {
     handleSetDefaultAddress(addr);
   };
 
-  // Xóa địa chỉ khỏi sổ
-  const handleDeleteSavedAddress = (addrId) => {
-    const updated = savedAddresses.filter((a) => a.id !== addrId);
+  // Xóa địa chỉ khỏi sổ & cập nhật địa chỉ mặc định về DB nếu xóa trúng mặc định
+  const handleDeleteSavedAddress = async (addrId) => {
+    const target = savedAddresses.find((a) => a.id === addrId);
+    let updated = savedAddresses.filter((a) => a.id !== addrId);
+    if (target?.isDefault && updated.length > 0) {
+      updated = updated.map((a, i) => ({ ...a, isDefault: i === 0 }));
+    }
     setSavedAddresses(updated);
     localStorage.setItem(`customer_addresses_${customer?.taiKhoan}`, JSON.stringify(updated));
+    if (target?.isDefault) {
+      const nextDefault = updated.find((a) => a.isDefault)?.diaChi || '';
+      setProfileForm((prev) => ({ ...prev, diaChi: nextDefault }));
+      if (customer?.id) {
+        try {
+          await marketplaceService.updateUserProfile(customer.id, { diaChi: nextDefault });
+          const merged = { ...customer, diaChi: nextDefault };
+          localStorage.setItem('customer_user', JSON.stringify(merged));
+          setCustomer(merged);
+        } catch {
+          // bỏ qua nếu tạm thời mất kết nối
+        }
+      }
+    }
     showToast('🗑️ Đã xóa địa chỉ khỏi danh bạ!');
   };
 
-  // Thêm địa chỉ mới từ Modal
-  const handleAddNewAddressSubmit = (e) => {
+  // Thêm địa chỉ mới từ Modal & đồng bộ xuống DB nếu đặt mặc định
+  const handleAddNewAddressSubmit = async (e) => {
     e.preventDefault();
     if (!newAddrForm.diaChi.trim()) {
       alert('Vui lòng nhập địa chỉ chi tiết!');
@@ -630,12 +741,28 @@ const CustomerProfile = () => {
 
     setSavedAddresses(updatedList);
     localStorage.setItem(`customer_addresses_${customer?.taiKhoan}`, JSON.stringify(updatedList));
-    setProfileForm((prev) => ({
-      ...prev,
-      diaChi: newAddr.diaChi,
-      hoTen: newAddr.hoTen || prev.hoTen,
-      soDienThoai: newAddr.soDienThoai || prev.soDienThoai
-    }));
+    if (newAddr.isDefault) {
+      setProfileForm((prev) => ({
+        ...prev,
+        diaChi: newAddr.diaChi,
+        hoTen: newAddr.hoTen || prev.hoTen,
+        soDienThoai: newAddr.soDienThoai || prev.soDienThoai
+      }));
+      if (customer?.id) {
+        try {
+          await marketplaceService.updateUserProfile(customer.id, {
+            diaChi: newAddr.diaChi,
+            hoTen: newAddr.hoTen || undefined,
+            soDienThoai: newAddr.soDienThoai || undefined,
+          });
+          const merged = { ...customer, diaChi: newAddr.diaChi };
+          localStorage.setItem('customer_user', JSON.stringify(merged));
+          setCustomer(merged);
+        } catch {
+          // vẫn giữ ở sổ địa chỉ local nếu chưa gọi được API
+        }
+      }
+    }
     setShowAddAddrModal(false);
     setNewAddrForm({
       hoTen: customer?.hoTen || '',
@@ -643,7 +770,7 @@ const CustomerProfile = () => {
       diaChi: '',
       isDefault: false
     });
-    showToast('🎉 Đã thêm địa chỉ nhận hàng mới!');
+    showToast('🎉 Đã lưu địa chỉ nhận hàng mới!');
   };
 
   // Đổi mật khẩu
@@ -887,7 +1014,14 @@ const CustomerProfile = () => {
 
   const filteredOrders = orders.filter((o) => {
     if (orderFilter === 'ALL') return true;
-    return o.trangThai === orderFilter;
+    const status = getOrderStatusCode(o);
+    if (orderFilter === 'DELIVERING') {
+      return status === 'DELIVERING' || status === 'SHIPPING' || o.trangThaiGiaoHang === 'DELIVERING' || o.trangThaiGiaoHang === 'SHIPPING';
+    }
+    if (orderFilter === 'CANCELLED') {
+      return String(status).startsWith('CANCELLED');
+    }
+    return status === orderFilter;
   });
 
   const profileFieldsForScore = [
@@ -903,35 +1037,35 @@ const CustomerProfile = () => {
   const profileCompletionPct = Math.round((completedProfileCount / profileFieldsForScore.length) * 100);
   const missingProfileFields = profileFieldsForScore.filter((f) => !String(f.val || '').trim());
 
-  const filteredWalletTransactions = walletData.transactions.filter((tx) => {
-    if (walletTxFilter === 'ALL') return true;
-    return tx.loaiGiaoDich === walletTxFilter;
-  });
+  const recentWalletTransactions = walletData.transactions.slice(0, 3);
 
   const notificationsFeed = [
     ...walletData.transactions.slice(0, 8).map((tx) => ({
-      id: `w-${tx.id}`,
+      id: `w-${tx.id || tx.maGiaoDich}`,
       category: 'wallet',
       title:
         tx.loaiGiaoDich === 'NAP_TIEN'
-          ? `Lệnh nạp ví ${Number(tx.soTien).toLocaleString('vi-VN')} đ (${tx.trangThai})`
+          ? `Lệnh nạp ví ${Number(tx.soTien || 0).toLocaleString('vi-VN')} đ (${tx.trangThai})`
           : tx.loaiGiaoDich === 'CHUYEN_DI'
-          ? `Đã chuyển ${Number(tx.soTien).toLocaleString('vi-VN')} đ tới @${tx.doiTacTaiKhoan}`
+          ? `Đã chuyển ${Number(tx.soTien || 0).toLocaleString('vi-VN')} đ tới @${tx.doiTacTaiKhoan}`
           : tx.loaiGiaoDich === 'NHAN_TIEN'
-          ? `Nhận ${Number(tx.soTien).toLocaleString('vi-VN')} đ từ @${tx.doiTacTaiKhoan}`
-          : `Thanh toán đơn ${tx.maGiaoDichGoc || tx.donHangId}: -${Number(tx.soTien).toLocaleString('vi-VN')} đ`,
+          ? `Nhận ${Number(tx.soTien || 0).toLocaleString('vi-VN')} đ từ @${tx.doiTacTaiKhoan}`
+          : `Thanh toán đơn ${tx.maGiaoDichGoc || tx.donHangId}: -${Number(tx.soTien || 0).toLocaleString('vi-VN')} đ`,
       detail: tx.noiDung || tx.ghiChuAdmin || `Mã giao dịch: ${tx.maGiaoDich}`,
-      time: (tx.ngayTao || tx.createdAt) ? new Date(tx.ngayTao || tx.createdAt).toLocaleString('vi-VN') : '',
+      time: formatDateTimeVN(tx.ngayTao || tx.createdAt),
       targetTab: 'wallet',
     })),
-    ...orders.slice(0, 8).map((ord) => ({
-      id: `o-${ord.id}`,
-      category: 'order',
-      title: `Đơn hàng #${ord.maDonHang || `ORD-${ord.id}`}: ${ord.trangThai}`,
-      detail: `Tổng thanh toán ${Number(ord.tongThanhToan || 0).toLocaleString('vi-VN')} đ • ${ord.tenShop || `Shop #${ord.khoHangId}`}`,
-      time: ord.ngayTao || '',
-      targetTab: 'orders',
-    })),
+    ...orders.slice(0, 8).map((ord) => {
+      const st = getOrderStatusMeta(ord);
+      return {
+        id: `o-${ord.id || ord.maDonHang}`,
+        category: 'order',
+        title: `Đơn hàng #${ord.maDonHang || `ORD-${ord.id}`}: ${st.label}`,
+        detail: `Tổng thanh toán ${getOrderAmount(ord).toLocaleString('vi-VN')} đ • ${resolveOrderShopName(ord, storesById)}`,
+        time: formatDateTimeVN(ord.createdAt || ord.ngayTao),
+        targetTab: 'orders',
+      };
+    }),
     ...savedVouchers.slice(0, 5).map((vc) => ({
       id: `v-${vc.maVoucher || vc.id}`,
       category: 'voucher',
@@ -943,9 +1077,8 @@ const CustomerProfile = () => {
   ];
 
   const renderTxBadge = (status) => {
-    if (status === 'COMPLETED') return <span className="tx-status-pill completed">Thành công</span>;
-    if (status === 'PENDING') return <span className="tx-status-pill pending">Chờ xác nhận</span>;
-    return <span className="tx-status-pill rejected">Từ chối / Lỗi</span>;
+    const badge = getWalletTxBadgeMeta(status);
+    return <span className={`tx-status-pill ${badge.cls}`}>{badge.label}</span>;
   };
 
   return (
@@ -1297,84 +1430,79 @@ const CustomerProfile = () => {
                 );
               })()}
 
-              {/* Sổ cái lịch sử biến động số dư thật */}
+              {/* Chỉ hiển thị 3 biến động / thông báo ví gần nhất; xem đầy đủ ở trang Lịch sử ví */}
               <div className="wallet-history-section">
                 <div className="history-header-bar">
-                  <h4>Sổ Cái Biến Động Số Dư ({filteredWalletTransactions.length})</h4>
-                  <div className="wallet-filter-chips">
-                    {[
-                      { key: 'ALL', label: 'Tất cả' },
-                      { key: 'NAP_TIEN', label: 'Nạp tiền' },
-                      { key: 'CHUYEN_DI', label: 'Chuyển đi' },
-                      { key: 'NHAN_TIEN', label: 'Nhận tiền' },
-                      { key: 'THANH_TOAN_DON', label: 'Thanh toán đơn' },
-                    ].map((f) => (
-                      <button
-                        key={f.key}
-                        type="button"
-                        className={`wf-chip ${walletTxFilter === f.key ? 'active' : ''}`}
-                        onClick={() => setWalletTxFilter(f.key)}
-                      >
-                        {f.label}
-                      </button>
-                    ))}
+                  <div>
+                    <h4>Thông Báo &amp; Biến Động Ví Gần Nhất</h4>
+                    <small className="wallet-recent-sub">
+                      Hiển thị tối đa 3 thông báo gần nhất trong ví (tổng {walletData.transactions.length} giao dịch)
+                    </small>
                   </div>
+                  <Link to="/wallet-history" className="btn-view-all-wallet">
+                    Xem tất cả ({walletData.transactions.length}) <FiArrowRight size={14} />
+                  </Link>
                 </div>
 
-                {filteredWalletTransactions.length === 0 ? (
+                {recentWalletTransactions.length === 0 ? (
                   <div className="pane-empty-state" style={{ padding: '32px 16px' }}>
                     <FiCreditCard size={40} color="#cbd5e1" />
-                    <p>Chưa có giao dịch ví nào phát sinh.</p>
+                    <p>Chưa có biến động hoặc thông báo ví nào phát sinh.</p>
                   </div>
                 ) : (
-                  <div className="wallet-history-list">
-                    {filteredWalletTransactions.map((tx) => {
-                      const isCredit = tx.loaiGiaoDich === 'NAP_TIEN' || tx.loaiGiaoDich === 'NHAN_TIEN' || tx.loaiGiaoDich === 'HOAN_TIEN';
-                      const txTime = tx.ngayTao || tx.createdAt;
-                      return (
-                        <div
-                          key={tx.id || tx.maGiaoDich}
-                          className="history-tx-item"
-                          style={tx.loaiGiaoDich === 'NAP_TIEN' && tx.trangThai === 'PENDING' ? { cursor: 'pointer' } : undefined}
-                          onClick={() => {
-                            if (tx.loaiGiaoDich === 'NAP_TIEN' && tx.trangThai === 'PENDING') {
-                              setActiveTopUpOrder(tx);
-                              setTopUpCheckHint('');
-                              setShowTopUpModal(true);
-                            }
-                          }}
-                        >
-                          <div className="tx-left">
-                            <span className={`tx-icon ${isCredit ? 'DEPOSIT' : 'OUT'}`}>
-                              {isCredit ? '+' : '-'}
-                            </span>
-                            <div>
-                              <strong>
-                                {tx.loaiGiaoDich === 'NAP_TIEN' && `Nạp tiền qua ${tx.phuongThuc}`}
-                                {tx.loaiGiaoDich === 'CHUYEN_DI' && `Chuyển tiền tới @${tx.doiTacTaiKhoan || 'người dùng'}`}
-                                {tx.loaiGiaoDich === 'NHAN_TIEN' && `Nhận tiền từ @${tx.doiTacTaiKhoan || 'người dùng'}`}
-                                {tx.loaiGiaoDich === 'THANH_TOAN_DON' && `Thanh toán đơn hàng ${tx.maGiaoDichGoc || tx.donHangId || ''}`}
-                              </strong>
-                              <div className="tx-subline">
-                                <span>{tx.maGiaoDich}</span>
-                                {tx.noiDung && <span>• {tx.noiDung}</span>}
-                                {txTime && <span>• {new Date(txTime).toLocaleString('vi-VN')}</span>}
+                  <>
+                    <div className="wallet-history-list">
+                      {recentWalletTransactions.map((tx) => {
+                        const isCredit = isCreditWalletTx(tx);
+                        const txTime = formatDateTimeVN(tx.ngayTao || tx.createdAt);
+                        return (
+                          <div
+                            key={tx.id || tx.maGiaoDich}
+                            className="history-tx-item"
+                            style={tx.loaiGiaoDich === 'NAP_TIEN' && tx.trangThai === 'PENDING' ? { cursor: 'pointer' } : undefined}
+                            onClick={() => {
+                              if (tx.loaiGiaoDich === 'NAP_TIEN' && tx.trangThai === 'PENDING') {
+                                setActiveTopUpOrder(tx);
+                                setTopUpCheckHint('');
+                                setShowTopUpModal(true);
+                              }
+                            }}
+                          >
+                            <div className="tx-left">
+                              <span className={`tx-icon ${isCredit ? 'DEPOSIT' : 'OUT'}`}>
+                                {isCredit ? '+' : '-'}
+                              </span>
+                              <div>
+                                <strong>{getWalletTxTitle(tx)}</strong>
+                                <div className="tx-subline">
+                                  <span>{tx.maGiaoDich}</span>
+                                  {tx.noiDung && <span>• {tx.noiDung}</span>}
+                                  {txTime && <span>• {txTime}</span>}
+                                </div>
+                                {tx.ghiChuAdmin && (
+                                  <small className="tx-admin-note">Ghi chú hệ thống: {tx.ghiChuAdmin}</small>
+                                )}
                               </div>
-                              {tx.ghiChuAdmin && (
-                                <small className="tx-admin-note">Ghi chú hệ thống: {tx.ghiChuAdmin}</small>
-                              )}
+                            </div>
+                            <div className="tx-right-col">
+                              <div className={`tx-amount ${isCredit ? 'DEPOSIT' : 'OUT'}`}>
+                                {isCredit ? '+' : '-'}{Number(tx.soTien || 0).toLocaleString('vi-VN')} đ
+                              </div>
+                              {renderTxBadge(tx.trangThai)}
                             </div>
                           </div>
-                          <div className="tx-right-col">
-                            <div className={`tx-amount ${isCredit ? 'DEPOSIT' : 'OUT'}`}>
-                              {isCredit ? '+' : '-'}{Number(tx.soTien || 0).toLocaleString('vi-VN')} đ
-                            </div>
-                            {renderTxBadge(tx.trangThai)}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
+                        );
+                      })}
+                    </div>
+
+                    {walletData.transactions.length > 3 && (
+                      <div className="wallet-history-more-footer">
+                        <Link to="/wallet-history" className="btn-wallet-see-more-page">
+                          Xem thêm {walletData.transactions.length - 3} biến động ví khác tại Trang Lịch Sử Giao Dịch →
+                        </Link>
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
             </div>
@@ -1519,7 +1647,7 @@ const CustomerProfile = () => {
                   </div>
                 </div>
                 <div className="sec-status-card">
-                  <FiUser color="#2563eb" size={22} />
+                  <FiUser color="#ee4d2d" size={22} />
                   <div>
                     <strong>Thông tin định danh hồ sơ ({profileCompletionPct}%)</strong>
                     <p>
@@ -1596,24 +1724,43 @@ const CustomerProfile = () => {
                 </div>
               ) : (
                 <div className="profile-orders-list">
-                  {filteredOrders.map((ord) => (
-                    <div key={ord.id} className="profile-order-card">
-                      <div className="order-card-top">
-                        <span className="order-shop-tag">🏪 {ord.tenShop || `Kho Shop #${ord.khoHangId}`}</span>
-                        <span className={`order-status-badge ${ord.trangThai}`}>{ord.trangThai}</span>
-                      </div>
-                      <div className="order-items-snippet">
-                        <div className="order-code-text">Mã Đơn: <strong>#{ord.maDonHang || `ORD-${ord.id}`}</strong></div>
-                        <div className="order-date-text"><FiClock size={12} /> {ord.ngayTao || 'Vừa xong'}</div>
-                        <div className="order-money-text">
-                          Tổng thanh toán: <strong>{Number(ord.tongTienThanhToan || ord.tongTien || 0).toLocaleString('vi-VN')} đ</strong>
+                  {filteredOrders.map((ord) => {
+                    const st = getOrderStatusMeta(ord);
+                    const totalPaid = getOrderAmount(ord);
+                    const paidLabel = ord.trangThaiThanhToan === 'PAID' || ord.trangThaiThanhToan === 'ĐÃ THANH TOÁN'
+                      ? 'Đã thanh toán'
+                      : ord.trangThaiThanhToan || 'Chờ thanh toán';
+                    const itemCount = Array.isArray(ord.chiTietDonHangs) ? ord.chiTietDonHangs.length : 0;
+                    return (
+                      <div key={ord.id || ord.maDonHang} className="profile-order-card">
+                        <div className="order-card-top">
+                          <span className="order-shop-tag">🏪 {resolveOrderShopName(ord, storesById)}</span>
+                          <span className={`order-status-badge ${st.cls}`}>{st.label}</span>
+                        </div>
+                        <div className="order-items-snippet">
+                          <div className="order-code-text">
+                            Mã Đơn: <strong>#{ord.maDonHang || `ORD-${ord.id}`}</strong>
+                            {itemCount > 0 && <span className="order-item-count"> • {itemCount} sản phẩm</span>}
+                          </div>
+                          <div className="order-date-text">
+                            <FiClock size={12} /> {formatDateTimeVN(ord.createdAt || ord.ngayTao) || 'Vừa đặt'}
+                          </div>
+                          <div className="order-money-text">
+                            Tổng thanh toán:{' '}
+                            <strong className="order-money-highlight">
+                              {totalPaid.toLocaleString('vi-VN')} đ
+                            </strong>
+                            <span className="order-pay-method">
+                              {' '}• {ord.phuongThucThanhToan || 'COD'} ({paidLabel})
+                            </span>
+                          </div>
+                        </div>
+                        <div className="order-actions-bottom">
+                          <Link to="/my-orders" className="btn-detail-link">Xem Chi Tiết &amp; Vận Chuyển →</Link>
                         </div>
                       </div>
-                      <div className="order-actions-bottom">
-                        <Link to="/my-orders" className="btn-detail-link">Xem Chi Tiết Vận Chuyển →</Link>
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -2311,7 +2458,7 @@ const CustomerProfile = () => {
                       )}
                       <div>
                         <span>Nội dung CK bắt buộc:</span>{' '}
-                        <strong style={{ color: '#2563eb' }}>
+                        <strong style={{ color: '#ee4d2d' }}>
                           {activeTopUpOrder.maGiaoDich?.startsWith('NAP-')
                             ? `NAPVI ${activeTopUpOrder.maGiaoDich}`
                             : `DOAN ${activeTopUpOrder.maGiaoDich}`}{' '}

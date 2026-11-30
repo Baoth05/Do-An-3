@@ -1,8 +1,8 @@
 /* src/pages/CustomerProfile.css */
 .customer-profile-page {
-  background-color: #f8fafc;
+  background-color: #f5f5f5;
   min-height: 85vh;
-  padding: 36px 0 60px 0;
+  padding: 28px 0 60px 0;
 }
 
 .profile-container {
@@ -33,14 +33,14 @@
   width: 52px;
   height: 52px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+  background: linear-gradient(135deg, #ee4d2d 0%, #d73211 100%);
   color: #ffffff;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 20px;
   font-weight: 800;
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+  box-shadow: 0 4px 12px rgba(238, 77, 45, 0.3);
   flex-shrink: 0;
 }
 
@@ -69,8 +69,8 @@
 }
 
 .profile-balance-glance {
-  background: #eff6ff;
-  border: 1px solid #dbeafe;
+  background: #fff5f1;
+  border: 1px solid #ffe4d9;
   border-radius: 10px;
   padding: 12px 14px;
   margin: 18px 0;
@@ -79,7 +79,7 @@
 .bal-label {
   display: block;
   font-size: 11px;
-  color: #1e40af;
+  color: #c2410c;
   font-weight: 600;
   margin-bottom: 2px;
 }
@@ -87,7 +87,7 @@
 .bal-num {
   font-size: 17px;
   font-weight: 800;
-  color: #2563eb;
+  color: #ee4d2d;
 }
 
 .profile-nav-tabs {
@@ -119,10 +119,10 @@
 }
 
 .p-nav-btn.active {
-  background: #2563eb;
+  background: #ee4d2d;
   color: #ffffff;
   font-weight: 700;
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+  box-shadow: 0 4px 12px rgba(238, 77, 45, 0.25);
 }
 
 /* Main Content Area */
@@ -191,7 +191,7 @@
 
 .form-group-row input:focus,
 .form-group-row textarea:focus {
-  border-color: #2563eb;
+  border-color: #ee4d2d;
 }
 
 .input-readonly {
@@ -215,7 +215,7 @@
 }
 
 .btn-save-profile {
-  background: #2563eb;
+  background: #ee4d2d;
   color: #ffffff;
   border: none;
   padding: 12px 24px;
@@ -223,12 +223,12 @@
   font-size: 13.5px;
   font-weight: 700;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+  box-shadow: 0 4px 12px rgba(238, 77, 45, 0.3);
   transition: all 0.2s;
 }
 
 .btn-save-profile:hover {
-  background: #1d4ed8;
+  background: #d73211;
 }
 
 /* Password Change Box */
@@ -262,7 +262,7 @@
 }
 
 .btn-update-pass {
-  background: #0f172a;
+  background: #ee4d2d;
   color: #ffffff;
   border: none;
   padding: 9px 16px;
@@ -272,14 +272,18 @@
   cursor: pointer;
 }
 
+.btn-update-pass:hover {
+  background: #d73211;
+}
+
 /* Wallet Card Hero */
 .wallet-card-hero {
-  background: linear-gradient(135deg, #1e1b4b 0%, #1e293b 50%, #0f172a 100%);
-  border-radius: 16px;
+  background: linear-gradient(135deg, #d73211 0%, #ee4d2d 55%, #ff7337 100%);
+  border-radius: 14px;
   padding: 24px 28px;
   color: #ffffff;
   margin-bottom: 24px;
-  box-shadow: 0 10px 24px rgba(30, 27, 75, 0.25);
+  box-shadow: 0 8px 24px rgba(238, 77, 45, 0.25);
 }
 
 .wallet-card-chip {
@@ -293,25 +297,26 @@
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 1px;
-  color: #38bdf8;
+  color: rgba(255, 255, 255, 0.92);
 }
 
 .wallet-label {
   font-size: 11px;
-  color: #94a3b8;
+  color: rgba(255, 255, 255, 0.85);
   letter-spacing: 0.5px;
 }
 
 .wallet-amount {
   font-size: 32px;
   font-weight: 800;
-  color: #fcd34d;
+  color: #ffffff;
   margin: 4px 0 12px 0;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
 }
 
 .wallet-holder {
   font-size: 12px;
-  color: #cbd5e1;
+  color: rgba(255, 255, 255, 0.9);
   font-family: monospace;
 }
 
@@ -330,9 +335,9 @@
 }
 
 .btn-deposit-pill {
-  background: #eff6ff;
-  border: 1.5px solid #bfdbfe;
-  color: #2563eb;
+  background: #fff5f1;
+  border: 1.5px solid #ffcdb9;
+  color: #ee4d2d;
   font-size: 13px;
   font-weight: 700;
   padding: 8px 16px;
@@ -342,7 +347,7 @@
 }
 
 .btn-deposit-pill:hover {
-  background: #2563eb;
+  background: #ee4d2d;
   color: #ffffff;
 }
 
@@ -372,7 +377,8 @@
 }
 
 .tx-icon.DEPOSIT { background: #dcfce7; color: #15803d; }
-.tx-icon.PAYMENT { background: #fee2e2; color: #b91c1c; }
+.tx-icon.PAYMENT,
+.tx-icon.OUT { background: #ffedd5; color: #ee4d2d; }
 
 .tx-left strong {
   display: block;
@@ -391,7 +397,8 @@
 }
 
 .tx-amount.DEPOSIT { color: #16a34a; }
-.tx-amount.PAYMENT { color: #dc2626; }
+.tx-amount.PAYMENT,
+.tx-amount.OUT { color: #ee4d2d; }
 
 /* Orders Tab */
 .orders-filter-bar {
@@ -416,7 +423,7 @@
 }
 
 .order-tab-btn.active {
-  background: #2563eb;
+  background: #ee4d2d;
   color: #ffffff;
   font-weight: 700;
 }
@@ -454,11 +461,16 @@
   background: #f1f5f9;
 }
 
-.order-status-badge.PENDING { background: #fef3c7; color: #b45309; }
-.order-status-badge.CONFIRMED { background: #e0f2fe; color: #0369a1; }
-.order-status-badge.DELIVERING { background: #ede9fe; color: #6d28d9; }
-.order-status-badge.COMPLETED { background: #dcfce7; color: #15803d; }
-.order-status-badge.CANCELLED { background: #fee2e2; color: #b91c1c; }
+.order-status-badge.PENDING,
+.order-status-badge.pending { background: #fef3c7; color: #b45309; }
+.order-status-badge.CONFIRMED,
+.order-status-badge.confirmed { background: #fff5f1; color: #ee4d2d; border: 1px solid #ffcdb9; }
+.order-status-badge.DELIVERING,
+.order-status-badge.delivering { background: #e0f2fe; color: #0369a1; }
+.order-status-badge.COMPLETED,
+.order-status-badge.completed { background: #dcfce7; color: #15803d; }
+.order-status-badge.CANCELLED,
+.order-status-badge.cancelled { background: #fee2e2; color: #b91c1c; }
 
 .order-items-snippet {
   font-size: 13px;
@@ -472,7 +484,7 @@
 }
 
 .btn-detail-link {
-  color: #2563eb;
+  color: #ee4d2d;
   font-size: 13px;
   font-weight: 700;
   text-decoration: none;
@@ -600,8 +612,8 @@
 }
 
 .chat-store-item.active {
-  background: #eff6ff;
-  border-left: 3px solid #2563eb;
+  background: #fff5f1;
+  border-left: 3px solid #ee4d2d;
 }
 
 .store-chat-avatar {
@@ -686,7 +698,7 @@
 }
 
 .btn-view-shop-convo {
-  color: #2563eb;
+  color: #ee4d2d;
   font-size: 12px;
   font-weight: 700;
   text-decoration: none;
@@ -729,7 +741,7 @@
 }
 
 .convo-msg-row.outgoing .convo-msg-bubble {
-  background: #2563eb;
+  background: #ee4d2d;
   color: #ffffff;
 }
 
@@ -819,11 +831,11 @@
 }
 
 .convo-input-row input:focus {
-  border-color: #2563eb;
+  border-color: #ee4d2d;
 }
 
 .btn-send-convo {
-  background: #2563eb;
+  background: #ee4d2d;
   color: #ffffff;
   border: none;
   border-radius: 20px;
@@ -837,7 +849,7 @@
 }
 
 .btn-send-convo:hover:not(:disabled) {
-  background: #1d4ed8;
+  background: #d73211;
 }
 
 .btn-send-convo:disabled {
@@ -868,7 +880,7 @@
 
 .tk-id {
   font-weight: 800;
-  color: #2563eb;
+  color: #ee4d2d;
   font-size: 13px;
 }
 
@@ -911,7 +923,7 @@
 
 .btn-go-shopping {
   display: inline-block;
-  background: #2563eb;
+  background: #ee4d2d;
   color: #ffffff;
   padding: 8px 18px;
   border-radius: 8px;
@@ -1020,7 +1032,7 @@
 
 .btn-explore-vouchers {
   display: inline-block;
-  background: #2563eb;
+  background: #ee4d2d;
   color: #ffffff;
   padding: 8px 18px;
   border-radius: 8px;
@@ -1030,7 +1042,7 @@
 }
 
 .btn-explore-vouchers:hover {
-  background: #1d4ed8;
+  background: #d73211;
 }
 
 .v-box-header {
@@ -1091,21 +1103,21 @@
 }
 
 .seller-upgrade-tab {
-  background: linear-gradient(135deg, #eff6ff 0%, #e0e7ff 100%) !important;
-  color: #1e40af !important;
+  background: linear-gradient(135deg, #fff5f1 0%, #ffe4d9 100%) !important;
+  color: #c2410c !important;
   font-weight: 700 !important;
-  border: 1px solid #c7d2fe !important;
+  border: 1px solid #ffb89e !important;
 }
 
 .seller-upgrade-tab:hover {
-  background: linear-gradient(135deg, #dbeafe 0%, #c7d2fe 100%) !important;
-  color: #1e3a8a !important;
+  background: linear-gradient(135deg, #ffe4d9 0%, #ffb89e 100%) !important;
+  color: #9a3412 !important;
 }
 
 .seller-upgrade-tab.active {
-  background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%) !important;
+  background: linear-gradient(135deg, #ee4d2d 0%, #f53d2d 100%) !important;
   color: #ffffff !important;
-  border-color: #3730a3 !important;
+  border-color: #c2270f !important;
 }
 
 .user-vip-pill.seller-pill {
@@ -1237,7 +1249,7 @@
 }
 
 .meta-item svg {
-  color: #2563eb;
+  color: #ee4d2d;
   flex-shrink: 0;
 }
 
@@ -1247,11 +1259,11 @@
   justify-content: space-between;
   align-items: center;
   gap: 20px;
-  background: linear-gradient(135deg, #1e3a8a 0%, #1e40af 50%, #2563eb 100%);
+  background: linear-gradient(135deg, #d73211 0%, #ee4d2d 55%, #ff7337 100%);
   color: #ffffff;
   padding: 24px;
   border-radius: 14px;
-  box-shadow: 0 10px 25px rgba(37, 99, 235, 0.25);
+  box-shadow: 0 10px 25px rgba(238, 77, 45, 0.25);
 }
 
 .enter-seller-channel-banner h4 {
@@ -1263,7 +1275,7 @@
 
 .enter-seller-channel-banner p {
   font-size: 13px;
-  color: #dbeafe;
+  color: #ffe4d9;
   margin: 0;
   line-height: 1.5;
   max-width: 580px;
@@ -1323,7 +1335,7 @@
 }
 
 .seller-shortcut-card:hover {
-  border-color: #2563eb;
+  border-color: #ee4d2d;
   transform: translateY(-2px);
   box-shadow: 0 6px 15px rgba(0, 0, 0, 0.05);
 }
@@ -1340,7 +1352,7 @@
 }
 
 .icon-contract { background: #ede9fe; color: #6d28d9; }
-.icon-product { background: #dbeafe; color: #1d4ed8; }
+.icon-product { background: #ffe4d9; color: #d73211; }
 .icon-order { background: #fef3c7; color: #b45309; }
 .icon-voucher { background: #fce7f3; color: #be185d; }
 .icon-settings { background: #f1f5f9; color: #475569; }
@@ -1417,7 +1429,7 @@
 .step-num {
   width: 28px;
   height: 28px;
-  background: #2563eb;
+  background: #ee4d2d;
   color: #ffffff;
   border-radius: 50%;
   font-weight: 800;
@@ -1478,8 +1490,8 @@
 
 .form-group-field input:focus,
 .form-group-field textarea:focus {
-  border-color: #2563eb;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+  border-color: #ee4d2d;
+  box-shadow: 0 0 0 3px rgba(238, 77, 45, 0.1);
 }
 
 .field-hint {
@@ -1599,7 +1611,7 @@
 }
 
 .pin-icon {
-  color: #2563eb;
+  color: #ee4d2d;
 }
 
 .addr-desc-hint {
@@ -1608,7 +1620,7 @@
 }
 
 .btn-add-new-addr {
-  background: #2563eb;
+  background: #ee4d2d;
   color: #ffffff;
   border: none;
   padding: 8px 14px;
@@ -1624,7 +1636,7 @@
 }
 
 .btn-add-new-addr:hover {
-  background: #1d4ed8;
+  background: #d73211;
   transform: translateY(-1px);
 }
 
@@ -1659,13 +1671,13 @@
 
 .addr-select-card:hover {
   border-color: #93c5fd;
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.08);
+  box-shadow: 0 4px 12px rgba(238, 77, 45, 0.08);
 }
 
 .addr-select-card.active-selected {
-  border-color: #2563eb;
-  background: #eff6ff;
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+  border-color: #ee4d2d;
+  background: #fff5f1;
+  box-shadow: 0 0 0 2px rgba(238, 77, 45, 0.15);
 }
 
 .addr-card-top {
@@ -1693,8 +1705,8 @@
 }
 
 .addr-status-badge.selected {
-  background: #dbeafe;
-  color: #1e40af;
+  background: #ffe4d9;
+  color: #c2410c;
 }
 
 .addr-status-badge.default {
@@ -1720,8 +1732,8 @@
 
 .btn-choose-addr {
   background: transparent;
-  color: #2563eb;
-  border: 1px solid #bfdbfe;
+  color: #ee4d2d;
+  border: 1px solid #ffcdb9;
   padding: 4px 10px;
   border-radius: 6px;
   font-size: 12px;
@@ -1731,9 +1743,9 @@
 }
 
 .btn-choose-addr.chosen {
-  background: #2563eb;
+  background: #ee4d2d;
   color: #ffffff;
-  border-color: #2563eb;
+  border-color: #ee4d2d;
 }
 
 .btn-remove-addr {
@@ -1798,7 +1810,7 @@
 }
 
 .active-addr-input-container textarea:focus {
-  border-color: #2563eb;
+  border-color: #ee4d2d;
   background: #ffffff;
 }
 
@@ -1896,7 +1908,7 @@
 
 .modal-field input:focus,
 .modal-field textarea:focus {
-  border-color: #2563eb;
+  border-color: #ee4d2d;
 }
 
 .modal-checkbox-label {
@@ -1929,7 +1941,7 @@
 }
 
 .btn-modal-save {
-  background: #2563eb;
+  background: #ee4d2d;
   border: none;
   padding: 10px 20px;
   border-radius: 8px;
@@ -1937,7 +1949,7 @@
   font-weight: 700;
   color: #ffffff;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+  box-shadow: 0 4px 12px rgba(238, 77, 45, 0.3);
 }
 
 
@@ -1964,23 +1976,23 @@
   align-items: center;
   gap: 7px;
   padding: 10px 16px;
-  background: #2563eb;
+  background: #ee4d2d;
   color: #ffffff;
   border-radius: 10px;
   font-size: 13px;
   font-weight: 700;
   text-decoration: none;
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+  box-shadow: 0 4px 12px rgba(238, 77, 45, 0.25);
   transition: background 0.2s;
 }
 
 .btn-goto-edit-profile:hover {
-  background: #1d4ed8;
+  background: #d73211;
 }
 
 .profile-completeness-banner {
-  background: linear-gradient(135deg, #eff6ff 0%, #f0fdf4 100%);
-  border: 1px solid #bfdbfe;
+  background: linear-gradient(135deg, #fff5f1 0%, #f0fdf4 100%);
+  border: 1px solid #ffcdb9;
   border-radius: 12px;
   padding: 16px 18px;
   margin-bottom: 20px;
@@ -2009,10 +2021,10 @@
 .btn-complete-now {
   font-size: 12.5px;
   font-weight: 700;
-  color: #1d4ed8;
+  color: #d73211;
   text-decoration: none;
   background: #ffffff;
-  border: 1px solid #bfdbfe;
+  border: 1px solid #ffcdb9;
   padding: 7px 12px;
   border-radius: 8px;
 }
@@ -2026,7 +2038,7 @@
 
 .completeness-fill {
   height: 100%;
-  background: linear-gradient(90deg, #2563eb 0%, #10b981 100%);
+  background: linear-gradient(90deg, #ee4d2d 0%, #10b981 100%);
   border-radius: 999px;
 }
 
@@ -2104,7 +2116,7 @@
 }
 
 .wallet-card-hero.real-hero {
-  background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 60%, #0f766e 100%);
+  background: linear-gradient(135deg, #d73211 0%, #ee4d2d 55%, #ff7337 100%);
   color: #ffffff;
 }
 
@@ -2173,7 +2185,7 @@
 
 .wallet-action-form input:focus,
 .wallet-action-form textarea:focus {
-  border-color: #2563eb;
+  border-color: #ee4d2d;
 }
 
 .quick-amount-pills {
@@ -2194,8 +2206,8 @@
 }
 
 .quick-amt-btn.selected {
-  background: #2563eb;
-  border-color: #2563eb;
+  background: #ee4d2d;
+  border-color: #ee4d2d;
   color: #ffffff;
 }
 
@@ -2219,9 +2231,9 @@
 }
 
 .method-pill.active {
-  border-color: #2563eb;
-  background: #eff6ff;
-  color: #1d4ed8;
+  border-color: #ee4d2d;
+  background: #fff5f1;
+  color: #d73211;
 }
 
 .btn-wallet-primary,
@@ -2241,11 +2253,11 @@
 }
 
 .btn-wallet-primary {
-  background: #2563eb;
+  background: #ee4d2d;
 }
 
 .btn-wallet-transfer {
-  background: #0f766e;
+  background: #ff6633;
 }
 
 .btn-wallet-transfer:disabled,
@@ -2263,7 +2275,7 @@
   margin-top: 16px;
   padding: 14px;
   background: #ffffff;
-  border: 1.5px dashed #3b82f6;
+  border: 1.5px dashed #ff6633;
   border-radius: 12px;
 }
 
@@ -2438,8 +2450,8 @@
 }
 
 .wl-pill.active {
-  background: #2563eb;
-  border-color: #2563eb;
+  background: #ee4d2d;
+  border-color: #ee4d2d;
   color: #ffffff;
 }
 
@@ -2510,7 +2522,7 @@
   text-align: center;
   padding: 7px 10px;
   border-radius: 8px;
-  background: #2563eb;
+  background: #ee4d2d;
   color: #ffffff;
   font-size: 12px;
   font-weight: 700;
@@ -2548,7 +2560,7 @@
 }
 
 .notif-feed-item:hover {
-  border-color: #2563eb;
+  border-color: #ee4d2d;
   background: #ffffff;
 }
 
@@ -2556,8 +2568,8 @@
   width: 38px;
   height: 38px;
   border-radius: 10px;
-  background: #eff6ff;
-  color: #2563eb;
+  background: #fff5f1;
+  color: #ee4d2d;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2613,7 +2625,7 @@
 }
 
 .sec-status-card a {
-  color: #2563eb;
+  color: #ee4d2d;
   font-weight: 700;
   text-decoration: none;
 }
@@ -2747,9 +2759,9 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  background: #eff6ff;
-  border: 1px solid #bfdbfe;
-  color: #1d4ed8;
+  background: #fff5f1;
+  border: 1px solid #ffcdb9;
+  color: #d73211;
   padding: 9px 12px;
   border-radius: 8px;
   font-size: 12.5px;
@@ -2798,4 +2810,77 @@
 .reject-reason-text {
   color: #b91c1c !important;
   font-weight: 600;
+}
+
+/* Ví: 3 thông báo gần nhất + nút chuyển sang trang Lịch sử đầy đủ */
+.history-header-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.wallet-recent-sub {
+  display: block;
+  font-size: 12px;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+.btn-view-all-wallet {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #fff5f1;
+  color: #ee4d2d;
+  border: 1px solid #ffcdb9;
+  padding: 7px 14px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: all 0.2s;
+}
+
+.btn-view-all-wallet:hover {
+  background: #ee4d2d;
+  color: #ffffff;
+  border-color: #ee4d2d;
+}
+
+.wallet-history-more-footer {
+  margin-top: 14px;
+  text-align: center;
+}
+
+.btn-wallet-see-more-page {
+  display: inline-block;
+  width: 100%;
+  padding: 11px 16px;
+  border-radius: 8px;
+  background: #fff5f1;
+  border: 1px dashed #ee4d2d;
+  color: #ee4d2d;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: all 0.2s;
+}
+
+.btn-wallet-see-more-page:hover {
+  background: #ee4d2d;
+  color: #ffffff;
+}
+
+.order-money-highlight {
+  color: #ee4d2d;
+  font-size: 15px;
+}
+
+.order-pay-method,
+.order-item-count {
+  font-size: 12px;
+  color: #64748b;
 }
