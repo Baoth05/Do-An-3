@@ -17,6 +17,7 @@ import {
   FiChevronLeft,
   FiChevronRight,
   FiEdit3,
+  FiHeart,
 } from 'react-icons/fi';
 import './ProductDetail.css';
 
@@ -48,6 +49,7 @@ const ProductDetail = () => {
   const [reviewFilter, setReviewFilter] = useState('ALL'); // ALL, 5, 4, 3, 2, 1, WITH_COMMENT
   const [showReviewForm, setShowReviewForm] = useState(false);
   const [addedNotice, setAddedNotice] = useState(false);
+  const [wishlisted, setWishlisted] = useState(false);
   const [loading, setLoading] = useState(true);
 
   // Form Đánh Giá mới
@@ -99,6 +101,10 @@ const ProductDetail = () => {
         setReviewFilter('ALL');
 
         if (found) {
+          const itemKey = String(found.sku || found.id || '');
+          setWishlisted(
+            marketplaceService.getWishlist().some((w) => String(w.maHangHoa || w.id) === itemKey)
+          );
           const storeId = found.khoHangId;
           const [revs, comms, storeRes, storeProdsRes, storeReviewsRes] = await Promise.all([
             found.sku ? marketplaceService.getReviews(found.sku) : Promise.resolve([]),
@@ -107,6 +113,15 @@ const ProductDetail = () => {
             storeId ? marketplaceService.getProductsByStore(storeId) : Promise.resolve([]),
             storeId ? marketplaceService.getStoreReviews(storeId) : Promise.resolve([]),
           ]);
+          marketplaceService.trackRecentlyViewed({
+            id: found.id,
+            maHangHoa: found.sku,
+            tenHangHoa: found.tenSanPham,
+            giaBanLe: found.giaBanHienTai ?? found.giaBan,
+            hinhAnh: found.hinhAnh,
+            cuaHangId: found.khoHangId,
+            tenGianHang: storeRes?.tenKho || found.tenShop,
+          });
           const revList = Array.isArray(revs) ? revs : [];
           setReviews(revList);
           setComments(Array.isArray(comms) ? comms : []);
@@ -420,6 +435,42 @@ const ProductDetail = () => {
                   disabled={maxStock <= 0}
                 >
                   Mua Ngay
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!authService.isCustomerAuthenticated()) {
+                      navigate('/login', { state: { from: location } });
+                      return;
+                    }
+                    const next = marketplaceService.toggleWishlist({
+                      id: product.id,
+                      maHangHoa: product.sku,
+                      tenHangHoa: product.tenSanPham,
+                      giaBanLe: price,
+                      hinhAnh: product.hinhAnh,
+                      cuaHangId: product.khoHangId,
+                      tenGianHang: storeInfo?.tenKho || product.tenShop,
+                    });
+                    const itemKey = String(product.sku || product.id || '');
+                    setWishlisted(next.some((w) => String(w.maHangHoa || w.id) === itemKey));
+                  }}
+                  title={wishlisted ? 'Bỏ khỏi yêu thích' : 'Thêm vào yêu thích'}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    padding: '0 16px',
+                    height: 46,
+                    borderRadius: 10,
+                    border: `1.5px solid ${wishlisted ? '#ef4444' : '#cbd5e1'}`,
+                    background: wishlisted ? '#fef2f2' : '#ffffff',
+                    color: wishlisted ? '#dc2626' : '#334155',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <FiHeart /> {wishlisted ? 'Đã Thích' : 'Yêu Thích'}
                 </button>
               </div>
 

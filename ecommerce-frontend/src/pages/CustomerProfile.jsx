@@ -7,7 +7,8 @@ import {
   FiUser, FiCreditCard, FiPackage, FiTag, FiMessageSquare,
   FiShield, FiEdit3, FiLock, FiCheckCircle, FiClock, FiPlusCircle,
   FiSend, FiShoppingBag, FiTruck, FiAlertCircle, FiArrowRight, FiCopy, FiDollarSign, FiTrash2,
-  FiBox, FiFileText, FiSettings, FiPhone, FiMapPin, FiMail, FiPlus, FiCheck, FiX, FiLogOut
+  FiBox, FiFileText, FiSettings, FiPhone, FiMapPin, FiMail, FiPlus, FiCheck, FiX, FiLogOut,
+  FiBell, FiHeart, FiEye, FiRefreshCw, FiArrowUpRight, FiArrowDownLeft, FiAward, FiCalendar, FiExternalLink
 } from 'react-icons/fi';
 import './CustomerProfile.css';
 
@@ -57,18 +58,18 @@ const CustomerProfile = () => {
   const [activeTab, setActiveTab] = useState(location.state?.activeTab || 'info');
   const [toastMsg, setToastMsg] = useState('');
 
-  // 1. Profile Info Form
+  // 1. Hồ sơ đầy đủ đồng bộ từ identity-service
   const [profileForm, setProfileForm] = useState({
     hoTen: customer?.hoTen || '',
     email: customer?.email || '',
     soDienThoai: customer?.soDienThoai || '',
     diaChi: customer?.diaChi || '',
-    gioiTinh: 'Nam',
-    ngaySinh: '2000-01-01'
+    gioiTinh: customer?.gioiTinh || '',
+    ngaySinh: customer?.ngaySinh || '',
+    anhDaiDien: customer?.anhDaiDien || ''
   });
-  const [isUpdatingProfile, setIsUpdatingProfile] = useState(false);
 
-  // Đổi mật khẩu
+  // Đổi mật khẩu (nằm ở tab Bảo mật)
   const [passwordForm, setPasswordForm] = useState({
     matKhauCu: '',
     matKhauMoi: '',
@@ -108,17 +109,41 @@ const CustomerProfile = () => {
     isDefault: false
   });
 
-  // 2. Virtual Wallet (Ví ảo CTUT Pay)
-  const [walletBalance, setWalletBalance] = useState(() => {
-    const saved = localStorage.getItem(`customer_wallet_${customer?.taiKhoan}`);
-    return saved !== null ? Number(saved) : 5000000;
+  // 2. Ví Tiền Thật CTUT Pay (đồng bộ payment-service)
+  const [walletData, setWalletData] = useState({
+    soDu: 0,
+    trangThai: 'ACTIVE',
+    receiverBankName: 'Vietcombank (VCB)',
+    receiverBankBin: '970436',
+    receiverAccountNumber: '1040414143',
+    receiverAccountName: 'TRUONG HOANG BAO',
+    momoAccountNumber: '0971694448',
+    momoAccountName: 'Trương Hoàng Bảo',
+    transactions: []
   });
-  const [walletHistory, setWalletHistory] = useState(() => {
-    const saved = localStorage.getItem(`customer_wallet_history_${customer?.taiKhoan}`);
-    return saved ? JSON.parse(saved) : [
-      { id: 1, type: 'DEPOSIT', title: 'Tặng vốn khởi tạo thành viên mới', amount: 5000000, time: 'Hôm nay', status: 'Thành công' }
-    ];
+  const [walletLoading, setWalletLoading] = useState(false);
+  const [walletTxFilter, setWalletTxFilter] = useState('ALL');
+  const [showTopUpModal, setShowTopUpModal] = useState(false);
+  const [showTransferModal, setShowTransferModal] = useState(false);
+  const [topUpAmount, setTopUpAmount] = useState('2000');
+  const [topUpMethod, setTopUpMethod] = useState('BANK_QR');
+  const [topUpNote, setTopUpNote] = useState('');
+  const [isCreatingTopUp, setIsCreatingTopUp] = useState(false);
+  const [activeTopUpOrder, setActiveTopUpOrder] = useState(null);
+  const [isCheckingTopUp, setIsCheckingTopUp] = useState(false);
+  const [topUpCheckHint, setTopUpCheckHint] = useState('');
+  const [transferForm, setTransferForm] = useState({
+    taiKhoanNhan: '',
+    soTien: '',
+    noiDung: ''
   });
+  const [recipientPreview, setRecipientPreview] = useState({ status: 'idle', data: null, message: '' });
+  const [isTransferring, setIsTransferring] = useState(false);
+
+  // Yêu thích & Đã xem gần đây
+  const [wishlistItems, setWishlistItems] = useState(() => marketplaceService.getWishlist());
+  const [viewedItems, setViewedItems] = useState(() => marketplaceService.getRecentlyViewed());
+  const [wishlistSubTab, setWishlistSubTab] = useState('wishlist');
 
   // 3. Orders (Đơn hàng đã mua)
   const [orders, setOrders] = useState([]);
@@ -279,9 +304,31 @@ const CustomerProfile = () => {
     }
   };
 
+  const loadWalletData = async (silent = false) => {
+    if (!silent) setWalletLoading(true);
+    try {
+      const res = await marketplaceService.getMyWallet();
+      setWalletData({
+        soDu: Number(res?.soDu || 0),
+        trangThai: res?.trangThai || 'ACTIVE',
+        receiverBankName: res?.receiverBankName || 'Vietcombank (VCB)',
+        receiverBankBin: res?.receiverBankBin || '970436',
+        receiverAccountNumber: res?.receiverAccountNumber || '1040414143',
+        receiverAccountName: res?.receiverAccountName || 'TRUONG HOANG BAO',
+        momoAccountNumber: res?.momoAccountNumber || '0971694448',
+        momoAccountName: res?.momoAccountName || 'Trương Hoàng Bảo',
+        transactions: Array.isArray(res?.transactions) ? res.transactions : []
+      });
+    } catch (err) {
+      if (!silent) showToast('⚠️ ' + (err.message || 'Không thể tải ví CTUT Pay'));
+    } finally {
+      if (!silent) setWalletLoading(false);
+    }
+  };
+
   // Check auth & synchronize data according to active logged-in customer
   useEffect(() => {
-    const handleSyncUser = () => {
+    const handleSyncUser = async () => {
       const cur = authService.getCurrentCustomer();
       if (!cur) {
         navigate('/login', { state: { from: location } });
@@ -293,12 +340,34 @@ const CustomerProfile = () => {
         email: cur.email || '',
         soDienThoai: cur.soDienThoai || '',
         diaChi: cur.diaChi || '',
-        gioiTinh: 'Nam',
-        ngaySinh: '2000-01-01'
+        gioiTinh: cur.gioiTinh || '',
+        ngaySinh: cur.ngaySinh || '',
+        anhDaiDien: cur.anhDaiDien || ''
       });
+      setWishlistItems(marketplaceService.getWishlist());
+      setViewedItems(marketplaceService.getRecentlyViewed());
 
-      const savedWallet = localStorage.getItem(`customer_wallet_${cur.taiKhoan}`);
-      setWalletBalance(savedWallet !== null ? Number(savedWallet) : 5000000);
+      // Đồng bộ hồ sơ thật từ PostgreSQL (identity-service) & ví thật từ payment-service
+      marketplaceService
+        .getCustomerProfile(cur.taiKhoan)
+        .then((profile) => {
+          const normalized = {
+            hoTen: profile.hoTen || cur.hoTen || '',
+            email: profile.email || cur.email || '',
+            soDienThoai: profile.soDienThoai || '',
+            diaChi: profile.diaChi || '',
+            gioiTinh: profile.gioiTinh || '',
+            ngaySinh: profile.ngaySinh ? String(profile.ngaySinh).slice(0, 10) : '',
+            anhDaiDien: profile.anhDaiDien || ''
+          };
+          setProfileForm(normalized);
+          const merged = { ...cur, ...normalized };
+          localStorage.setItem('customer_user', JSON.stringify(merged));
+          setCustomer(merged);
+        })
+        .catch(() => {});
+
+      loadWalletData(true);
 
       try {
         const storeSaved = localStorage.getItem(`seller_store_${cur.taiKhoan}`);
@@ -342,9 +411,14 @@ const CustomerProfile = () => {
     handleSyncUser();
 
     window.addEventListener('customer-user-updated', handleSyncUser);
+    window.addEventListener('customer-auth-changed', handleSyncUser);
+    window.addEventListener('customer-wishlist-updated', () => {
+      setWishlistItems(marketplaceService.getWishlist());
+    });
     window.addEventListener('storage', handleSyncUser);
     return () => {
       window.removeEventListener('customer-user-updated', handleSyncUser);
+      window.removeEventListener('customer-auth-changed', handleSyncUser);
       window.removeEventListener('storage', handleSyncUser);
     };
   }, [location.pathname]);
@@ -491,15 +565,36 @@ const CustomerProfile = () => {
     syncPastOrderAddresses();
   }, [customer]);
 
-  // Chọn địa chỉ cũ đã giao làm địa chỉ áp dụng
-  const handleSelectSavedAddress = (addr) => {
+  // Đặt một địa chỉ làm mặc định trong sổ địa chỉ & đồng bộ sang hồ sơ
+  const handleSetDefaultAddress = async (addr) => {
+    const updated = savedAddresses.map((item) => ({
+      ...item,
+      isDefault: item.id === addr.id
+    }));
+    setSavedAddresses(updated);
+    localStorage.setItem(`customer_addresses_${customer?.taiKhoan}`, JSON.stringify(updated));
     setProfileForm((prev) => ({
       ...prev,
       diaChi: addr.diaChi,
       hoTen: addr.hoTen || prev.hoTen,
       soDienThoai: addr.soDienThoai || prev.soDienThoai
     }));
-    showToast(`📍 Đã chọn địa chỉ: ${addr.diaChi}`);
+    if (customer?.id && addr.diaChi) {
+      try {
+        await marketplaceService.updateUserProfile(customer.id, { diaChi: addr.diaChi });
+        const merged = { ...customer, diaChi: addr.diaChi };
+        localStorage.setItem('customer_user', JSON.stringify(merged));
+        setCustomer(merged);
+      } catch {
+        // vẫn cập nhật trong sổ địa chỉ localStorage nếu chưa gọi được API
+      }
+    }
+    showToast(`📍 Đã đặt địa chỉ mặc định: ${addr.diaChi}`);
+  };
+
+  // Chọn địa chỉ cũ đã giao làm địa chỉ áp dụng
+  const handleSelectSavedAddress = (addr) => {
+    handleSetDefaultAddress(addr);
   };
 
   // Xóa địa chỉ khỏi sổ
@@ -551,53 +646,6 @@ const CustomerProfile = () => {
     showToast('🎉 Đã thêm địa chỉ nhận hàng mới!');
   };
 
-  // Cập nhật thông tin cá nhân
-  const handleSaveProfile = async (e) => {
-    e.preventDefault();
-    setIsUpdatingProfile(true);
-    try {
-      const updatedUser = {
-        ...customer,
-        hoTen: profileForm.hoTen.trim(),
-        email: profileForm.email.trim(),
-        soDienThoai: profileForm.soDienThoai.trim(),
-        diaChi: profileForm.diaChi.trim(),
-        gioiTinh: profileForm.gioiTinh,
-        ngaySinh: profileForm.ngaySinh
-      };
-
-      await marketplaceService.updateUserProfile(customer.id, updatedUser);
-      localStorage.setItem('customer_user', JSON.stringify(updatedUser));
-      setCustomer(updatedUser);
-
-      // Lưu vào danh bạ địa chỉ nếu có nhập địa chỉ
-      if (profileForm.diaChi.trim()) {
-        const addrText = profileForm.diaChi.trim();
-        const exists = savedAddresses.some(a => a.diaChi.trim().toLowerCase() === addrText.toLowerCase());
-        if (!exists) {
-          const newAddr = {
-            id: 'addr-' + Date.now(),
-            hoTen: profileForm.hoTen.trim(),
-            soDienThoai: profileForm.soDienThoai.trim(),
-            diaChi: addrText,
-            isDefault: savedAddresses.length === 0,
-            ngayTao: new Date().toLocaleDateString('vi-VN'),
-          };
-          const updatedList = [newAddr, ...savedAddresses];
-          setSavedAddresses(updatedList);
-          localStorage.setItem(`customer_addresses_${customer.taiKhoan}`, JSON.stringify(updatedList));
-        }
-      }
-
-      window.dispatchEvent(new Event('customer-user-updated'));
-      showToast('🎉 Đã cập nhật thông tin cá nhân thành công!');
-    } catch (err) {
-      showToast('Lỗi cập nhật: ' + err.message);
-    } finally {
-      setIsUpdatingProfile(false);
-    }
-  };
-
   // Đổi mật khẩu
   const handleChangePassword = async (e) => {
     e.preventDefault();
@@ -622,25 +670,162 @@ const CustomerProfile = () => {
     }
   };
 
-  // Nạp tiền ví ảo
-  const handleDepositWallet = (amount) => {
-    const newBal = walletBalance + amount;
-    setWalletBalance(newBal);
-    localStorage.setItem(`customer_wallet_${customer?.taiKhoan}`, String(newBal));
+  // Tạo lệnh nạp tiền thật (VietQR BANK_QR hoặc MoMo) và mở màn hình QR theo dõi trực tiếp
+  const handleCreateTopUp = async (e) => {
+    e.preventDefault();
+    const numericAmount = Number(topUpAmount);
+    if (!Number.isFinite(numericAmount) || numericAmount < 1000) {
+      alert('Số tiền nạp tối thiểu là 1.000 đ!');
+      return;
+    }
+    setIsCreatingTopUp(true);
+    setTopUpCheckHint('');
+    try {
+      const tx = await marketplaceService.topUpWallet({
+        soTien: numericAmount,
+        phuongThuc: topUpMethod,
+        ghiChu: topUpNote.trim() || `Nạp ví CTUT Pay @${customer?.taiKhoan}`
+      });
+      setActiveTopUpOrder(tx);
+      setTopUpNote('');
+      setShowTopUpModal(true);
+      await loadWalletData(true);
+      showToast(`📩 Đã tạo lệnh nạp ${numericAmount.toLocaleString('vi-VN')} đ (${tx.maGiaoDich}) — đang theo dõi nhận tiền!`);
+    } catch (err) {
+      alert('Không thể tạo lệnh nạp: ' + err.message);
+    } finally {
+      setIsCreatingTopUp(false);
+    }
+  };
 
-    const newTx = {
-      id: Date.now(),
-      type: 'DEPOSIT',
-      title: `Nạp tiền ví ảo qua cổng thanh toán liên kết`,
-      amount: amount,
-      time: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) + ' ' + new Date().toLocaleDateString('vi-VN'),
-      status: 'Thành công'
-    };
+  // Kiểm tra trạng thái lệnh nạp tiền theo thời gian thực (tự động polling hoặc người dùng bấm kiểm tra ngay)
+  const checkTopUpProgress = async (maGiaoDich, manual = false) => {
+    if (!maGiaoDich) return;
+    if (manual) setIsCheckingTopUp(true);
+    try {
+      const latest = await marketplaceService.getTopUpStatus(maGiaoDich);
+      setActiveTopUpOrder((prev) => (prev && prev.maGiaoDich === latest.maGiaoDich ? latest : prev));
+      if (latest.trangThai === 'COMPLETED') {
+        setTopUpCheckHint('');
+        await loadWalletData(true);
+        showToast(`🎉 Nạp tiền thành công! +${Number(latest.soTien).toLocaleString('vi-VN')} đ đã cộng vào Ví CTUT Pay!`);
+      } else if (latest.trangThai === 'REJECTED' || latest.trangThai === 'FAILED') {
+        setTopUpCheckHint('');
+        await loadWalletData(true);
+        showToast(`❌ Lệnh nạp ${latest.maGiaoDich} không thành công: ${latest.ghiChuAdmin || latest.trangThai}`);
+      } else if (manual) {
+        setTopUpCheckHint(
+          '⏳ Hệ thống chưa ghi nhận tiền vào tài khoản. Nếu bạn vừa chuyển xong, tiền sẽ được cộng ngay khi Webhook ngân hàng VCB hoặc Quản trị viên xác nhận.'
+        );
+      }
+    } catch (err) {
+      if (manual) setTopUpCheckHint('⚠️ ' + (err.message || 'Không thể kiểm tra trạng thái lúc này.'));
+    } finally {
+      if (manual) setIsCheckingTopUp(false);
+    }
+  };
 
-    const updatedHistory = [newTx, ...walletHistory];
-    setWalletHistory(updatedHistory);
-    localStorage.setItem(`customer_wallet_history_${customer?.taiKhoan}`, JSON.stringify(updatedHistory));
-    showToast(`✅ Đã nạp thành công +${Number(amount).toLocaleString('vi-VN')} đ vào ví CTUT Pay!`);
+  // Tự động theo dõi giao dịch nạp đang PENDING mỗi 3 giây
+  useEffect(() => {
+    const activePending = activeTopUpOrder?.trangThai === 'PENDING' ? activeTopUpOrder.maGiaoDich : null;
+    const latestListPending = !activePending
+      ? walletData.transactions.find((t) => t.loaiGiaoDich === 'NAP_TIEN' && t.trangThai === 'PENDING')?.maGiaoDich
+      : null;
+    const targetCode = activePending || latestListPending;
+    if (!targetCode) return undefined;
+
+    const timer = setInterval(async () => {
+      try {
+        const latest = await marketplaceService.getTopUpStatus(targetCode);
+        if (activePending && latest.maGiaoDich === activePending) {
+          setActiveTopUpOrder(latest);
+        }
+        if (latest.trangThai === 'COMPLETED') {
+          await loadWalletData(true);
+          showToast(`🎉 Nạp tiền thành công! +${Number(latest.soTien).toLocaleString('vi-VN')} đ đã vào Ví CTUT Pay!`);
+        } else if (latest.trangThai === 'REJECTED' || latest.trangThai === 'FAILED') {
+          await loadWalletData(true);
+          showToast(`❌ Lệnh nạp ${latest.maGiaoDich} bị từ chối: ${latest.ghiChuAdmin || ''}`);
+        }
+      } catch {
+        // bỏ qua lỗi mạng tạm thời trong lúc polling nền
+      }
+    }, 2000);
+
+    return () => clearInterval(timer);
+  }, [activeTopUpOrder?.maGiaoDich, activeTopUpOrder?.trangThai, walletData.transactions]);
+
+  // Tự động tra cứu họ tên tài khoản người nhận trong Modal Chuyển Tiền P2P
+  useEffect(() => {
+    if (!showTransferModal) {
+      setRecipientPreview({ status: 'idle', data: null, message: '' });
+      return undefined;
+    }
+    const cleanAcc = transferForm.taiKhoanNhan.trim().replace(/^@/, '');
+    if (!cleanAcc || cleanAcc.length < 2) {
+      setRecipientPreview({ status: 'idle', data: null, message: '' });
+      return undefined;
+    }
+    if (customer?.taiKhoan && cleanAcc.toLowerCase() === customer.taiKhoan.toLowerCase()) {
+      setRecipientPreview({ status: 'error', data: null, message: 'Không thể tự chuyển tiền cho chính mình.' });
+      return undefined;
+    }
+
+    setRecipientPreview({ status: 'loading', data: null, message: 'Đang kiểm tra tài khoản...' });
+    const timer = setTimeout(async () => {
+      try {
+        const res = await marketplaceService.checkTransferRecipient(cleanAcc);
+        if (res?.trangThai === false) {
+          setRecipientPreview({ status: 'error', data: null, message: 'Tài khoản này đang bị khóa.' });
+        } else {
+          setRecipientPreview({ status: 'ok', data: res, message: '' });
+        }
+      } catch (err) {
+        setRecipientPreview({
+          status: 'error',
+          data: null,
+          message: err.message || 'Không tìm thấy tài khoản người nhận.',
+        });
+      }
+    }, 350);
+
+    return () => clearTimeout(timer);
+  }, [showTransferModal, transferForm.taiKhoanNhan, customer?.taiKhoan]);
+
+  // Chuyển tiền trực tiếp sang tài khoản khác
+  const handleTransferSubmit = async (e) => {
+    e.preventDefault();
+    const recipient = transferForm.taiKhoanNhan.trim().replace(/^@/, '');
+    const amount = Number(transferForm.soTien);
+    if (!recipient) {
+      alert('Vui lòng nhập tên tài khoản người nhận!');
+      return;
+    }
+    if (!Number.isFinite(amount) || amount < 1000) {
+      alert('Số tiền chuyển tối thiểu là 1.000 đ!');
+      return;
+    }
+    if (amount > walletData.soDu) {
+      alert('Số dư khả dụng không đủ để thực hiện giao dịch này!');
+      return;
+    }
+
+    setIsTransferring(true);
+    try {
+      await marketplaceService.transferWallet({
+        taiKhoanNhan: recipient,
+        soTien: amount,
+        noiDung: transferForm.noiDung.trim() || `Chuyển tiền từ @${customer?.taiKhoan}`
+      });
+      setTransferForm({ taiKhoanNhan: '', soTien: '', noiDung: '' });
+      setShowTransferModal(false);
+      await loadWalletData(true);
+      showToast(`✅ Đã chuyển ${amount.toLocaleString('vi-VN')} đ tới @${recipient}!`);
+    } catch (err) {
+      alert('Lỗi chuyển tiền: ' + err.message);
+    } finally {
+      setIsTransferring(false);
+    }
   };
 
   // Gửi tin nhắn chat tới Shop
@@ -705,6 +890,64 @@ const CustomerProfile = () => {
     return o.trangThai === orderFilter;
   });
 
+  const profileFieldsForScore = [
+    { key: 'hoTen', label: 'Họ và tên', val: profileForm.hoTen },
+    { key: 'email', label: 'Email', val: profileForm.email },
+    { key: 'soDienThoai', label: 'Số điện thoại', val: profileForm.soDienThoai },
+    { key: 'gioiTinh', label: 'Giới tính', val: profileForm.gioiTinh },
+    { key: 'ngaySinh', label: 'Ngày sinh', val: profileForm.ngaySinh },
+    { key: 'diaChi', label: 'Địa chỉ mặc định', val: profileForm.diaChi },
+    { key: 'anhDaiDien', label: 'Ảnh đại diện', val: profileForm.anhDaiDien },
+  ];
+  const completedProfileCount = profileFieldsForScore.filter((f) => Boolean(String(f.val || '').trim())).length;
+  const profileCompletionPct = Math.round((completedProfileCount / profileFieldsForScore.length) * 100);
+  const missingProfileFields = profileFieldsForScore.filter((f) => !String(f.val || '').trim());
+
+  const filteredWalletTransactions = walletData.transactions.filter((tx) => {
+    if (walletTxFilter === 'ALL') return true;
+    return tx.loaiGiaoDich === walletTxFilter;
+  });
+
+  const notificationsFeed = [
+    ...walletData.transactions.slice(0, 8).map((tx) => ({
+      id: `w-${tx.id}`,
+      category: 'wallet',
+      title:
+        tx.loaiGiaoDich === 'NAP_TIEN'
+          ? `Lệnh nạp ví ${Number(tx.soTien).toLocaleString('vi-VN')} đ (${tx.trangThai})`
+          : tx.loaiGiaoDich === 'CHUYEN_DI'
+          ? `Đã chuyển ${Number(tx.soTien).toLocaleString('vi-VN')} đ tới @${tx.doiTacTaiKhoan}`
+          : tx.loaiGiaoDich === 'NHAN_TIEN'
+          ? `Nhận ${Number(tx.soTien).toLocaleString('vi-VN')} đ từ @${tx.doiTacTaiKhoan}`
+          : `Thanh toán đơn ${tx.maGiaoDichGoc || tx.donHangId}: -${Number(tx.soTien).toLocaleString('vi-VN')} đ`,
+      detail: tx.noiDung || tx.ghiChuAdmin || `Mã giao dịch: ${tx.maGiaoDich}`,
+      time: (tx.ngayTao || tx.createdAt) ? new Date(tx.ngayTao || tx.createdAt).toLocaleString('vi-VN') : '',
+      targetTab: 'wallet',
+    })),
+    ...orders.slice(0, 8).map((ord) => ({
+      id: `o-${ord.id}`,
+      category: 'order',
+      title: `Đơn hàng #${ord.maDonHang || `ORD-${ord.id}`}: ${ord.trangThai}`,
+      detail: `Tổng thanh toán ${Number(ord.tongThanhToan || 0).toLocaleString('vi-VN')} đ • ${ord.tenShop || `Shop #${ord.khoHangId}`}`,
+      time: ord.ngayTao || '',
+      targetTab: 'orders',
+    })),
+    ...savedVouchers.slice(0, 5).map((vc) => ({
+      id: `v-${vc.maVoucher || vc.id}`,
+      category: 'voucher',
+      title: `Voucher đã lưu: ${vc.maVoucher}`,
+      detail: vc.moTa || 'Áp dụng ngay tại bước thanh toán giỏ hàng.',
+      time: 'Đang hiệu lực',
+      targetTab: 'vouchers',
+    })),
+  ];
+
+  const renderTxBadge = (status) => {
+    if (status === 'COMPLETED') return <span className="tx-status-pill completed">Thành công</span>;
+    if (status === 'PENDING') return <span className="tx-status-pill pending">Chờ xác nhận</span>;
+    return <span className="tx-status-pill rejected">Từ chối / Lỗi</span>;
+  };
+
   return (
     <div className="customer-profile-page">
       {/* Toast thông báo */}
@@ -719,12 +962,16 @@ const CustomerProfile = () => {
         <aside className="profile-sidebar">
           <div className="profile-user-summary">
             <div className="profile-avatar-box">
-              <span className="avatar-letter">
-                {(customer?.hoTen || customer?.taiKhoan || 'U').charAt(0).toUpperCase()}
-              </span>
+              {profileForm.anhDaiDien ? (
+                <img src={profileForm.anhDaiDien} alt={customer?.hoTen || customer?.taiKhoan} className="avatar-photo" />
+              ) : (
+                <span className="avatar-letter">
+                  {(profileForm.hoTen || customer?.hoTen || customer?.taiKhoan || 'U').charAt(0).toUpperCase()}
+                </span>
+              )}
             </div>
             <div className="profile-user-meta">
-              <h4>{customer?.hoTen || customer?.taiKhoan}</h4>
+              <h4>{profileForm.hoTen || customer?.hoTen || customer?.taiKhoan}</h4>
               <span className={myStore ? "user-vip-pill seller-pill" : "user-vip-pill"}>
                 {myStore ? '🏪 NGƯỜI BÁN & MUA SẮM' : '✨ KHÁCH HÀNG THÀNH VIÊN'}
               </span>
@@ -732,9 +979,9 @@ const CustomerProfile = () => {
             </div>
           </div>
 
-          <div className="profile-balance-glance">
-            <span className="bal-label">Số dư Ví CTUT Pay:</span>
-            <strong className="bal-num">{Number(walletBalance).toLocaleString('vi-VN')} đ</strong>
+          <div className="profile-balance-glance" onClick={() => setActiveTab('wallet')} style={{ cursor: 'pointer' }}>
+            <span className="bal-label">Số dư Ví CTUT Pay (Tiền thật):</span>
+            <strong className="bal-num">{Number(walletData.soDu || 0).toLocaleString('vi-VN')} đ</strong>
           </div>
 
           <nav className="profile-nav-tabs">
@@ -751,13 +998,13 @@ const CustomerProfile = () => {
               className={`p-nav-btn ${activeTab === 'info' ? 'active' : ''}`}
               onClick={() => setActiveTab('info')}
             >
-              <FiUser /> Hồ Sơ Cá Nhân & Đổi Thông Tin
+              <FiUser /> Hồ Sơ &amp; Sổ Địa Chỉ
             </button>
             <button
               className={`p-nav-btn ${activeTab === 'wallet' ? 'active' : ''}`}
               onClick={() => setActiveTab('wallet')}
             >
-              <FiCreditCard /> Ví Ảo CTUT Pay & Nạp Tiền
+              <FiCreditCard /> Ví CTUT Pay (Tiền Thật)
             </button>
             <button
               className={`p-nav-btn ${activeTab === 'orders' ? 'active' : ''}`}
@@ -766,22 +1013,40 @@ const CustomerProfile = () => {
               <FiPackage /> Đơn Mua Của Tôi ({orders.length})
             </button>
             <button
+              className={`p-nav-btn ${activeTab === 'wishlist' ? 'active' : ''}`}
+              onClick={() => setActiveTab('wishlist')}
+            >
+              <FiHeart /> Yêu Thích &amp; Đã Xem ({wishlistItems.length})
+            </button>
+            <button
+              className={`p-nav-btn ${activeTab === 'notifications' ? 'active' : ''}`}
+              onClick={() => setActiveTab('notifications')}
+            >
+              <FiBell /> Thông Báo ({notificationsFeed.length})
+            </button>
+            <button
               className={`p-nav-btn ${activeTab === 'vouchers' ? 'active' : ''}`}
               onClick={() => setActiveTab('vouchers')}
             >
-              <FiTag /> Kho Voucher & Ưu Đãi Đã Lưu
+              <FiTag /> Kho Voucher Đã Lưu ({savedVouchers.length})
             </button>
             <button
               className={`p-nav-btn ${activeTab === 'chat' ? 'active' : ''}`}
               onClick={() => setActiveTab('chat')}
             >
-              <FiMessageSquare /> Trò Chuyện Với Cửa Hàng (Shopee Chat)
+              <FiMessageSquare /> Trò Chuyện Với Cửa Hàng
+            </button>
+            <button
+              className={`p-nav-btn ${activeTab === 'security' ? 'active' : ''}`}
+              onClick={() => setActiveTab('security')}
+            >
+              <FiLock /> Bảo Mật &amp; Mật Khẩu
             </button>
             <button
               className={`p-nav-btn ${activeTab === 'feedback' ? 'active' : ''}`}
               onClick={() => setActiveTab('feedback')}
             >
-              <FiShield /> Khiếu Nại & Báo Lỗi ({supportTickets.length})
+              <FiShield /> Khiếu Nại &amp; Hỗ Trợ ({supportTickets.length})
             </button>
 
             <div style={{ margin: '14px 0', borderTop: '1px solid #f1f5f9' }}></div>
@@ -803,166 +1068,468 @@ const CustomerProfile = () => {
 
         {/* Khung Nội Dung Chính Của Tab */}
         <main className="profile-main-content">
-          {/* TAB 1: THÔNG TIN CÁ NHÂN & ĐỔI MẬT KHẨU */}
+          {/* TAB 1: HỒ SƠ CỦA TÔI (XEM THÔNG TIN & QUẢN LÝ SỔ ĐỊA CHỈ) */}
           {activeTab === 'info' && (
             <div className="tab-pane info-pane">
-              <div className="pane-header">
-                <h3>Hồ Sơ Của Tôi</h3>
-                <p>Quản lý thông tin hồ sơ để bảo mật tài khoản và giao hàng chuẩn xác</p>
+              <div className="pane-header pane-header-flex">
+                <div>
+                  <h3>Hồ Sơ Của Tôi</h3>
+                  <p>Xem thông tin tài khoản thành viên và quản lý sổ địa chỉ giao hàng mặc định</p>
+                </div>
+                <Link to="/profile/edit" className="btn-goto-edit-profile">
+                  <FiEdit3 /> Chỉnh Sửa &amp; Hoàn Thiện Hồ Sơ
+                </Link>
               </div>
 
-              <form onSubmit={handleSaveProfile} className="profile-edit-form">
-                <div className="form-group-row">
-                  <label>Tên đăng nhập</label>
-                  <input type="text" value={customer?.taiKhoan || ''} disabled className="input-readonly" />
+              {/* Thanh tiến độ hoàn thiện hồ sơ */}
+              <div className="profile-completeness-banner">
+                <div className="completeness-top">
+                  <div>
+                    <strong>Mức độ hoàn thiện hồ sơ: {profileCompletionPct}%</strong>
+                    <p>
+                      {missingProfileFields.length === 0
+                        ? 'Hồ sơ của bạn đã đầy đủ 100%, sẵn sàng giao dịch và nhận hàng nhanh chóng.'
+                        : `Còn thiếu: ${missingProfileFields.map((f) => f.label).join(', ')}.`}
+                    </p>
+                  </div>
+                  <Link to="/profile/edit" className="btn-complete-now">
+                    {missingProfileFields.length === 0 ? 'Cập nhật hồ sơ' : 'Bổ sung ngay →'}
+                  </Link>
+                </div>
+                <div className="completeness-track">
+                  <div className="completeness-fill" style={{ width: `${profileCompletionPct}%` }} />
+                </div>
+              </div>
+
+              {/* Khối thông tin cá nhân chỉ đọc */}
+              <div className="readonly-profile-card">
+                <div className="readonly-info-grid">
+                  <div className="readonly-info-item">
+                    <span className="ro-label"><FiUser /> Tên đăng nhập</span>
+                    <strong className="ro-value">@{customer?.taiKhoan || '—'}</strong>
+                  </div>
+                  <div className="readonly-info-item">
+                    <span className="ro-label"><FiUser /> Họ và tên</span>
+                    <strong className="ro-value">{profileForm.hoTen || <em className="ro-missing">Chưa cập nhật</em>}</strong>
+                  </div>
+                  <div className="readonly-info-item">
+                    <span className="ro-label"><FiMail /> Địa chỉ Email</span>
+                    <strong className="ro-value">{profileForm.email || <em className="ro-missing">Chưa cập nhật</em>}</strong>
+                  </div>
+                  <div className="readonly-info-item">
+                    <span className="ro-label"><FiPhone /> Số điện thoại</span>
+                    <strong className="ro-value">{profileForm.soDienThoai || <em className="ro-missing">Chưa cập nhật</em>}</strong>
+                  </div>
+                  <div className="readonly-info-item">
+                    <span className="ro-label"><FiAward /> Giới tính</span>
+                    <strong className="ro-value">{profileForm.gioiTinh || <em className="ro-missing">Chưa cập nhật</em>}</strong>
+                  </div>
+                  <div className="readonly-info-item">
+                    <span className="ro-label"><FiCalendar /> Ngày sinh</span>
+                    <strong className="ro-value">{profileForm.ngaySinh || <em className="ro-missing">Chưa cập nhật</em>}</strong>
+                  </div>
+                  <div className="readonly-info-item full-span">
+                    <span className="ro-label"><FiMapPin /> Địa chỉ liên hệ / Mặc định</span>
+                    <strong className="ro-value">{profileForm.diaChi || <em className="ro-missing">Chưa có địa chỉ mặc định</em>}</strong>
+                  </div>
+                </div>
+              </div>
+
+              {/* Sổ Địa Chỉ Giao Hàng & Nhận Hàng */}
+              <div className="profile-address-box-wrapper" style={{ marginTop: 22 }}>
+                <div className="address-box-header">
+                  <div className="addr-header-text">
+                    <label className="addr-title-label">
+                      <FiMapPin className="pin-icon" /> Sổ Địa Chỉ Giao Hàng &amp; Nhận Hàng
+                    </label>
+                    <span className="addr-desc-hint">
+                      Quản lý các địa chỉ giao hàng để chọn nhanh khi thanh toán đơn hàng.
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn-add-new-addr"
+                    onClick={() => setShowAddAddrModal(true)}
+                  >
+                    <FiPlus size={14} /> Thêm Địa Chỉ Mới
+                  </button>
                 </div>
 
-                <div className="form-group-row">
-                  <label>Họ và tên *</label>
-                  <input
-                    type="text"
-                    required
-                    value={profileForm.hoTen}
-                    onChange={(e) => setProfileForm({ ...profileForm, hoTen: e.target.value })}
-                  />
-                </div>
-
-                <div className="form-group-row">
-                  <label>Địa chỉ Email *</label>
-                  <input
-                    type="email"
-                    required
-                    value={profileForm.email}
-                    onChange={(e) => setProfileForm({ ...profileForm, email: e.target.value })}
-                  />
-                </div>
-
-                <div className="form-group-row">
-                  <label>Số điện thoại nhận hàng *</label>
-                  <input
-                    type="tel"
-                    required
-                    value={profileForm.soDienThoai}
-                    onChange={(e) => setProfileForm({ ...profileForm, soDienThoai: e.target.value })}
-                  />
-                </div>
-
-                <div className="profile-address-box-wrapper">
-                  <div className="address-box-header">
-                    <div className="addr-header-text">
-                      <label className="addr-title-label">
-                        <FiMapPin className="pin-icon" /> Địa Chỉ Giao Hàng & Nhận Hàng
-                      </label>
-                      <span className="addr-desc-hint">
-                        Bạn có thể chọn từ <strong>các địa chỉ cũ đã giao trước đó</strong> hoặc nhập địa chỉ mới lúc đặt hàng.
-                      </span>
+                {savedAddresses && savedAddresses.length > 0 ? (
+                  <div className="saved-address-list">
+                    <div className="addr-cards-grid">
+                      {savedAddresses.map((addr) => {
+                        const isSelected = Boolean(addr.isDefault) || (profileForm.diaChi && profileForm.diaChi.trim() === addr.diaChi.trim());
+                        return (
+                          <div
+                            key={addr.id}
+                            className={`addr-select-card ${isSelected ? 'active-selected' : ''}`}
+                          >
+                            <div className="addr-card-top">
+                              <div className="addr-card-user">
+                                <strong>{addr.hoTen || profileForm.hoTen || customer?.taiKhoan}</strong>
+                                <span className="addr-card-tel">• {addr.soDienThoai || profileForm.soDienThoai || 'Chưa có SĐT'}</span>
+                              </div>
+                              {addr.isDefault && <span className="addr-status-badge default">Mặc Định</span>}
+                            </div>
+                            <p className="addr-card-detail">{addr.diaChi}</p>
+                            <div className="addr-card-bottom">
+                              <button
+                                type="button"
+                                className={`btn-choose-addr ${addr.isDefault ? 'chosen' : ''}`}
+                                onClick={() => handleSetDefaultAddress(addr)}
+                              >
+                                {addr.isDefault ? '✓ Đang làm mặc định' : 'Đặt làm mặc định'}
+                              </button>
+                              <button
+                                type="button"
+                                className="btn-remove-addr"
+                                onClick={() => handleDeleteSavedAddress(addr.id)}
+                                title="Xóa địa chỉ này"
+                              >
+                                <FiTrash2 size={13} />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
-                    <button 
-                      type="button" 
-                      className="btn-add-new-addr"
-                      onClick={() => setShowAddAddrModal(true)}
+                  </div>
+                ) : (
+                  <div className="no-saved-addr-notice">
+                    <FiMapPin size={22} color="#94a3b8" />
+                    <div>
+                      <strong>Chưa có địa chỉ giao hàng nào được lưu</strong>
+                      <p>Nhấn nút <strong>+ Thêm Địa Chỉ Mới</strong> ở góc phải để thêm địa chỉ nhận hàng của bạn.</p>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 2: VÍ ĐIỆN TỬ CTUT PAY (TIỀN THẬT - NẠP & CHUYỂN TRỰC TIẾP) */}
+          {activeTab === 'wallet' && (
+            <div className="tab-pane wallet-pane">
+              <div className="pane-header pane-header-flex">
+                <div>
+                  <h3>
+                    Ví Điện Tử CTUT Pay{' '}
+                    <small className="real-wallet-badge">Tiền Thật • PostgreSQL</small>
+                  </h3>
+                  <p>
+                    Nạp tiền qua VietQR / MoMo (xác nhận giao dịch thật), chuyển tiền trực tiếp giữa các tài khoản và thanh toán đơn hàng.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="btn-refresh-wallet"
+                  onClick={() => loadWalletData(false)}
+                  disabled={walletLoading}
+                >
+                  <FiRefreshCw /> {walletLoading ? 'Đang tải...' : 'Làm mới số dư'}
+                </button>
+              </div>
+
+              <div className="wallet-card-hero real-hero">
+                <div className="wallet-card-chip">
+                  <span className="card-brand">CTUT GEAR PAY • TÀI KHOẢN TIỀN THẬT</span>
+                  <span className="wallet-status-pill">{walletData.trangThai || 'ACTIVE'}</span>
+                </div>
+                <div className="wallet-card-body">
+                  <span className="wallet-label">SỐ DƯ KHẢ DỤNG HIỆN TẠI</span>
+                  <h2 className="wallet-amount">{Number(walletData.soDu || 0).toLocaleString('vi-VN')} đ</h2>
+                  <span className="wallet-holder">
+                    CHỦ VÍ: {(profileForm.hoTen || customer?.hoTen || customer?.taiKhoan || '').toUpperCase()} (@{customer?.taiKhoan})
+                  </span>
+                </div>
+                <div className="wallet-hero-actions">
+                  <button
+                    type="button"
+                    className="btn-hero-topup"
+                    onClick={() => {
+                      setActiveTopUpOrder(null);
+                      setTopUpCheckHint('');
+                      setShowTopUpModal(true);
+                    }}
+                  >
+                    <FiArrowDownLeft /> Nạp Tiền Vào Ví
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-hero-transfer"
+                    onClick={() => setShowTransferModal(true)}
+                  >
+                    <FiArrowUpRight /> Chuyển Tiền P2P
+                  </button>
+                </div>
+              </div>
+
+              {/* Thanh theo dõi nếu đang có lệnh nạp tiền PENDING */}
+              {(() => {
+                const pendingTx = walletData.transactions.find(
+                  (t) => t.loaiGiaoDich === 'NAP_TIEN' && t.trangThai === 'PENDING'
+                );
+                if (!pendingTx) return null;
+                return (
+                  <div className="wallet-pending-tracker-bar">
+                    <div className="tracker-bar-info">
+                      <span className="tracker-pulse-dot" />
+                      <div>
+                        <strong>
+                          Đang chờ xác nhận nạp +{Number(pendingTx.soTien).toLocaleString('vi-VN')} đ ({pendingTx.maGiaoDich})
+                        </strong>
+                        <p>Hệ thống tự động kiểm tra trạng thái mỗi 3 giây và thông báo ngay khi nhận được tiền.</p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn-reopen-qr"
+                      onClick={() => {
+                        setActiveTopUpOrder(pendingTx);
+                        setTopUpCheckHint('');
+                        setShowTopUpModal(true);
+                      }}
                     >
-                      <FiPlus size={14} /> Thêm Địa Chỉ Mới
+                      Xem Mã QR &amp; Theo Dõi
                     </button>
                   </div>
+                );
+              })()}
 
-                  {/* Danh sách địa chỉ cũ đã giao trước đó */}
-                  {savedAddresses && savedAddresses.length > 0 ? (
-                    <div className="saved-address-list">
-                      <div className="addr-list-caption">
-                        <span>🕒 Chọn nhanh từ các địa chỉ đã giao trước đó:</span>
-                      </div>
-                      <div className="addr-cards-grid">
-                        {savedAddresses.map((addr) => {
-                          const isSelected = profileForm.diaChi.trim() === addr.diaChi.trim();
-                          return (
-                            <div 
-                              key={addr.id} 
-                              className={`addr-select-card ${isSelected ? 'active-selected' : ''}`}
-                              onClick={() => handleSelectSavedAddress(addr)}
-                            >
-                              <div className="addr-card-top">
-                                <div className="addr-card-user">
-                                  <strong>{addr.hoTen || profileForm.hoTen}</strong>
-                                  <span className="addr-card-tel">• {addr.soDienThoai || profileForm.soDienThoai}</span>
-                                </div>
-                                {isSelected && <span className="addr-status-badge selected">✓ Đang Chọn</span>}
-                                {addr.isDefault && !isSelected && <span className="addr-status-badge default">Mặc Định</span>}
-                              </div>
-                              <p className="addr-card-detail">{addr.diaChi}</p>
-                              <div className="addr-card-bottom">
-                                <button 
-                                  type="button" 
-                                  className={`btn-choose-addr ${isSelected ? 'chosen' : ''}`}
-                                  onClick={(e) => { e.stopPropagation(); handleSelectSavedAddress(addr); }}
-                                >
-                                  {isSelected ? '✓ Đang áp dụng' : 'Chọn địa chỉ này'}
-                                </button>
-                                <button 
-                                  type="button" 
-                                  className="btn-remove-addr"
-                                  onClick={(e) => { e.stopPropagation(); handleDeleteSavedAddress(addr.id); }}
-                                  title="Xóa địa chỉ này"
-                                >
-                                  <FiTrash2 size={13} />
-                                </button>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="no-saved-addr-notice">
-                      <FiMapPin size={22} color="#94a3b8" />
-                      <div>
-                        <strong>Chưa có địa chỉ cũ nào được lưu</strong>
-                        <p>Địa chỉ sẽ được tự động lưu lại khi bạn <strong>đặt hàng lúc mới tạo đơn</strong> hoặc bạn có thể nhập trực tiếp ở bên dưới.</p>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Ô địa chỉ đang áp dụng (nhập địa chỉ mới hoặc chỉnh sửa) */}
-                  <div className="active-addr-input-container">
-                    <label className="active-addr-label">Địa chỉ nhận hàng chi tiết:</label>
-                    <textarea
-                      rows={2}
-                      placeholder="Nhập địa chỉ giao hàng của bạn (hoặc bạn có thể điền linh hoạt lúc mới tạo đơn hàng thanh toán)..."
-                      value={profileForm.diaChi}
-                      onChange={(e) => setProfileForm({ ...profileForm, diaChi: e.target.value })}
-                    />
-                    <small className="addr-sub-tip">
-                      💡 Bạn có thể để trống và nhập trực tiếp khi tạo đơn hàng mới lúc thanh toán (Checkout).
-                    </small>
-                  </div>
-                </div>
-
-                <div className="form-group-row">
-                  <label>Giới tính</label>
-                  <div className="gender-radios">
-                    {['Nam', 'Nữ', 'Khác'].map((g) => (
-                      <label key={g} className="radio-label">
-                        <input
-                          type="radio"
-                          name="gender"
-                          value={g}
-                          checked={profileForm.gioiTinh === g}
-                          onChange={(e) => setProfileForm({ ...profileForm, gioiTinh: e.target.value })}
-                        /> {g}
-                      </label>
+              {/* Sổ cái lịch sử biến động số dư thật */}
+              <div className="wallet-history-section">
+                <div className="history-header-bar">
+                  <h4>Sổ Cái Biến Động Số Dư ({filteredWalletTransactions.length})</h4>
+                  <div className="wallet-filter-chips">
+                    {[
+                      { key: 'ALL', label: 'Tất cả' },
+                      { key: 'NAP_TIEN', label: 'Nạp tiền' },
+                      { key: 'CHUYEN_DI', label: 'Chuyển đi' },
+                      { key: 'NHAN_TIEN', label: 'Nhận tiền' },
+                      { key: 'THANH_TOAN_DON', label: 'Thanh toán đơn' },
+                    ].map((f) => (
+                      <button
+                        key={f.key}
+                        type="button"
+                        className={`wf-chip ${walletTxFilter === f.key ? 'active' : ''}`}
+                        onClick={() => setWalletTxFilter(f.key)}
+                      >
+                        {f.label}
+                      </button>
                     ))}
                   </div>
                 </div>
 
-                <div className="form-actions-right">
-                  <button type="submit" className="btn-save-profile" disabled={isUpdatingProfile}>
-                    {isUpdatingProfile ? 'Đang lưu...' : 'LƯU THAY ĐỔI THÔNG TIN'}
+                {filteredWalletTransactions.length === 0 ? (
+                  <div className="pane-empty-state" style={{ padding: '32px 16px' }}>
+                    <FiCreditCard size={40} color="#cbd5e1" />
+                    <p>Chưa có giao dịch ví nào phát sinh.</p>
+                  </div>
+                ) : (
+                  <div className="wallet-history-list">
+                    {filteredWalletTransactions.map((tx) => {
+                      const isCredit = tx.loaiGiaoDich === 'NAP_TIEN' || tx.loaiGiaoDich === 'NHAN_TIEN' || tx.loaiGiaoDich === 'HOAN_TIEN';
+                      const txTime = tx.ngayTao || tx.createdAt;
+                      return (
+                        <div
+                          key={tx.id || tx.maGiaoDich}
+                          className="history-tx-item"
+                          style={tx.loaiGiaoDich === 'NAP_TIEN' && tx.trangThai === 'PENDING' ? { cursor: 'pointer' } : undefined}
+                          onClick={() => {
+                            if (tx.loaiGiaoDich === 'NAP_TIEN' && tx.trangThai === 'PENDING') {
+                              setActiveTopUpOrder(tx);
+                              setTopUpCheckHint('');
+                              setShowTopUpModal(true);
+                            }
+                          }}
+                        >
+                          <div className="tx-left">
+                            <span className={`tx-icon ${isCredit ? 'DEPOSIT' : 'OUT'}`}>
+                              {isCredit ? '+' : '-'}
+                            </span>
+                            <div>
+                              <strong>
+                                {tx.loaiGiaoDich === 'NAP_TIEN' && `Nạp tiền qua ${tx.phuongThuc}`}
+                                {tx.loaiGiaoDich === 'CHUYEN_DI' && `Chuyển tiền tới @${tx.doiTacTaiKhoan || 'người dùng'}`}
+                                {tx.loaiGiaoDich === 'NHAN_TIEN' && `Nhận tiền từ @${tx.doiTacTaiKhoan || 'người dùng'}`}
+                                {tx.loaiGiaoDich === 'THANH_TOAN_DON' && `Thanh toán đơn hàng ${tx.maGiaoDichGoc || tx.donHangId || ''}`}
+                              </strong>
+                              <div className="tx-subline">
+                                <span>{tx.maGiaoDich}</span>
+                                {tx.noiDung && <span>• {tx.noiDung}</span>}
+                                {txTime && <span>• {new Date(txTime).toLocaleString('vi-VN')}</span>}
+                              </div>
+                              {tx.ghiChuAdmin && (
+                                <small className="tx-admin-note">Ghi chú hệ thống: {tx.ghiChuAdmin}</small>
+                              )}
+                            </div>
+                          </div>
+                          <div className="tx-right-col">
+                            <div className={`tx-amount ${isCredit ? 'DEPOSIT' : 'OUT'}`}>
+                              {isCredit ? '+' : '-'}{Number(tx.soTien || 0).toLocaleString('vi-VN')} đ
+                            </div>
+                            {renderTxBadge(tx.trangThai)}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* TAB MỚI: SẢN PHẨM YÊU THÍCH & ĐÃ XEM GẦN ĐÂY */}
+          {activeTab === 'wishlist' && (
+            <div className="tab-pane wishlist-pane">
+              <div className="pane-header pane-header-flex">
+                <div>
+                  <h3>Sản Phẩm Yêu Thích &amp; Đã Xem</h3>
+                  <p>Lưu nhanh sản phẩm bạn quan tâm hoặc xem lại những mặt hàng vừa ghé qua</p>
+                </div>
+                <div className="wishlist-toggle-pills">
+                  <button
+                    type="button"
+                    className={`wl-pill ${wishlistSubTab === 'wishlist' ? 'active' : ''}`}
+                    onClick={() => setWishlistSubTab('wishlist')}
+                  >
+                    <FiHeart /> Yêu Thích ({wishlistItems.length})
+                  </button>
+                  <button
+                    type="button"
+                    className={`wl-pill ${wishlistSubTab === 'viewed' ? 'active' : ''}`}
+                    onClick={() => setWishlistSubTab('viewed')}
+                  >
+                    <FiEye /> Đã Xem Gần Đây ({viewedItems.length})
                   </button>
                 </div>
-              </form>
+              </div>
 
-              {/* Đổi mật khẩu */}
-              <div className="password-change-box">
+              {(() => {
+                const list = wishlistSubTab === 'wishlist' ? wishlistItems : viewedItems;
+                if (list.length === 0) {
+                  return (
+                    <div className="pane-empty-state">
+                      <FiHeart size={44} color="#cbd5e1" />
+                      <p>
+                        {wishlistSubTab === 'wishlist'
+                          ? 'Bạn chưa thêm sản phẩm yêu thích nào. Nhấn biểu tượng Trái Tim ở trang chi tiết sản phẩm để lưu!'
+                          : 'Bạn chưa xem sản phẩm nào gần đây.'}
+                      </p>
+                      <Link to="/" className="btn-go-shopping">Khám Phá Sản Phẩm Ngay →</Link>
+                    </div>
+                  );
+                }
+                return (
+                  <div className="wishlist-grid">
+                    {list.map((item) => {
+                      const productRouteId = item.id || item.maHangHoa;
+                      return (
+                        <div key={item.maHangHoa || item.id} className="wishlist-card">
+                          <Link to={`/products/${productRouteId}`} className="wl-img-box">
+                            <img
+                              src={item.hinhAnh || 'https://images.unsplash.com/photo-1587829741301-dc798b83add3?w=400'}
+                              alt={item.tenHangHoa}
+                            />
+                          </Link>
+                          <div className="wl-body">
+                            <Link to={`/products/${productRouteId}`} className="wl-title">
+                              {item.tenHangHoa}
+                            </Link>
+                            <div className="wl-price">{Number(item.giaBanLe || 0).toLocaleString('vi-VN')} đ</div>
+                            {item.tenGianHang && <small className="wl-shop">🏪 {item.tenGianHang}</small>}
+                            <div className="wl-actions">
+                              <Link to={`/products/${productRouteId}`} className="btn-wl-view">
+                                Xem Chi Tiết
+                              </Link>
+                              {wishlistSubTab === 'wishlist' && (
+                                <button
+                                  type="button"
+                                  className="btn-wl-remove"
+                                  onClick={() => setWishlistItems(marketplaceService.toggleWishlist(item))}
+                                >
+                                  Bỏ thích
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
+            </div>
+          )}
+
+          {/* TAB MỚI: TRUNG TÂM THÔNG BÁO HOẠT ĐỘNG */}
+          {activeTab === 'notifications' && (
+            <div className="tab-pane notifications-pane">
+              <div className="pane-header">
+                <h3>Thông Báo Của Tôi</h3>
+                <p>Cập nhật tự động theo trạng thái đơn hàng, biến động Ví CTUT Pay và ưu đãi đã lưu</p>
+              </div>
+
+              {notificationsFeed.length === 0 ? (
+                <div className="pane-empty-state">
+                  <FiBell size={44} color="#cbd5e1" />
+                  <p>Hiện chưa có thông báo hoạt động mới nào.</p>
+                </div>
+              ) : (
+                <div className="notif-feed-list">
+                  {notificationsFeed.map((n) => (
+                    <div
+                      key={n.id}
+                      className={`notif-feed-item ${n.category}`}
+                      onClick={() => setActiveTab(n.targetTab)}
+                    >
+                      <div className="notif-icon-dot">
+                        {n.category === 'wallet' && <FiCreditCard />}
+                        {n.category === 'order' && <FiPackage />}
+                        {n.category === 'voucher' && <FiTag />}
+                      </div>
+                      <div className="notif-content">
+                        <strong>{n.title}</strong>
+                        <p>{n.detail}</p>
+                        {n.time && <small>{n.time}</small>}
+                      </div>
+                      <FiArrowRight className="notif-arrow" />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB MỚI: BẢO MẬT & ĐỔI MẬT KHẨU */}
+          {activeTab === 'security' && (
+            <div className="tab-pane security-pane">
+              <div className="pane-header">
+                <h3>Bảo Mật Tài Khoản &amp; Mật Khẩu</h3>
+                <p>Bảo vệ tài khoản mua sắm và giao dịch Ví CTUT Pay bằng mật khẩu mạnh</p>
+              </div>
+
+              <div className="security-summary-grid">
+                <div className="sec-status-card">
+                  <FiCheckCircle color="#16a34a" size={22} />
+                  <div>
+                    <strong>Tài khoản đã kích hoạt</strong>
+                    <p>Tên đăng nhập: @{customer?.taiKhoan} • Email: {profileForm.email || customer?.email}</p>
+                  </div>
+                </div>
+                <div className="sec-status-card">
+                  <FiUser color="#2563eb" size={22} />
+                  <div>
+                    <strong>Thông tin định danh hồ sơ ({profileCompletionPct}%)</strong>
+                    <p>
+                      <Link to="/profile/edit">Cập nhật tại trang Chỉnh sửa &amp; Hoàn thiện hồ sơ →</Link>
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="password-change-box" style={{ marginTop: 24, borderTop: 'none', paddingTop: 0 }}>
                 <h4><FiLock /> Đổi Mật Khẩu Đăng Nhập</h4>
                 <form onSubmit={handleChangePassword} className="pass-form-grid">
                   <input
@@ -988,65 +1555,6 @@ const CustomerProfile = () => {
                   />
                   <button type="submit" className="btn-update-pass">Cập Nhật Mật Khẩu</button>
                 </form>
-              </div>
-            </div>
-          )}
-
-          {/* TAB 2: VÍ ẢO CTUT PAY & NẠP TIỀN */}
-          {activeTab === 'wallet' && (
-            <div className="tab-pane wallet-pane">
-              <div className="pane-header">
-                <h3>Ví Điện Tử Ảo CTUT Pay <small style={{ fontSize: 12, color: '#b45309', background: '#fef3c7', padding: '2px 8px', borderRadius: 999, marginLeft: 8 }}>Bản mô phỏng</small></h3>
-                <p>Tính năng minh họa giao diện: số dư chỉ lưu trên trình duyệt này và chưa dùng để thanh toán đơn hàng (hướng phát triển tiếp theo).</p>
-              </div>
-
-              <div className="wallet-card-hero">
-                <div className="wallet-card-chip">
-                  <span className="card-brand">CTUT GEAR VIRTUAL WALLET</span>
-                  <FiDollarSign size={24} />
-                </div>
-                <div className="wallet-card-body">
-                  <span className="wallet-label">SỐ DƯ KHẢ DỤNG</span>
-                  <h2 className="wallet-amount">{Number(walletBalance).toLocaleString('vi-VN')} đ</h2>
-                  <span className="wallet-holder">CHỦ THẺ: {customer?.hoTen?.toUpperCase() || customer?.taiKhoan?.toUpperCase()}</span>
-                </div>
-              </div>
-
-              <div className="wallet-quick-deposit">
-                <h4>Nạp Tiền Nhanh Vào Ví Ảo (Mô Phỏng Trực Tiếp):</h4>
-                <div className="deposit-pills">
-                  {[200000, 500000, 1000000, 2000000, 5000000].map((amt) => (
-                    <button
-                      key={amt}
-                      className="btn-deposit-pill"
-                      onClick={() => handleDepositWallet(amt)}
-                    >
-                      +{Number(amt).toLocaleString('vi-VN')} đ
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="wallet-history-section">
-                <h4>Lịch Sử Biến Động Số Dư:</h4>
-                <div className="wallet-history-list">
-                  {walletHistory.map((tx) => (
-                    <div key={tx.id} className="history-tx-item">
-                      <div className="tx-left">
-                        <span className={`tx-icon ${tx.type}`}>
-                          {tx.type === 'DEPOSIT' ? '+' : '-'}
-                        </span>
-                        <div>
-                          <strong>{tx.title}</strong>
-                          <small>{tx.time}</small>
-                        </div>
-                      </div>
-                      <div className={`tx-amount ${tx.type}`}>
-                        {tx.type === 'DEPOSIT' ? '+' : '-'}{Number(tx.amount).toLocaleString('vi-VN')} đ
-                      </div>
-                    </div>
-                  ))}
-                </div>
               </div>
             </div>
           )}
@@ -1627,6 +2135,326 @@ const CustomerProfile = () => {
           )}
         </main>
       </div>
+
+      {/* Modal Nạp Tiền & Theo Dõi Giao Dịch Vietcombank / MoMo Trực Tiếp */}
+      {showTopUpModal && (
+        <div className="profile-modal-overlay" onClick={() => setShowTopUpModal(false)}>
+          <div className="profile-modal-card wallet-modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header-row">
+              <h3><FiArrowDownLeft /> Nạp Tiền Vào Ví CTUT Pay</h3>
+              <button type="button" className="btn-close-modal" onClick={() => setShowTopUpModal(false)}>
+                <FiX size={18} />
+              </button>
+            </div>
+
+            {!activeTopUpOrder ? (
+              <form onSubmit={handleCreateTopUp} className="modal-form-body">
+                <div className="modal-field">
+                  <label>Chọn nhanh số tiền nạp (VNĐ)</label>
+                  <div className="quick-amount-pills">
+                    {[1000, 2000, 5000, 10000].map((amt) => (
+                      <button
+                        type="button"
+                        key={amt}
+                        className={`quick-amt-btn ${Number(topUpAmount) === amt ? 'selected' : ''}`}
+                        onClick={() => setTopUpAmount(String(amt))}
+                      >
+                        +{Number(amt).toLocaleString('vi-VN')} đ
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="modal-field">
+                  <label>Hoặc nhập số tiền muốn nạp (tối thiểu 1.000 đ)</label>
+                  <input
+                    type="number"
+                    min="1000"
+                    step="1000"
+                    required
+                    value={topUpAmount}
+                    onChange={(e) => setTopUpAmount(e.target.value)}
+                    placeholder="VD: 10000"
+                  />
+                </div>
+
+                <div className="modal-field">
+                  <label>Phương thức thanh toán</label>
+                  <div className="topup-method-radios">
+                    <label className={`method-pill ${topUpMethod === 'BANK_QR' ? 'active' : ''}`}>
+                      <input
+                        type="radio"
+                        name="modalTopUpMethod"
+                        value="BANK_QR"
+                        checked={topUpMethod === 'BANK_QR'}
+                        onChange={(e) => setTopUpMethod(e.target.value)}
+                      />
+                      VietQR Vietcombank ({walletData.receiverAccountNumber})
+                    </label>
+                    <label className={`method-pill ${topUpMethod === 'MOMO' ? 'active' : ''}`}>
+                      <input
+                        type="radio"
+                        name="modalTopUpMethod"
+                        value="MOMO"
+                        checked={topUpMethod === 'MOMO'}
+                        onChange={(e) => setTopUpMethod(e.target.value)}
+                      />
+                      Ví MoMo (IPN)
+                    </label>
+                  </div>
+                </div>
+
+                <div className="modal-field">
+                  <label>Ghi chú (tuỳ chọn)</label>
+                  <input
+                    type="text"
+                    value={topUpNote}
+                    onChange={(e) => setTopUpNote(e.target.value)}
+                    placeholder={`Nạp ví CTUT Pay @${customer?.taiKhoan || ''}`}
+                  />
+                </div>
+
+                <div className="modal-actions-row">
+                  <button type="button" className="btn-modal-cancel" onClick={() => setShowTopUpModal(false)}>
+                    Hủy Bỏ
+                  </button>
+                  <button type="submit" className="btn-modal-save" disabled={isCreatingTopUp}>
+                    {isCreatingTopUp ? 'Đang tạo mã QR...' : 'Hiện Mã QR Nạp Tiền'}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div className="modal-form-body">
+                {activeTopUpOrder.trangThai === 'COMPLETED' ? (
+                  <div className="topup-result-box success">
+                    <FiCheckCircle size={44} color="#16a34a" />
+                    <h4>Nạp Tiền Thành Công!</h4>
+                    <p className="result-money">+{Number(activeTopUpOrder.soTien).toLocaleString('vi-VN')} đ</p>
+                    <p>
+                      Mã giao dịch <strong>{activeTopUpOrder.maGiaoDich}</strong> đã được xác nhận. Số dư hiện tại:{' '}
+                      <strong>{Number(activeTopUpOrder.soDuSau ?? walletData.soDu).toLocaleString('vi-VN')} đ</strong>.
+                    </p>
+                    <div className="modal-actions-row" style={{ justifyContent: 'center' }}>
+                      <button type="button" className="btn-modal-save" onClick={() => setShowTopUpModal(false)}>
+                        Hoàn Tất &amp; Về Ví
+                      </button>
+                    </div>
+                  </div>
+                ) : activeTopUpOrder.trangThai === 'REJECTED' || activeTopUpOrder.trangThai === 'FAILED' ? (
+                  <div className="topup-result-box error">
+                    <FiAlertCircle size={44} color="#dc2626" />
+                    <h4>Giao Dịch Không Thành Công</h4>
+                    <p>
+                      Lệnh <strong>{activeTopUpOrder.maGiaoDich}</strong> đang ở trạng thái{' '}
+                      <strong>{activeTopUpOrder.trangThai}</strong>.
+                    </p>
+                    {activeTopUpOrder.ghiChuAdmin && (
+                      <p className="reject-reason-text">Lý do: {activeTopUpOrder.ghiChuAdmin}</p>
+                    )}
+                    <div className="modal-actions-row" style={{ justifyContent: 'center' }}>
+                      <button
+                        type="button"
+                        className="btn-modal-save"
+                        onClick={() => {
+                          setActiveTopUpOrder(null);
+                          setTopUpCheckHint('');
+                        }}
+                      >
+                        Tạo Lệnh Nạp Mới
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <div className="qr-box-head">
+                      <strong>Mã lệnh: {activeTopUpOrder.maGiaoDich}</strong>
+                      {renderTxBadge(activeTopUpOrder.trangThai)}
+                    </div>
+                    <p className="qr-amount-text" style={{ margin: '2px 0 6px' }}>
+                      Số tiền cần chuyển:{' '}
+                      <strong style={{ color: '#dc2626', fontSize: 16 }}>
+                        {Number(activeTopUpOrder.soTien).toLocaleString('vi-VN')} đ
+                      </strong>
+                    </p>
+                    {activeTopUpOrder.qrCodeUrl && (
+                      <div className="qr-img-wrap">
+                        <img src={activeTopUpOrder.qrCodeUrl} alt="QR Nạp Ví Vietcombank" />
+                      </div>
+                    )}
+                    <div className="bank-transfer-info">
+                      {activeTopUpOrder.phuongThuc === 'MOMO' ? (
+                        <>
+                          <div><span>Ví MoMo nhận:</span> <strong>{walletData.momoAccountNumber}</strong></div>
+                          <div><span>Chủ ví MoMo:</span> <strong>{walletData.momoAccountName}</strong></div>
+                        </>
+                      ) : (
+                        <>
+                          <div><span>Ngân hàng:</span> <strong>{walletData.receiverBankName}</strong></div>
+                          <div>
+                            <span>STK nhận:</span>{' '}
+                            <strong>
+                              {walletData.receiverAccountNumber}{' '}
+                              <button
+                                type="button"
+                                className="btn-copy-inline"
+                                onClick={() => {
+                                  navigator.clipboard.writeText(walletData.receiverAccountNumber);
+                                  showToast('📋 Đã sao chép STK VCB!');
+                                }}
+                              >
+                                <FiCopy size={12} />
+                              </button>
+                            </strong>
+                          </div>
+                          <div><span>Chủ TK:</span> <strong>{walletData.receiverAccountName}</strong></div>
+                        </>
+                      )}
+                      <div>
+                        <span>Nội dung CK bắt buộc:</span>{' '}
+                        <strong style={{ color: '#2563eb' }}>
+                          {activeTopUpOrder.maGiaoDich?.startsWith('NAP-')
+                            ? `NAPVI ${activeTopUpOrder.maGiaoDich}`
+                            : `DOAN ${activeTopUpOrder.maGiaoDich}`}{' '}
+                          <button
+                            type="button"
+                            className="btn-copy-inline"
+                            onClick={() => {
+                              const memo = activeTopUpOrder.maGiaoDich?.startsWith('NAP-')
+                                ? `NAPVI ${activeTopUpOrder.maGiaoDich}`
+                                : `DOAN ${activeTopUpOrder.maGiaoDich}`;
+                              navigator.clipboard.writeText(memo);
+                              showToast('📋 Đã sao chép nội dung chuyển khoản!');
+                            }}
+                          >
+                            <FiCopy size={12} />
+                          </button>
+                        </strong>
+                      </div>
+                    </div>
+
+                    {activeTopUpOrder.payUrl && (
+                      <a
+                        href={activeTopUpOrder.payUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="btn-open-momo-link"
+                      >
+                        <FiExternalLink /> Mở Cổng Thanh Toán MoMo
+                      </a>
+                    )}
+
+                    <div className="live-polling-status">
+                      <span className="tracker-pulse-dot" />
+                      <span>Đang lắng nghe Webhook SePay/Casso mỗi 2 giây — tiền sẽ tự cộng sau 1–3s...</span>
+                    </div>
+
+                    {topUpCheckHint && <div className="topup-check-hint">{topUpCheckHint}</div>}
+
+                    <div className="modal-actions-row">
+                      <button
+                        type="button"
+                        className="btn-modal-cancel"
+                        onClick={() => {
+                          setActiveTopUpOrder(null);
+                          setTopUpCheckHint('');
+                        }}
+                      >
+                        Tạo Lệnh Khác
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-modal-save"
+                        disabled={isCheckingTopUp}
+                        onClick={() => checkTopUpProgress(activeTopUpOrder.maGiaoDich, true)}
+                      >
+                        <FiRefreshCw /> {isCheckingTopUp ? 'Đang kiểm tra...' : 'Kiểm Tra Đã Nhận Tiền Chưa'}
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Modal Chuyển Tiền P2P Giữa Các Tài Khoản */}
+      {showTransferModal && (
+        <div className="profile-modal-overlay" onClick={() => setShowTransferModal(false)}>
+          <div className="profile-modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header-row">
+              <h3><FiArrowUpRight /> Chuyển Tiền Trực Tiếp P2P</h3>
+              <button type="button" className="btn-close-modal" onClick={() => setShowTransferModal(false)}>
+                <FiX size={18} />
+              </button>
+            </div>
+            <form onSubmit={handleTransferSubmit} className="modal-form-body">
+              <div className="modal-balance-pill">
+                Số dư khả dụng: <strong>{Number(walletData.soDu || 0).toLocaleString('vi-VN')} đ</strong>
+              </div>
+              <div className="modal-field">
+                <label>Tên đăng nhập người nhận (username)</label>
+                <input
+                  type="text"
+                  required
+                  value={transferForm.taiKhoanNhan}
+                  onChange={(e) => setTransferForm({ ...transferForm, taiKhoanNhan: e.target.value })}
+                  placeholder="VD: hungbakkka"
+                />
+                {recipientPreview.status === 'loading' && (
+                  <small style={{ color: '#64748b' }}>{recipientPreview.message}</small>
+                )}
+                {recipientPreview.status === 'ok' && recipientPreview.data && (
+                  <small style={{ color: '#15803d', fontWeight: 700 }}>
+                    ✓ Người nhận: {recipientPreview.data.hoTen || recipientPreview.data.taiKhoan} (@{recipientPreview.data.taiKhoan})
+                  </small>
+                )}
+                {recipientPreview.status === 'error' && (
+                  <small style={{ color: '#dc2626', fontWeight: 600 }}>⚠ {recipientPreview.message}</small>
+                )}
+              </div>
+              <div className="modal-field">
+                <label>Số tiền muốn chuyển (VNĐ, tối thiểu 1.000 đ)</label>
+                <input
+                  type="number"
+                  min="1000"
+                  step="1000"
+                  required
+                  value={transferForm.soTien}
+                  onChange={(e) => setTransferForm({ ...transferForm, soTien: e.target.value })}
+                  placeholder="VD: 5000"
+                />
+              </div>
+              <div className="modal-field">
+                <label>Lời nhắn chuyển tiền</label>
+                <textarea
+                  rows={2}
+                  value={transferForm.noiDung}
+                  onChange={(e) => setTransferForm({ ...transferForm, noiDung: e.target.value })}
+                  placeholder="VD: Chuyển tiền mua hàng..."
+                />
+              </div>
+              {Number(walletData.soDu || 0) <= 0 && (
+                <small className="transfer-zero-hint">
+                  Số dư ví đang là 0 đ. Hãy nạp tiền trước khi thực hiện chuyển khoản.
+                </small>
+              )}
+              <div className="modal-actions-row">
+                <button type="button" className="btn-modal-cancel" onClick={() => setShowTransferModal(false)}>
+                  Hủy Bỏ
+                </button>
+                <button
+                  type="submit"
+                  className="btn-modal-save"
+                  disabled={isTransferring || Number(walletData.soDu || 0) <= 0}
+                >
+                  <FiSend /> {isTransferring ? 'Đang chuyển...' : 'Xác Nhận Chuyển Tiền'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Modal Thêm Địa Chỉ Giao Hàng Mới */}
       {showAddAddrModal && (

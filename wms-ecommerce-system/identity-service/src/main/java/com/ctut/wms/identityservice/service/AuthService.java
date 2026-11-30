@@ -202,8 +202,25 @@ public class AuthService {
 
         UserInfo userInfo = userInfoRepository.findByUser(user).orElse(new UserInfo());
         userInfo.setUser(user);
-        userInfo.setHoTen(request.getHoTen());
-        userInfo.setSoDienThoai(request.getSoDienThoai());
+        if (request.getHoTen() != null) {
+            userInfo.setHoTen(request.getHoTen().trim());
+        }
+        if (request.getSoDienThoai() != null) {
+            userInfo.setSoDienThoai(request.getSoDienThoai().trim());
+        }
+        if (request.getDiaChi() != null) {
+            userInfo.setDiaChi(request.getDiaChi().trim());
+        }
+        if (request.getGioiTinh() != null) {
+            userInfo.setGioiTinh(request.getGioiTinh().trim());
+        }
+        if (request.getNgaySinh() != null) {
+            userInfo.setNgaySinh(request.getNgaySinh());
+        }
+        if (request.getAnhDaiDien() != null) {
+            userInfo.setAnhDaiDien(request.getAnhDaiDien().trim());
+        }
+        userInfo.setNgayCapNhat(LocalDateTime.now());
         userInfoRepository.save(userInfo);
 
         // Chỉ Admin mới được đổi vai trò (chống tự nâng quyền)

@@ -18,17 +18,11 @@ import com.ctut.wms.paymentservice.repository.GiaoDichMoMoRepository;
 import com.ctut.wms.paymentservice.security.CurrentUser;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.client.RestTemplate;
 
 import java.math.BigDecimal;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -38,9 +32,10 @@ import java.util.UUID;
 public class PaymentService {
 
     private final GiaoDichMoMoRepository repository;
-    private final RestTemplate restTemplate;
+    private final MomoGatewayHelper momoGatewayHelper;
     private final MomoConfig momoConfig;
     private final OrderClient orderClient;
+    private final WalletService walletService;
 
     private static final Set<String> PAID_STATUSES = Set.of("ĐÃ THANH TOÁN", "PAID", "SUCCESS");
 
@@ -58,90 +53,27 @@ public class PaymentService {
 
         // Số tiền LUÔN lấy từ order-service (không tin số tiền client gửi lên)
         BigDecimal soTien = calculateAmountDue(request.getDonHangId(), request.getMaGiaoDichGoc());
-        long amount = soTien.longValue();
 
-        String momoOrderId = "MOMO" + System.currentTimeMillis() + "_" + UUID.randomUUID().toString().substring(0, 4).toUpperCase();
+        String method = (request.getPhuongThuc() != null && !request.getPhuongThuc().isBlank())
+                ? request.getPhuongThuc().trim().toUpperCase()
+                : "MOMO";
+        boolean isVietQrDirect = "VIETQR".equals(method) || "BANK_QR".equals(method);
+
+        String momoOrderId = (isVietQrDirect ? "VQR" : "MOMO") + System.currentTimeMillis()
+                + "_" + UUID.randomUUID().toString().substring(0, 4).toUpperCase();
         String requestId = String.valueOf(System.currentTimeMillis());
-        String orderInfo = "Thanh toan don hang " + targetIdentifier;
-        // Không nhận redirectUrl từ client (chống chuyển hướng tới trang lừa đảo)
-        String redirectUrl = momoConfig.getRedirectUrl();
-        String extraData = "";
+        String cleanCode = targetIdentifier.replace("-", "");
+        String orderInfo = isVietQrDirect ? ("DOAN " + cleanCode) : ("Thanh toan don hang " + targetIdentifier);
 
-        // 1. Tạo chữ ký số HMAC-SHA256 chuẩn MoMo V2 API
-        String rawSignature = "accessKey=" + momoConfig.getAccessKey()
-                + "&amount=" + amount
-                + "&extraData=" + extraData
-                + "&ipnUrl=" + momoConfig.getIpnUrl()
-                + "&orderId=" + momoOrderId
-                + "&orderInfo=" + orderInfo
-                + "&partnerCode=" + momoConfig.getPartnerCode()
-                + "&redirectUrl=" + redirectUrl
-                + "&requestId=" + requestId
-                + "&requestType=captureWallet";
+        MomoGatewayHelper.GatewayLinks links = isVietQrDirect
+                ? new MomoGatewayHelper.GatewayLinks(null, momoGatewayHelper.buildVietQrUrl(soTien, orderInfo), null)
+                : momoGatewayHelper.createLinks(momoOrderId, requestId, soTien, orderInfo);
+        String payUrl = links.payUrl();
+        String qrCodeUrl = links.qrCodeUrl();
+        String deeplink = links.deeplink();
 
-        String signature = MomoSecurity.signHmacSHA256(rawSignature, momoConfig.getSecretKey());
-
-        // 2. Chuẩn bị Request Body gửi lên MoMo Gateway
-        Map<String, Object> momoRequestBody = new LinkedHashMap<>();
-        momoRequestBody.put("partnerCode", momoConfig.getPartnerCode());
-        momoRequestBody.put("partnerName", momoConfig.getAccountName());
-        momoRequestBody.put("storeId", momoConfig.getPartnerCode());
-        momoRequestBody.put("requestId", requestId);
-        momoRequestBody.put("amount", amount);
-        momoRequestBody.put("orderId", momoOrderId);
-        momoRequestBody.put("orderInfo", orderInfo);
-        momoRequestBody.put("redirectUrl", redirectUrl);
-        momoRequestBody.put("ipnUrl", momoConfig.getIpnUrl());
-        momoRequestBody.put("lang", "vi");
-        momoRequestBody.put("extraData", extraData);
-        momoRequestBody.put("requestType", "captureWallet");
-        momoRequestBody.put("signature", signature);
-
-        // 3. Gọi trực tiếp API MoMo Gateway
-        String payUrl = null;
-        String qrCodeUrl = null;
-        String deeplink = null;
-
-        try {
-            HttpHeaders headers = new HttpHeaders();
-            headers.setContentType(MediaType.APPLICATION_JSON);
-            HttpEntity<Map<String, Object>> entity = new HttpEntity<>(momoRequestBody, headers);
-
-            log.info("Đang kết nối tới MoMo API Gateway: {}", momoConfig.getApiUrl());
-            ResponseEntity<Map> response = restTemplate.postForEntity(momoConfig.getApiUrl(), entity, Map.class);
-
-            if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
-                Map body = response.getBody();
-                Object resultCode = body.get("resultCode");
-                if (resultCode != null && (resultCode.toString().equals("0") || resultCode.toString().equals("9000"))) {
-                    payUrl = (String) body.get("payUrl");
-                    qrCodeUrl = (String) body.get("qrCodeUrl");
-                    deeplink = (String) body.get("deeplink");
-                    log.info("Kết nối MoMo API Gateway thành công! PayUrl: {}", payUrl);
-                } else {
-                    log.warn("MoMo Gateway phản hồi mã: {} - {}", resultCode, body.get("message"));
-                }
-            }
-        } catch (Exception e) {
-            log.warn("Cảnh báo: Không thể gọi trực tiếp MoMo Gateway: {}. Hệ thống tự động chuyển sang chế độ quét QR MoMo trực tiếp (VietQR).", e.getMessage());
-        }
-
-        // 4. Fallback: Sinh link chuyển tiền và QR Code trực tiếp vào Số Điện Thoại MoMo
-        if (payUrl == null || payUrl.isEmpty()) {
-            payUrl = "https://me.momo.vn/" + momoConfig.getAccountNumber();
-        }
-        if (qrCodeUrl == null || qrCodeUrl.isEmpty()) {
-            try {
-                String encodedInfo = URLEncoder.encode(orderInfo, StandardCharsets.UTF_8);
-                String encodedName = URLEncoder.encode(momoConfig.getAccountName(), StandardCharsets.UTF_8);
-                qrCodeUrl = "https://api.vietqr.io/image/970422-" + momoConfig.getAccountNumber() + "-compact2.jpg?amount=" + amount + "&addInfo=" + encodedInfo + "&accountName=" + encodedName;
-            } catch (Exception e) {
-                qrCodeUrl = "https://api.vietqr.io/image/970422-" + momoConfig.getAccountNumber() + "-compact2.jpg?amount=" + amount;
-            }
-        }
-        if (deeplink == null || deeplink.isEmpty()) {
-            deeplink = "momo://?action=payWithApp&isScanQR=true";
-        }
+        String receiverAcc = isVietQrDirect ? momoConfig.getBankAccountNumber() : momoConfig.getAccountNumber();
+        String receiverName = isVietQrDirect ? momoConfig.getBankAccountName() : momoConfig.getAccountName();
 
         // 5. Lưu thông tin giao dịch vào Cơ Sở Dữ Liệu
         GiaoDichMoMo giaoDich = new GiaoDichMoMo();
@@ -150,12 +82,13 @@ public class PaymentService {
         giaoDich.setMomoOrderId(momoOrderId);
         giaoDich.setMomoRequestId(requestId);
         giaoDich.setSoTien(soTien);
+        giaoDich.setPhuongThuc(isVietQrDirect ? "VIETQR" : "MOMO");
         giaoDich.setThongTinDonHang(orderInfo);
         giaoDich.setPayUrl(payUrl);
         giaoDich.setQrCodeUrl(qrCodeUrl);
         giaoDich.setDeeplink(deeplink);
-        giaoDich.setSoDienThoaiNhanTien(momoConfig.getAccountNumber());
-        giaoDich.setTenNguoiNhan(momoConfig.getAccountName());
+        giaoDich.setSoDienThoaiNhanTien(receiverAcc);
+        giaoDich.setTenNguoiNhan(receiverName);
         giaoDich.setTrangThai("PENDING");
 
         repository.save(giaoDich);
@@ -169,9 +102,11 @@ public class PaymentService {
                 .maGiaoDichGoc(giaoDich.getMaGiaoDichGoc())
                 .soTien(soTien)
                 .trangThai("PENDING")
-                .message("Khởi tạo liên kết và mã QR thanh toán MoMo thành công!")
-                .accountNumber(momoConfig.getAccountNumber())
-                .accountName(momoConfig.getAccountName())
+                .message(isVietQrDirect
+                        ? "Đã tạo mã VietQR thanh toán đơn hàng!"
+                        : "Khởi tạo liên kết và mã QR thanh toán MoMo thành công!")
+                .accountNumber(receiverAcc)
+                .accountName(receiverName)
                 .transferContent(orderInfo)
                 .build();
     }
@@ -231,15 +166,26 @@ public class PaymentService {
 
         giaoDich.setMomoTransId(ipnRequest.getTransId());
 
+        boolean isWalletTopUp = "MOMO_WALLET_TOPUP".equalsIgnoreCase(giaoDich.getPhuongThuc())
+                || (giaoDich.getMomoOrderId() != null && giaoDich.getMomoOrderId().startsWith("WALLET_"));
+
         if (ipnRequest.getResultCode() != null && ipnRequest.getResultCode() == 0) {
             giaoDich.setTrangThai("SUCCESS");
             repository.save(giaoDich);
-            syncOrderStatus(giaoDich.getDonHangId(), "ĐÃ THANH TOÁN");
-            log.info("Tiền đã vào tài khoản MoMo! Đã đồng bộ đơn hàng {} sang trạng thái ĐÃ THANH TOÁN", giaoDich.getDonHangId());
+            if (isWalletTopUp && walletService != null) {
+                walletService.handleMomoTopUpIpn(giaoDich.getMomoOrderId(), true);
+            } else {
+                syncOrderStatus(giaoDich.getDonHangId(), "ĐÃ THANH TOÁN");
+            }
+            log.info("Tiền đã vào tài khoản MoMo! Đã đồng bộ giao dịch {}", giaoDich.getDonHangId());
         } else {
             giaoDich.setTrangThai("FAILED");
             repository.save(giaoDich);
-            syncOrderStatus(giaoDich.getDonHangId(), "THANH TOÁN THẤT BẠI");
+            if (isWalletTopUp && walletService != null) {
+                walletService.handleMomoTopUpIpn(giaoDich.getMomoOrderId(), false);
+            } else {
+                syncOrderStatus(giaoDich.getDonHangId(), "THANH TOÁN THẤT BẠI");
+            }
         }
 
         return "Processed IPN";
@@ -279,7 +225,10 @@ public class PaymentService {
     public GiaoDichMoMo getPaymentStatus(String donHangId) {
         // Chỉ chủ đơn hàng (hoặc Admin) được xem trạng thái thanh toán
         if (!CurrentUser.isAdmin()) {
-            List<OrderClient.OrderSummary> orders = orderClient.findOrders(donHangId, null);
+            boolean isSession = donHangId != null && donHangId.toUpperCase().startsWith("CHECKOUT-");
+            List<OrderClient.OrderSummary> orders = isSession
+                    ? orderClient.findOrders(null, donHangId)
+                    : orderClient.findOrders(donHangId, null);
             if (orders.isEmpty()) {
                 throw new RuntimeException("Không tìm thấy đơn hàng: " + donHangId);
             }

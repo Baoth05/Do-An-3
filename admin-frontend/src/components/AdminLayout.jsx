@@ -2,7 +2,7 @@
 import React, { useContext } from 'react';
 import { Link, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
-import { FiPieChart, FiUsers, FiTrendingUp, FiLogOut, FiFileText } from 'react-icons/fi';
+import { FiPieChart, FiUsers, FiTrendingUp, FiLogOut, FiFileText, FiCreditCard } from 'react-icons/fi';
 import logoImage from '../assets/Glossy Red and White Gaming Logo.png';
 import './AdminLayout.css';
 
@@ -19,6 +19,7 @@ const AdminLayout = () => {
   // 🌟 Hàm chuyển đổi đường dẫn URL thành Tên trang để hiển thị Breadcrumb
   const getPageTitle = (pathname) => {
     if (pathname.includes('/supply-contracts')) return 'Duyệt hợp đồng cung ứng';
+    if (pathname.includes('/payments')) return 'Duyệt nạp ví & Crypto';
     if (pathname.includes('/finance')) return 'Quản lý tài chính';
     if (pathname.includes('/user-management')) return 'Quản lý người dùng & phân quyền';
     if (pathname.includes('/strategic-report')) return 'Báo cáo chiến lược';
@@ -73,6 +74,14 @@ const AdminLayout = () => {
           >
             <FiPieChart size={18} className="menu-icon" />
             <span>Quản lý tài chính</span>
+          </Link>
+
+          <Link 
+            to="/payments" 
+            className={`menu-item ${location.pathname.includes('/payments') ? 'active' : ''}`}
+          >
+            <FiCreditCard size={18} className="menu-icon" />
+            <span>Duyệt nạp ví &amp; Crypto</span>
           </Link>
 
           <Link 

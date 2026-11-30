@@ -34,10 +34,30 @@ public class MomoConfig {
     private String ipnUrl;
 
     // Thông tin tài khoản MoMo thực tế để nhận tiền (Số điện thoại ví MoMo)
-    @Value("${momo.account-number:0901234567}")
-    private String accountNumber;
+    @Value("${momo.account-number:0971694448}")
+    private String accountNumber = "0971694448";
 
     // Tên chủ tài khoản MoMo nhận tiền
-    @Value("${momo.account-name:CTUT WMS STORE}")
-    private String accountName;
+    @Value("${momo.account-name:Trương Hoàng Bảo}")
+    private String accountName = "Trương Hoàng Bảo";
+
+    // Thông tin tài khoản ngân hàng VietQR nhận tiền trực tiếp (Vietcombank BIN 970436)
+    @Value("${bank.bin:970436}")
+    private String bankBin = "970436";
+
+    @Value("${bank.name:Vietcombank (VCB)}")
+    private String bankName = "Vietcombank (VCB)";
+
+    @Value("${bank.account-number:1040414143}")
+    private String bankAccountNumber = "1040414143";
+
+    @Value("${bank.account-name:TRUONG HOANG BAO}")
+    private String bankAccountName = "TRUONG HOANG BAO";
+
+    @Value("${bank.qr-template:compact2}")
+    private String bankQrTemplate = "compact2";
+
+    // Khóa bí mật xác thực Webhook ngân hàng (SePay / Casso) gọi về /payments/bank-webhook
+    @Value("${bank.webhook-secret:ctut-bank-webhook-secret-change-me}")
+    private String bankWebhookSecret = "ctut-bank-webhook-secret-change-me";
 }

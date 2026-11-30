@@ -10,6 +10,7 @@ import UserManagementDashboard from './pages/UserManagementDashboard';
 import StrategicReport from './pages/StrategicReport';
 import FinancialManagement from './pages/FinancialManagement';
 import SupplyContractManagement from './pages/SupplyContractManagement';
+import PaymentManagement from './pages/PaymentManagement';
 
 import './App.css';
 
@@ -49,6 +50,7 @@ const AppRoutes = () => {
         <Route path="strategic-report" element={<StrategicReport />} />
         <Route path="user-management" element={<UserManagementDashboard />} />
         <Route path="finance" element={<FinancialManagement />} />
+        <Route path="payments" element={<PaymentManagement />} />
         <Route path="supply-contracts" element={<SupplyContractManagement />} />
       </Route>
 

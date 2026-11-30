@@ -286,6 +286,15 @@ export const marketplaceService = {
     return await api.post('/interactions/binh-luan', commentData);
   },
 
+  // Lấy đầy đủ hồ sơ cá nhân thật từ PostgreSQL (identity-service)
+  getCustomerProfile: async (taiKhoan) => {
+    try {
+      return await api.get(`/auth/profile/${encodeURIComponent(taiKhoan)}`);
+    } catch (err) {
+      throw new Error(readApiError(err, 'Không thể tải thông tin hồ sơ!'), { cause: err });
+    }
+  },
+
   // Cập nhật thông tin cá nhân khách hàng
   updateUserProfile: async (userId, profileData) => {
     try {
@@ -297,7 +306,156 @@ export const marketplaceService = {
 
   // Đổi mật khẩu tài khoản
   changePassword: async (taiKhoan, passwordData) => {
-    return await api.put(`/auth/change-password/${taiKhoan}`, passwordData);
+    try {
+      return await api.put(`/auth/change-password/${taiKhoan}`, passwordData);
+    } catch (err) {
+      throw new Error(readApiError(err, 'Đổi mật khẩu thất bại!'), { cause: err });
+    }
+  },
+
+  // ==================== VÍ ĐIỆN TỬ CTUT PAY (TIỀN THẬT) ====================
+
+  // Lấy thông tin ví thật & lịch sử giao dịch từ payment-service
+  getMyWallet: async () => {
+    try {
+      return await api.get('/payments/wallet');
+    } catch (err) {
+      throw new Error(readApiError(err, 'Không thể tải thông tin ví CTUT Pay!'), { cause: err });
+    }
+  },
+
+  // Tạo yêu cầu nạp tiền thật (BANK_QR VietQR hoặc MOMO)
+  topUpWallet: async (data) => {
+    try {
+      return await api.post('/payments/wallet/topup', data);
+    } catch (err) {
+      throw new Error(readApiError(err, 'Không thể tạo lệnh nạp tiền!'), { cause: err });
+    }
+  },
+
+  // Kiểm tra trạng thái xử lý theo thời gian thực của 1 lệnh nạp tiền
+  getTopUpStatus: async (maGiaoDich) => {
+    try {
+      return await api.get(`/payments/wallet/topup/${encodeURIComponent(maGiaoDich)}`);
+    } catch (err) {
+      throw new Error(readApiError(err, 'Không thể kiểm tra trạng thái lệnh nạp!'), { cause: err });
+    }
+  },
+
+  // Tra cứu trước họ tên người nhận khi chuyển tiền P2P
+  checkTransferRecipient: async (taiKhoan) => {
+    try {
+      return await api.get(`/payments/wallet/recipient?taiKhoan=${encodeURIComponent(taiKhoan)}`);
+    } catch (err) {
+      throw new Error(readApiError(err, 'Không tìm thấy tài khoản người nhận!'), { cause: err });
+    }
+  },
+
+  // Kiểm tra trạng thái thanh toán đơn hàng (VietQR / MoMo) theo thời gian thực
+  getPaymentStatus: async (donHangId) => {
+    try {
+      return await api.get(`/payments/status/${encodeURIComponent(donHangId)}`);
+    } catch (err) {
+      throw new Error(readApiError(err, 'Không thể kiểm tra trạng thái thanh toán!'), { cause: err });
+    }
+  },
+
+  // Chuyển tiền trực tiếp sang ví của tài khoản khác
+  transferWallet: async (data) => {
+    try {
+      return await api.post('/payments/wallet/transfer', data);
+    } catch (err) {
+      throw new Error(readApiError(err, 'Chuyển tiền thất bại!'), { cause: err });
+    }
+  },
+
+  // Thanh toán đơn hàng bằng số dư ví thật CTUT Pay
+  payOrderWithWallet: async (data) => {
+    try {
+      return await api.post('/payments/wallet/pay-order', data);
+    } catch (err) {
+      throw new Error(readApiError(err, 'Thanh toán bằng ví CTUT Pay thất bại!'), { cause: err });
+    }
+  },
+
+  // ==================== SẢN PHẨM YÊU THÍCH & ĐÃ XEM ====================
+
+  getWishlist: () => {
+    const user = getCurrentCustomerUser();
+    if (!user?.taiKhoan) return [];
+    try {
+      const raw = localStorage.getItem(`customer_wishlist_${user.taiKhoan}`);
+      const list = raw ? JSON.parse(raw) : [];
+      return Array.isArray(list) ? list : [];
+    } catch {
+      return [];
+    }
+  },
+
+  toggleWishlist: (product) => {
+    const user = getCurrentCustomerUser();
+    if (!user?.taiKhoan) return [];
+    const key = `customer_wishlist_${user.taiKhoan}`;
+    const current = marketplaceService.getWishlist();
+    const productKey = String(product.maHangHoa || product.sku || product.id || '');
+    if (!productKey) return current;
+    const exists = current.some(
+      (item) => String(item.maHangHoa || item.sku || item.id) === productKey
+    );
+    const updated = exists
+      ? current.filter((item) => String(item.maHangHoa || item.sku || item.id) !== productKey)
+      : [
+          {
+            id: product.id,
+            maHangHoa: product.maHangHoa || product.sku,
+            tenHangHoa: product.tenHangHoa || product.name,
+            giaBanLe: Number(product.giaBanLe || product.price || 0),
+            hinhAnh: product.hinhAnh || product.image || '',
+            cuaHangId: product.cuaHangId,
+            tenGianHang: product.tenGianHang || '',
+            addedAt: new Date().toISOString(),
+          },
+          ...current,
+        ];
+    localStorage.setItem(key, JSON.stringify(updated));
+    window.dispatchEvent(new CustomEvent('customer-wishlist-updated', { detail: updated }));
+    return updated;
+  },
+
+  getRecentlyViewed: () => {
+    const user = getCurrentCustomerUser();
+    const key = `customer_viewed_${user?.taiKhoan || 'guest'}`;
+    try {
+      const raw = localStorage.getItem(key);
+      const list = raw ? JSON.parse(raw) : [];
+      return Array.isArray(list) ? list : [];
+    } catch {
+      return [];
+    }
+  },
+
+  trackRecentlyViewed: (product) => {
+    const productKey = String(product?.maHangHoa || product?.sku || product?.id || '');
+    if (!productKey) return;
+    const user = getCurrentCustomerUser();
+    const key = `customer_viewed_${user?.taiKhoan || 'guest'}`;
+    const current = marketplaceService.getRecentlyViewed().filter(
+      (item) => String(item.maHangHoa || item.sku || item.id) !== productKey
+    );
+    const updated = [
+      {
+        id: product.id,
+        maHangHoa: product.maHangHoa || product.sku,
+        tenHangHoa: product.tenHangHoa || product.name,
+        giaBanLe: Number(product.giaBanLe || product.price || 0),
+        hinhAnh: product.hinhAnh || product.image || '',
+        cuaHangId: product.cuaHangId,
+        tenGianHang: product.tenGianHang || '',
+        viewedAt: new Date().toISOString(),
+      },
+      ...current,
+    ].slice(0, 20);
+    localStorage.setItem(key, JSON.stringify(updated));
   },
 
   // ==================== DÀNH CHO CHỦ CỬA HÀNG (SELLER PORTAL) ====================

@@ -15,14 +15,18 @@ import com.ctut.wms.paymentservice.dto.CryptoPaymentRequest;
 import com.ctut.wms.paymentservice.dto.MomoIpnRequest;
 import com.ctut.wms.paymentservice.dto.PaymentRequest;
 import com.ctut.wms.paymentservice.dto.PaymentResponse;
+import com.ctut.wms.paymentservice.dto.WalletDtos.BankWebhookRequest;
 import com.ctut.wms.paymentservice.entity.GiaoDichCrypto;
 import com.ctut.wms.paymentservice.service.CryptoPaymentService;
 import com.ctut.wms.paymentservice.service.PaymentService;
+import com.ctut.wms.paymentservice.service.WalletService;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/payments")
@@ -31,6 +35,8 @@ public class PaymentController {
 
     private final PaymentService paymentService;
     private final CryptoPaymentService cryptoPaymentService;
+    private final WalletService walletService;
+    private final ObjectMapper objectMapper;
 
     // 1. Khởi tạo giao dịch & liên kết thanh toán MoMo (hỗ trợ cả Cổng MoMo và Quét mã QR nhận tiền)
     @PostMapping("/create")
@@ -52,6 +58,67 @@ public class PaymentController {
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(e.getMessage());
         }
+    }
+
+    // 2b. Webhook nhận biến động số dư ngân hàng tự động (tương thích SePay, Casso V2 và MacroDroid/SMS)
+    @PostMapping("/bank-webhook")
+    public ResponseEntity<?> handleBankWebhook(
+            @RequestBody(required = false) String rawBody,
+            @RequestParam Map<String, String> params,
+            @RequestHeader(value = "Authorization", required = false) String authHeader,
+            @RequestHeader(value = "X-Webhook-Secret", required = false) String secretHeader,
+            @RequestHeader(value = "secure-token", required = false) String cassoToken) {
+        try {
+            BankWebhookRequest request = parseWebhookPayload(rawBody, params);
+            String effectiveSecret = firstNonBlank(secretHeader, cassoToken, params.get("secret"));
+            return ResponseEntity.ok(walletService.handleBankWebhook(request, authHeader, effectiveSecret));
+        } catch (com.ctut.wms.paymentservice.security.ForbiddenException e) {
+            return ResponseEntity.status(403).body(e.getMessage());
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
+    }
+
+    private BankWebhookRequest parseWebhookPayload(String rawBody, Map<String, String> params) {
+        String trimmed = rawBody != null ? rawBody.trim() : "";
+        if (trimmed.startsWith("{")) {
+            try {
+                return objectMapper.readValue(trimmed, BankWebhookRequest.class);
+            } catch (Exception firstError) {
+                // MacroDroid có thể chèn ký tự xuống dòng thô từ thông báo vào JSON
+                String sanitized = trimmed.replace("\r", " ").replace("\n", " ");
+                try {
+                    return objectMapper.readValue(sanitized, BankWebhookRequest.class);
+                } catch (Exception secondError) {
+                    BankWebhookRequest fallback = new BankWebhookRequest();
+                    fallback.setRawText(trimmed);
+                    return fallback;
+                }
+            }
+        }
+        BankWebhookRequest request = new BankWebhookRequest();
+        if (params != null && !params.isEmpty()) {
+            request.setTitle(params.get("title"));
+            request.setContent(params.get("content"));
+            request.setDescription(params.get("description"));
+            request.setNotificationText(firstNonBlank(params.get("notificationText"), params.get("text")));
+            request.setMessage(params.get("message"));
+            request.setRawText(params.get("rawText"));
+            request.setAppPackage(params.get("appPackage"));
+        }
+        if (!trimmed.isBlank() && request.getNotificationText() == null && request.getContent() == null) {
+            request.setNotificationText(trimmed);
+        }
+        return request;
+    }
+
+    private static String firstNonBlank(String... values) {
+        for (String value : values) {
+            if (value != null && !value.isBlank()) {
+                return value;
+            }
+        }
+        return null;
     }
 
     // 3. Kiểm tra trạng thái giao dịch theo mã đơn hàng

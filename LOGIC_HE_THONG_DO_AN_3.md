@@ -6,7 +6,8 @@
 > **Mô hình kiến trúc:** Microservices (Spring Boot 4.1 / Spring Cloud Gateway / Netflix Eureka) + 3 Web Frontend (React + Vite)  
 > **Cơ chế lưu trữ:** Database-per-service (5 cơ sở dữ liệu PostgreSQL độc lập)  
 > **Cổng truy cập tập trung:** API Gateway `http://localhost:8080`  
-> **Ngày cập nhật:** 27/11/2026 — đã đối chiếu với mã nguồn
+> **Ngày cập nhật:** 27/11/2026 — đã đối chiếu với mã nguồn (bao gồm Ví tiền thật CTUT Pay, Hồ sơ & trang `/profile/edit`, mở rộng gian hàng & sản phẩm nhiều ảnh)
+> **Tài liệu tích hợp CSDL & Sơ đồ thiết kế (Use Case, Class Diagram, ERD, Data Dictionary):** xem [TAI_LIEU_TICH_HOP_KIEN_TRUC_CSDL_HE_THONG.md](TAI_LIEU_TICH_HOP_KIEN_TRUC_CSDL_HE_THONG.md)
 
 ---
 
@@ -107,13 +108,15 @@
  │ • DB: identity_db        │ • Hợp đồng cung ứng      │ • Job hủy đơn quá hạn thanh toán│
  │                          │ • Tài chính, báo cáo     │ • DB: order_db                  │
  │                          │ • DB: wms_core_db        │                                 │
- ├──────────────────────────┼──────────────────────────┼─────────────────────────────────┤
- │ payment-service :8085    │ interaction-service :8083│ Kỹ thuật dùng chung             │
- │ • MoMo (HMAC-SHA256, IPN)│ • Bình luận nhiều cấp    │ • InternalAuthFilter (cả 5 svc) │
- │ • Crypto (TxHash, Admin  │ • Đánh giá + xác minh    │ • Khóa lạc quan @Version        │
- │   đối soát)              │   "đã mua hàng"          │ • BCrypt mật khẩu               │
- │ • DB: payment_db         │ • DB: inter_db           │ • @Scheduled đối soát thanh toán│
- └──────────────────────────┴──────────────────────────┴─────────────────────────────────┘
+ │ ┌──────────────────────────┬──────────────────────────┬─────────────────────────────────┐
+ │ │ payment-service :8085    │ interaction-service :8083│ Kỹ thuật dùng chung             │
+ │ │ • MoMo (HMAC-SHA256, IPN)│ │ • Bình luận nhiều cấp    │ • InternalAuthFilter (cả 5 svc) │
+ │ │ • Crypto (TxHash, Admin  │ • Đánh giá + xác minh    │ • Khóa lạc quan @Version        │
+ │ │   đối soát)              │   "đã mua hàng"          │ • BCrypt mật khẩu               │
+ │ │ • Ví CTUT Pay (tiền thật:│ • DB: inter_db           │ • @Scheduled đối soát thanh toán│
+ │ │   nạp QR/MoMo, P2P, trả) │                          │                                 │
+ │ │ • DB: payment_db         │                          │                                 │
+ │ └──────────────────────────┴──────────────────────────┴─────────────────────────────────┘
 ```
 
 **Giao tiếp giữa các service** dùng `RestTemplate` `@LoadBalanced` (phân giải tên service qua Eureka, timeout kết nối 3s / đọc 5s), có interceptor tự gắn `X-Internal-Secret` và vai trò `SYSTEM`:
@@ -129,11 +132,11 @@
 
 | Nhóm | Mã vai trò | Sàn TMĐT (:5173) | Kênh Người Bán (/seller) | WMS (:5175) | Admin (:5174) | Quyền nghiệp vụ chính |
 |---|---|:---:|:---:|:---:|:---:|---|
-| Quản trị viên | `ADMIN` | ✅ | ✅ (xem mọi gian hàng) | ✅ | ✅ | Toàn quyền; duyệt hợp đồng vòng 1 & chuyển qua kho (vòng 2); khóa tài khoản; xem tài chính (tách B2B & GMV); xác nhận/từ chối giao dịch Crypto |
+| Quản trị viên | `ADMIN` | ✅ | ✅ (xem mọi gian hàng) | ✅ | ✅ | Toàn quyền; duyệt hợp đồng vòng 1 & chuyển qua kho (vòng 2); khóa tài khoản; xem tài chính (tách B2B & GMV); duyệt nạp ví CTUT Pay & xác nhận/từ chối giao dịch Crypto |
 | Thủ kho | `WAREHOUSE_MANAGER`, `THUKHO` | ❌ | ❌ | ✅ | ❌ | Danh mục, NCC, phiếu nhập/xuất; duyệt xuống cho nhân viên xuất hàng theo hợp đồng (bước 5) & duyệt phiếu xuất |
 | Nhân viên kho | `WAREHOUSE_STAFF`, `NVKHO` | ❌ | ❌ | ✅ | ❌ | Thao tác kho; lên đơn và xuất kho hợp đồng sau khi Thủ kho đã duyệt (bước 6) |
-| Chủ cửa hàng | `STORE_OWNER`, `SELLER` | ✅ Mua hàng | ✅ Chỉ gian hàng của mình | ❌ | ❌ | Lập & ký hợp đồng, xác nhận nhận hàng, định giá, đăng bán, xử lý đơn của shop (`DELIVERING`/`COMPLETED` sau khi WMS đã xuất kho `HOÀN THÀNH`), tạo voucher shop |
-| Khách hàng | `CUSTOMER` | ✅ | ⚡ Fast-Switch (nâng cấp thành chủ shop) | ❌ | ❌ | Mua hàng, giỏ đa shop, thanh toán, hủy đơn chưa giao, bình luận/đánh giá |
+| Chủ cửa hàng | `STORE_OWNER`, `SELLER` | ✅ Mua hàng | ✅ Chỉ gian hàng của mình | ❌ | ❌ | Lập & ký hợp đồng, xác nhận nhận hàng, định giá, đăng bán (nhiều ảnh/mô tả), xử lý đơn của shop (`DELIVERING`/`COMPLETED` sau khi WMS đã xuất kho `HOÀN THÀNH`), tạo voucher shop |
+| Khách hàng | `CUSTOMER` | ✅ | ⚡ Fast-Switch (nâng cấp thành chủ shop) | ❌ | ❌ | Bắt buộc đăng nhập để thêm giỏ & đặt hàng; quản lý hồ sơ/sổ địa chỉ (`/profile`, `/profile/edit`), Ví CTUT Pay (nạp/chuyển/thanh toán), hủy đơn chưa giao, bình luận/đánh giá |
 
 ### 3.2. Hai tầng kiểm soát quyền
 1. **Tại Gateway — "vai trò nào được gọi endpoint nào":** `AuthenticationFilter` chia endpoint thành các nhóm tường minh (chỉ Admin / kho / tài khoản cá nhân / người bán / mua sắm / hợp đồng cung ứng). Endpoint không thuộc nhóm nào bị **từ chối mặc định**.
@@ -212,10 +215,10 @@ Mọi bước 6–7 chạy trong **một transaction**: nếu bất kỳ dòng h
 
 ### 5.1. Gian hàng
 - `POST /stores`: chủ shop tạo gian hàng của mình (backend luôn gán `quan_ly_id` = người đang đăng nhập).
-- `PUT /stores/{id}`: chủ shop sửa tên, mô tả, ảnh… Chủ shop **không** được đổi `quan_ly_id`, `loai_hinh`, `trang_thai` (chỉ Admin).
+- `PUT /stores/{id}`: chủ shop sửa thông tin chi tiết gian hàng (`ten_kho_cua_hang`, `mo_ta_gian_hang`, `anh_dai_dien_shop`, `anh_bia_shop`, `gio_mo_cua`, `lien_ket_mang_xa_hoi`, `chinh_sach_bao_hanh`, `chinh_sach_giao_hang`, `hinh_anh_cua_hang`). Chủ shop **không** được đổi `quan_ly_id`, `loai_hinh`, `trang_thai` (chỉ Admin).
 
 ### 5.2. Đăng bán & định giá (`PUT /inventory/{id}/publish`)
-- Chủ shop nhập `giaBanHienTai` (> 0), `dangBan` (true/false), `soLuongCanhBao`.
+- Chủ shop thao tác tại trang danh sách hoặc trang chỉnh sửa sản phẩm riêng (`/seller/products/:inventoryId/edit`), nhập `giaBanHienTai` (> 0), `dangBan` (true/false), `soLuongCanhBao`, nhiều hình ảnh (`danhSachHinhAnh`), ảnh chính (`hinhAnhRieng`), mô tả riêng (`moTaSanPham`) và thông số kỹ thuật (`thongSoKyThuat`).
 - Backend kiểm tra dòng tồn kho thuộc gian hàng của chủ shop.
 - Sản phẩm xuất hiện trên Sàn (`GET /inventory/marketplace`) khi **`dang_ban = true` và `so_luong_kha_dung > 0`**.
 
@@ -226,8 +229,12 @@ Mọi bước 6–7 chạy trong **một transaction**: nếu bất kỳ dòng h
 
 ## 6. MUA SẮM KHÁCH HÀNG & VOUCHER 2 TẦNG
 
-### 6.1. Trải nghiệm mua sắm
-- Trang chủ Sàn (`MarketplaceHome.jsx`), trang riêng từng shop (`ShopPage.jsx`), giỏ hàng đa shop (`MultiShopCart.jsx`) tự nhóm sản phẩm theo gian hàng.
+### 6.1. Trải nghiệm mua sắm & Hồ sơ khách hàng
+- Trang chủ Sàn (`MarketplaceHome.jsx`), trang riêng từng shop (`ShopPage.jsx`), trang chi tiết sản phẩm chuẩn sàn (`ProductDetail.jsx`), giỏ hàng đa shop (`MultiShopCart.jsx`) tự nhóm sản phẩm theo gian hàng.
+- **Bắt buộc đăng nhập khi mua sắm:** `CartContext.addToCart` và trang `Checkout.jsx` yêu cầu phiên đăng nhập khách hàng (`customer_token`); khách chưa đăng nhập sẽ được chuyển hướng tới `/login` kèm đường dẫn quay lại.
+- **Trung tâm tài khoản khách hàng (`/profile` — `CustomerProfile.jsx` & `/profile/edit` — `CustomerProfileEdit.jsx`):**
+  - Tab **Hồ Sơ & Sổ Địa Chỉ**: hiển thị thông tin tài khoản đồng bộ từ `GET /auth/profile/{taiKhoan}`, thanh mức độ hoàn thiện hồ sơ và Sổ địa chỉ nhận hàng; nút chỉnh sửa chuyển sang trang riêng `/profile/edit` (`PUT /auth/users/{id}` cho phép tải ảnh đại diện `anhDaiDien`, cập nhật `hoTen`, `email`, `soDienThoai`, `gioiTinh`, `ngaySinh`, `diaChi`).
+  - Các tab mở rộng: **Ví CTUT Pay (Tiền Thật)**, **Đơn Mua Của Tôi**, **Yêu Thích & Đã Xem**, **Thông Báo** (tổng hợp từ đơn hàng, giao dịch ví, voucher), **Kho Voucher**, **Trò Chuyện Với Cửa Hàng**, **Bảo Mật & Đổi Mật Khẩu**, **Khiếu Nại & Hỗ Trợ**, **Kênh Người Bán**.
 
 ### 6.2. Voucher 2 tầng (bảng `voucher`)
 | | Voucher toàn sàn | Voucher gian hàng |
@@ -330,8 +337,13 @@ Chủ shop chọn GHTK / GHN / Viettel Post khi bàn giao (`PUT /orders/{id}/shi
    - **IPN** `POST /payments/momo-ipn`: bắt buộc có chữ ký hợp lệ và đúng `partnerCode`; số tiền IPN phải khớp số tiền đã lưu; chống xử lý lặp (idempotent).
 3. **Crypto (EVM/BSC):**
    - `POST /payments/crypto/submit`: TxHash đúng định dạng `^0x[0-9a-fA-F]{64}$`, chưa từng dùng (chống replay); phiên checkout phải thuộc người gửi và chưa bị hủy.
-   - Hệ thống **chưa kết nối node blockchain**, nên giao dịch lưu `PENDING_VERIFICATION`, đơn chuyển thanh toán `CHỜ XÁC MINH`. Admin đối soát trên explorer rồi **xác nhận** (`/payments/crypto/{id}/confirm` → đơn `PAID`) hoặc **từ chối** (`/payments/crypto/{id}/reject` → rollback).
-4. **Admin xác nhận thủ công** (`/payments/confirm-manual/{donHangId}`) khi đối soát chuyển khoản.
+   - Hệ thống **chưa kết nối node blockchain**, nên giao dịch lưu `PENDING` (chờ xác minh), đơn chuyển thanh toán `CHỜ XÁC MINH`. Admin đối soát trên explorer tại `/payments` (`admin-frontend`) rồi **xác nhận** (`/payments/crypto/{id}/confirm` → đơn `PAID`) hoặc **từ chối** (`/payments/crypto/{id}/reject` → rollback).
+4. **Ví Tiền Thật CTUT Pay (`CTUT_PAY` / `WALLET`):**
+   - Mỗi tài khoản có bản ghi ví trong `payment_db` (`vi_dien_tu`, khởi tạo `0 đ`, khóa lạc quan `@Version`) và sổ cái biến động (`giao_dich_vi`).
+   - **Nạp tiền thật (`POST /payments/wallet/topup`):** hỗ trợ `BANK_QR` (sinh mã VietQR, trạng thái `PENDING` chờ Admin duyệt tại `/payments` qua `/payments/wallet/topup/{id}/confirm|reject`) hoặc `MOMO` (tự động cộng số dư khi nhận MoMo IPN hợp lệ).
+   - **Chuyển tiền trực tiếp P2P (`POST /payments/wallet/transfer`):** xác minh tài khoản nhận qua `identity-service`, kiểm tra số dư khả dụng, thực hiện trừ ví người gửi & cộng ví người nhận nguyên tử trong 1 transaction và ghi 2 bút toán `CHUYEN_DI` / `NHAN_TIEN`.
+   - **Thanh toán đơn hàng (`POST /payments/wallet/pay-order`):** server tự tính tổng `tong_thanh_toan` từ `order-service`, kiểm tra quyền sở hữu, trừ ví thật, ghi giao dịch `THANH_TOAN_DON` và cập nhật đơn sang `ĐÃ THANH TOÁN` (`CONFIRMED`).
+5. **Admin xác nhận thủ công** (`/payments/confirm-manual/{donHangId}`) khi đối soát chuyển khoản.
 
 ### 9.2. Thanh toán gộp theo phiên
 Một lần thanh toán cho `maGiaoDichGoc` cập nhật trạng thái **tất cả** đơn con của phiên. Chỉ payment-service (gọi nội bộ) hoặc Admin được đổi trạng thái thanh toán.
@@ -482,8 +494,15 @@ Tất cả gọi qua Gateway `:8080`. Các API của wms-core cũng gọi đư�
 | Method | Endpoint | Mục đích | Quyền |
 |:---:|---|---|---|
 | POST | `/payments/create` | Tạo thanh toán MoMo / QR | Chính chủ đơn |
-| POST | `/payments/momo-ipn` | Webhook kết quả MoMo (bắt buộc chữ ký) | Public (MoMo gọi) |
+| POST | `/payments/momo-ipn` | Webhook kết quả MoMo (bắt buộc chữ ký; hỗ trợ cả đơn hàng & nạp ví) | Public (MoMo gọi) |
 | GET | `/payments/status/{donHangId}` | Trạng thái thanh toán | Chính chủ / Admin |
+| GET | `/payments/wallet` | Lấy thông tin ví thật & lịch sử giao dịch của tôi | Đăng nhập (Mua sắm) |
+| POST | `/payments/wallet/topup` | Tạo lệnh nạp tiền thật (`BANK_QR` / `MOMO`) | Đăng nhập (Mua sắm) |
+| POST | `/payments/wallet/transfer` | Chuyển tiền P2P sang tài khoản khác | Đăng nhập (Mua sắm) |
+| POST | `/payments/wallet/pay-order` | Thanh toán đơn hàng / phiên checkout bằng ví CTUT Pay | Đăng nhập (Mua sắm) |
+| GET | `/payments/wallet/topups` | Danh sách lệnh nạp ví toàn hệ thống | Admin |
+| POST | `/payments/wallet/topup/{id}/confirm` | Admin duyệt cộng tiền thật vào ví | Admin |
+| POST | `/payments/wallet/topup/{id}/reject` | Admin từ chối lệnh nạp ví | Admin |
 | POST | `/payments/crypto/submit` | Gửi TxHash | Chính chủ phiên |
 | GET | `/payments/crypto/session/{maGiaoDichGoc}` | Giao dịch crypto của phiên | Chính chủ / Admin |
 | GET | `/payments/crypto` | Tất cả giao dịch crypto | Admin |
@@ -556,13 +575,12 @@ Dữ liệu demo có thể bật bằng biến môi trường:
 
 ## 16. GIỚI HẠN HIỆN TẠI & HƯỚNG MỞ RỘNG
 
-Những nội dung sau **chưa được triển khai ở backend**, cần trình bày đúng là hướng mở rộng:
+Những nội dung sau **chưa được triển khai ở backend hoặc đang ở mức mô phỏng/đối soát thủ công**, cần trình bày đúng là hướng mở rộng:
 - **Redis Cache / RabbitMQ:** đã có cấu hình kết nối trong `application.yaml` nhưng chưa được sử dụng trong mã nguồn. Hướng mở rộng: cache danh sách sản phẩm Sàn; chuyển đồng bộ order ↔ WMS ↔ payment sang message queue thay cho gọi REST trực tiếp.
-- **Ví CTUT Pay:** hiện là tính năng mô phỏng trên giao diện (số dư lưu ở trình duyệt), chưa có backend.
-- **Xác minh Crypto on-chain tự động:** hiện do Admin đối soát thủ công.
+- **Đối soát chuyển khoản ngân hàng nạp ví (`BANK_QR`) & Crypto on-chain:** Ví CTUT Pay đã lưu số dư và sổ cái giao dịch thật trên PostgreSQL (`vi_dien_tu`, `giao_dich_vi`), hỗ trợ nạp qua `MOMO` IPN tự động; tuy nhiên nạp qua `BANK_QR` và thanh toán Crypto vẫn do Admin đối soát xác nhận thủ công (chưa tích hợp webhook ngân hàng SePay/Casso hay node RPC blockchain trực tiếp).
 - **Điểm uy tín shop (Shop Rating):** đã có API lấy đánh giá theo shop, chưa có chỉ số tổng hợp ở backend.
 - **Tra cứu hành trình vận đơn:** đã sinh mã vận đơn, chưa tích hợp API của GHTK/GHN/Viettel Post.
 - **Ký số hợp đồng:** dùng mã PIN cấu hình chung (bản demo); hướng mở rộng là OTP/chữ ký số theo từng người dùng.
-- **Hoàn tiền:** hệ thống đánh dấu `CHỜ HOÀN TIỀN`, việc hoàn tiền thực hiện thủ công.
+- **Hoàn tiền:** hệ thống đánh dấu `CHỜ HOÀN TIỀN`, việc hoàn tiền thực hiện thủ công (hoặc cộng hoàn lại vào `vi_dien_tu` ở bước mở rộng tiếp theo).
 
 > Chạy toàn bộ hệ thống bằng Docker: xem [README.md](README.md) (`docker compose up -d --build`, cấu hình trong `.env.example`).

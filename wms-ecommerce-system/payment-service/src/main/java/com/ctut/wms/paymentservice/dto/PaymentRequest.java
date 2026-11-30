@@ -21,6 +21,7 @@ public class PaymentRequest {
     private String donHangId;
     private String maGiaoDichGoc; // Thanh toán gộp cho phiên Checkout đa shop
     private BigDecimal soTien;
+    private String phuongThuc; // MOMO | VIETQR
     private String thongTinDonHang;
     private String redirectUrl;
     private String extraData;

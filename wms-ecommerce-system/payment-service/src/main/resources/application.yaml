@@ -40,11 +40,20 @@ momo:
   # Webhook MoMo IPN gửi kết quả xác nhận tiền về hệ thống
   ipn-url: ${MOMO_IPN_URL:http://localhost:8080/payments/momo-ipn}
   
-  # 🌟 SỐ ĐIỆN THOẠI VÍ MOMO ĐỂ NHẬN TIỀN TRỰC TIẾP (Thay bằng SĐT MoMo của bạn)
-  account-number: ${MOMO_ACCOUNT_NUMBER:0901234567}
+  # 🌟 SỐ ĐIỆN THOẠI VÍ MOMO ĐỂ NHẬN TIỀN TRỰC TIẾP
+  account-number: ${MOMO_ACCOUNT_NUMBER:0971694448}
   
   # TÊN CHỦ TÀI KHOẢN VÍ MOMO THỤ HƯỞNG
-  account-name: ${MOMO_ACCOUNT_NAME:CTUT WMS STORE}
+  account-name: ${MOMO_ACCOUNT_NAME:Trương Hoàng Bảo}
+
+# Tài khoản ngân hàng VietQR thụ hưởng trực tiếp (Vietcombank 970436 / MBBank 970422 / ACB 970416 / TPBank 970423...)
+bank:
+  bin: ${BANK_BIN:970436}
+  name: ${BANK_NAME:Vietcombank (VCB)}
+  account-number: ${BANK_ACCOUNT_NUMBER:1040414143}
+  account-name: ${BANK_ACCOUNT_NAME:TRUONG HOANG BAO}
+  qr-template: ${BANK_QR_TEMPLATE:compact2}
+  webhook-secret: ${BANK_WEBHOOK_SECRET:ctut-bank-webhook-secret-change-me}
 
 eureka:
   instance:

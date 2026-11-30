@@ -45,7 +45,9 @@ class PaymentServiceTest {
     @Mock GiaoDichCryptoRepository cryptoRepository;
     @Mock RestTemplate restTemplate;
     @Mock OrderClient orderClient;
+    @Mock WalletService walletService;
     MomoConfig momoConfig;
+    MomoGatewayHelper momoGatewayHelper;
     PaymentService paymentService;
     CryptoPaymentService cryptoService;
 
@@ -63,7 +65,8 @@ class PaymentServiceTest {
         momoConfig.setIpnUrl("http://localhost:8080/payments/momo-ipn");
         momoConfig.setAccountNumber("0900000000");
         momoConfig.setAccountName("CTUT");
-        paymentService = new PaymentService(momoRepository, restTemplate, momoConfig, orderClient);
+        momoGatewayHelper = new MomoGatewayHelper(restTemplate, momoConfig);
+        paymentService = new PaymentService(momoRepository, momoGatewayHelper, momoConfig, orderClient, walletService);
         cryptoService = new CryptoPaymentService(cryptoRepository, orderClient);
 
         // Cổng MoMo không truy cập được trong test => dùng QR dự phòng
@@ -261,5 +264,28 @@ class PaymentServiceTest {
         cryptoService.rejectTransaction(7L);
         assertThat(pending.getTrangThaiGiaoDich()).isEqualTo("INVALID");
         verify(orderClient).syncPaymentStatus(SESSION, "THANH TOÁN THẤT BẠI");
+    }
+
+    @Test
+    @DisplayName("VIETQR: sinh URL img.vietqr.io chính thức & tra cứu trạng thái theo mã phiên CHECKOUT-")
+    void vietQrCreatesOfficialQrAndChecksSessionStatus() {
+        momoConfig.setBankBin("970436");
+        momoConfig.setBankAccountNumber("1040414143");
+        momoConfig.setBankAccountName("TRUONG HOANG BAO");
+        momoConfig.setBankQrTemplate("compact2");
+
+        when(orderClient.findOrders(null, SESSION)).thenReturn(List.of(order("DH-1", 5, 25_000, "PENDING", "UNPAID")));
+        PaymentRequest req = PaymentRequest.builder().maGiaoDichGoc(SESSION).phuongThuc("VIETQR").build();
+        PaymentResponse resp = paymentService.createPayment(req);
+
+        assertThat(resp.getQrCodeUrl()).startsWith("https://img.vietqr.io/image/970436-1040414143-compact2.png");
+        assertThat(resp.getQrCodeUrl()).contains("amount=25000");
+        assertThat(resp.getTransferContent()).isEqualTo("DOAN CHECKOUTAB12CD34");
+
+        GiaoDichMoMo savedTx = new GiaoDichMoMo();
+        savedTx.setDonHangId(SESSION);
+        savedTx.setTrangThai("PENDING");
+        when(momoRepository.findFirstByDonHangIdOrderByIdDesc(SESSION)).thenReturn(Optional.of(savedTx));
+        assertThat(paymentService.getPaymentStatus(SESSION).getTrangThai()).isEqualTo("PENDING");
     }
 }

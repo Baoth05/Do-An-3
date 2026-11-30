@@ -194,8 +194,8 @@ public class AuthenticationFilter implements GlobalFilter, Ordered {
                 return true;
         }
 
-        // Webhook IPN của MoMo (được bảo vệ bằng chữ ký HMAC ở payment-service)
-        if (path.equals("/payments/momo-ipn") && method == HttpMethod.POST) {
+        // Webhook IPN của MoMo & Webhook đối soát ngân hàng (được bảo vệ bằng chữ ký/API key tại payment-service)
+        if ((path.equals("/payments/momo-ipn") || path.equals("/payments/bank-webhook")) && method == HttpMethod.POST) {
             return true;
         }
 
@@ -270,6 +270,8 @@ public class AuthenticationFilter implements GlobalFilter, Ordered {
                 || path.startsWith("/payments/confirm-manual/")
                 || (path.equals("/payments/crypto") && method == HttpMethod.GET)
                 || path.matches("^/payments/crypto/\\d+/(confirm|reject)$")
+                || (path.equals("/payments/wallet/topups") && method == HttpMethod.GET)
+                || path.matches("^/payments/wallet/topup/\\d+/(confirm|reject)$")
                 // Báo cáo tài chính & chiến lược: chỉ Quản trị viên
                 || path.startsWith("/wms/finance");
     }
@@ -320,6 +322,12 @@ public class AuthenticationFilter implements GlobalFilter, Ordered {
                 || (method == HttpMethod.GET && path.matches("^/payments/status/[^/]+$"))
                 || (method == HttpMethod.POST && path.equals("/payments/crypto/submit"))
                 || (method == HttpMethod.GET && path.matches("^/payments/crypto/session/[^/]+$"))
+                || (method == HttpMethod.GET && path.equals("/payments/wallet"))
+                || (method == HttpMethod.GET && path.equals("/payments/wallet/recipient"))
+                || (method == HttpMethod.GET && path.matches("^/payments/wallet/topup/[^/]+$"))
+                || (method == HttpMethod.POST && path.equals("/payments/wallet/topup"))
+                || (method == HttpMethod.POST && path.equals("/payments/wallet/transfer"))
+                || (method == HttpMethod.POST && path.equals("/payments/wallet/pay-order"))
                 || path.startsWith("/interactions/")
                 || path.equals("/binh-luan") || path.startsWith("/binh-luan/")
                 || path.equals("/danh-gia") || path.startsWith("/danh-gia/");

@@ -111,9 +111,28 @@ const Checkout = () => {
     }
   };
 
-  const [paymentMethod, setPaymentMethod] = useState('MOMO'); // MOMO, CRYPTO, COD
+  const [paymentMethod, setPaymentMethod] = useState('VIETQR'); // VIETQR, CTUT_PAY, MOMO, CRYPTO, COD
   const [shippingProvider, setShippingProvider] = useState('GHTK'); // GHTK, GHN, VTPOST
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [walletBalance, setWalletBalance] = useState(null);
+  const [vietQrChecking, setVietQrChecking] = useState(false);
+  const [vietQrHint, setVietQrHint] = useState('');
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    let active = true;
+    marketplaceService
+      .getMyWallet()
+      .then((res) => {
+        if (active) setWalletBalance(Number(res?.soDu || 0));
+      })
+      .catch(() => {
+        if (active) setWalletBalance(0);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated]);
 
   // Modal MoMo QR & Crypto
   const [paymentModal, setPaymentModal] = useState(null); // { isOpen, qrCodeUrl, payUrl, momoOrderId, maGiaoDichGoc, amount }
@@ -125,6 +144,13 @@ const Checkout = () => {
     e.preventDefault();
     if (!customerInfo.hoTen || !customerInfo.soDienThoai || !customerInfo.diaChiGiaoHang) {
       alert('Vui lòng điền đầy đủ thông tin giao hàng!');
+      return;
+    }
+
+    if (paymentMethod === 'CTUT_PAY' && Number(walletBalance || 0) < finalTotal) {
+      alert(
+        `Số dư Ví CTUT Pay (${Number(walletBalance || 0).toLocaleString('vi-VN')} đ) không đủ để thanh toán đơn hàng (${Number(finalTotal).toLocaleString('vi-VN')} đ). Vui lòng nạp thêm tiền hoặc chọn phương thức khác!`
+      );
       return;
     }
 
@@ -158,22 +184,36 @@ const Checkout = () => {
       const orderRes = await marketplaceService.checkoutMultiShop(payload);
       const maGiaoDichGoc = orderRes.maGiaoDichGoc;
 
-      // 3. Nếu thanh toán MoMo: Tạo mã QR & Liên kết MoMo
-      if (paymentMethod === 'MOMO') {
-        const momoRes = await marketplaceService.createPayment({
+      // 2b. Nếu thanh toán bằng Ví Tiền Thật CTUT Pay: Trừ số dư thật & xác nhận thanh toán ngay
+      if (paymentMethod === 'CTUT_PAY') {
+        const walletTx = await marketplaceService.payOrderWithWallet({ maGiaoDichGoc });
+        saveOrderAddressToHistory();
+        clearCart();
+        navigate('/order-success', {
+          state: { orderData: orderRes, paymentMethod: 'CTUT_PAY', walletTx },
+        });
+        return;
+      }
+
+      // 3. Nếu thanh toán Chuyển khoản VietQR hoặc MoMo: Tạo mã QR & Theo dõi Webhook
+      if (paymentMethod === 'VIETQR' || paymentMethod === 'MOMO') {
+        const payRes = await marketplaceService.createPayment({
           maGiaoDichGoc,
+          phuongThuc: paymentMethod,
           soTien: finalTotal,
-          thongTinDonHang: `Thanh toan don hang ${maGiaoDichGoc}`,
+          thongTinDonHang: `DOAN ${maGiaoDichGoc.replace(/-/g, '')}`,
         });
 
+        setVietQrHint('');
         setPaymentModal({
           isOpen: true,
-          type: 'MOMO',
-          qrCodeUrl: momoRes.qrCodeUrl,
-          payUrl: momoRes.paymentUrl,
-          momoOrderId: momoRes.momoOrderId,
-          accountNumber: momoRes.accountNumber || '0912345678',
-          accountName: momoRes.accountName || 'SÀN TMĐT CTUT GEAR',
+          type: paymentMethod === 'VIETQR' ? 'VIETQR' : 'MOMO',
+          qrCodeUrl: payRes.qrCodeUrl,
+          payUrl: payRes.paymentUrl,
+          momoOrderId: payRes.momoOrderId,
+          accountNumber: payRes.accountNumber || (paymentMethod === 'VIETQR' ? '1040414143' : '0971694448'),
+          accountName: payRes.accountName || (paymentMethod === 'VIETQR' ? 'TRUONG HOANG BAO' : 'Trương Hoàng Bảo'),
+          transferContent: payRes.transferContent || `DOAN ${maGiaoDichGoc.replace(/-/g, '')}`,
           amount: finalTotal,
           maGiaoDichGoc,
           orderRes,
@@ -211,10 +251,53 @@ const Checkout = () => {
     navigate('/order-success', { 
       state: { 
         orderData: paymentModal.orderRes, 
-        paymentMethod: 'MOMO', 
+        paymentMethod: paymentModal.type || 'MOMO', 
         momoOrderId: paymentModal.momoOrderId 
       } 
     });
+  };
+
+  // Tự động theo dõi Webhook SePay/Casso mỗi 2 giây khi mở Modal VietQR thanh toán đơn hàng
+  useEffect(() => {
+    if (!paymentModal?.isOpen || paymentModal.type !== 'VIETQR' || !paymentModal.maGiaoDichGoc) {
+      return undefined;
+    }
+    const timer = setInterval(async () => {
+      try {
+        const statusRes = await marketplaceService.getPaymentStatus(paymentModal.maGiaoDichGoc);
+        if (statusRes?.trangThai === 'SUCCESS') {
+          saveOrderAddressToHistory();
+          clearCart();
+          navigate('/order-success', {
+            state: {
+              orderData: paymentModal.orderRes,
+              paymentMethod: 'VIETQR',
+              momoOrderId: paymentModal.momoOrderId,
+            },
+          });
+        }
+      } catch {
+        // tiếp tục polling khi webhook chưa tới
+      }
+    }, 2000);
+    return () => clearInterval(timer);
+  }, [paymentModal?.isOpen, paymentModal?.type, paymentModal?.maGiaoDichGoc]);
+
+  const handleCheckVietQrNow = async () => {
+    if (!paymentModal?.maGiaoDichGoc) return;
+    setVietQrChecking(true);
+    try {
+      const statusRes = await marketplaceService.getPaymentStatus(paymentModal.maGiaoDichGoc);
+      if (statusRes?.trangThai === 'SUCCESS') {
+        handleConfirmMoMoPaid();
+      } else {
+        setVietQrHint('⏳ Hệ thống chưa nhận được Webhook chuyển khoản. Vui lòng đợi 1–3 giây sau khi chuyển.');
+      }
+    } catch (err) {
+      setVietQrHint('⚠️ ' + (err.message || 'Không thể kiểm tra trạng thái thanh toán.'));
+    } finally {
+      setVietQrChecking(false);
+    }
   };
 
   const handleConfirmCryptoPaid = async () => {
@@ -485,6 +568,60 @@ const Checkout = () => {
               </div>
 
               <div className="payment-options-grid">
+                {/* Option 0a: Chuyển khoản ngân hàng VietQR (Tự động qua Webhook) */}
+                <label
+                  className={`payment-option-card ${paymentMethod === 'VIETQR' ? 'active' : ''}`}
+                  onClick={() => setPaymentMethod('VIETQR')}
+                >
+                  <input
+                    type="radio"
+                    name="paymentMethod"
+                    value="VIETQR"
+                    checked={paymentMethod === 'VIETQR'}
+                    onChange={() => setPaymentMethod('VIETQR')}
+                  />
+                  <div className="payment-badge vietqr-badge">VietQR</div>
+                  <div className="payment-info">
+                    <strong>Chuyển Khoản Ngân Hàng VietQR (Tự Động 1–3s)</strong>
+                    <small>Quét QR Vietcombank miễn phí qua SePay/Casso, tự xác nhận đơn khi nhận tiền</small>
+                  </div>
+                </label>
+
+                {/* Option 0: Ví CTUT Pay (Tiền Thật) */}
+                <label
+                  className={`payment-option-card ${paymentMethod === 'CTUT_PAY' ? 'active' : ''}`}
+                  onClick={() => setPaymentMethod('CTUT_PAY')}
+                >
+                  <input
+                    type="radio"
+                    name="paymentMethod"
+                    value="CTUT_PAY"
+                    checked={paymentMethod === 'CTUT_PAY'}
+                    onChange={() => setPaymentMethod('CTUT_PAY')}
+                  />
+                  <div className="payment-badge ctutpay-badge">CTUT Pay</div>
+                  <div className="payment-info">
+                    <strong>
+                      Ví CTUT Pay (Tiền Thật) — Số dư:{' '}
+                      <span className="wallet-inline-bal">
+                        {walletBalance === null
+                          ? 'Đang tải...'
+                          : `${Number(walletBalance).toLocaleString('vi-VN')} đ`}
+                      </span>
+                    </strong>
+                    {walletBalance !== null && walletBalance < finalTotal ? (
+                      <small className="wallet-insufficient-hint">
+                        Số dư chưa đủ (cần {Number(finalTotal).toLocaleString('vi-VN')} đ).{' '}
+                        <Link to="/profile" state={{ activeTab: 'wallet' }}>
+                          Nạp tiền ngay →
+                        </Link>
+                      </small>
+                    ) : (
+                      <small>Thanh toán trực tiếp bằng số dư ví thật, xác nhận đơn hàng tức thì</small>
+                    )}
+                  </div>
+                </label>
+
                 {/* Option 1: MoMo QR */}
                 <label 
                   className={`payment-option-card ${paymentMethod === 'MOMO' ? 'active' : ''}`}
@@ -617,25 +754,31 @@ const Checkout = () => {
         </form>
       </div>
 
-      {/* MODAL THANH TOÁN MOMO INTERACTIVE */}
-      {paymentModal?.isOpen && paymentModal.type === 'MOMO' && (
+      {/* MODAL THANH TOÁN VIETQR / MOMO INTERACTIVE */}
+      {paymentModal?.isOpen && (paymentModal.type === 'VIETQR' || paymentModal.type === 'MOMO') && (
         <div className="modal-overlay">
           <div className="payment-modal-card">
             <div className="modal-header">
-              <div className="momo-modal-badge">MoMo</div>
-              <h4>Quét Mã Thanh Toán MoMo</h4>
+              <div className={paymentModal.type === 'VIETQR' ? 'momo-modal-badge vietqr-modal-badge' : 'momo-modal-badge'}>
+                {paymentModal.type === 'VIETQR' ? 'VietQR' : 'MoMo'}
+              </div>
+              <h4>
+                {paymentModal.type === 'VIETQR'
+                  ? 'Quét Mã VietQR Chuyển Khoản Ngân Hàng'
+                  : 'Quét Mã Thanh Toán MoMo'}
+              </h4>
             </div>
 
             <div className="qr-container">
-              <img src={paymentModal.qrCodeUrl} alt="MoMo VietQR" className="qr-image" />
+              <img src={paymentModal.qrCodeUrl} alt="VietQR Payment" className="qr-image" />
               <div className="qr-instruction">
-                Mở <strong>App MoMo</strong> hoặc <strong>App Ngân Hàng</strong> bất kỳ và quét mã QR để chuyển đúng số tiền.
+                Mở <strong>App Ngân Hàng</strong> (VCB, MBBank, ACB, TPBank...) hoặc <strong>MoMo</strong> quét mã QR để chuyển đúng số tiền.
               </div>
             </div>
 
             <div className="transfer-info-box">
               <div className="t-row">
-                <span>Số điện thoại MoMo:</span>
+                <span>{paymentModal.type === 'VIETQR' ? 'Số tài khoản VCB:' : 'Số điện thoại MoMo:'}</span>
                 <strong>{paymentModal.accountNumber} <button type="button" onClick={() => navigator.clipboard.writeText(paymentModal.accountNumber)}><FiCopy /></button></strong>
               </div>
               <div className="t-row">
@@ -647,27 +790,50 @@ const Checkout = () => {
                 <strong className="amount-highlight">{Number(paymentModal.amount).toLocaleString('vi-VN')} đ</strong>
               </div>
               <div className="t-row">
-                <span>Nội dung chuyển tiền:</span>
-                <strong className="code-highlight">{paymentModal.maGiaoDichGoc}</strong>
+                <span>Nội dung CK bắt buộc:</span>
+                <strong className="code-highlight">
+                  {paymentModal.transferContent || paymentModal.maGiaoDichGoc}{' '}
+                  <button type="button" onClick={() => navigator.clipboard.writeText(paymentModal.transferContent || paymentModal.maGiaoDichGoc)}><FiCopy /></button>
+                </strong>
               </div>
             </div>
 
+            {paymentModal.type === 'VIETQR' && (
+              <div className="vietqr-live-status">
+                <span>🔄 Đang lắng nghe Webhook SePay/Casso mỗi 2 giây — đơn sẽ tự xác nhận sau 1–3s...</span>
+                {vietQrHint && <small style={{ display: 'block', marginTop: 4, color: '#b45309' }}>{vietQrHint}</small>}
+              </div>
+            )}
+
             <div className="modal-actions">
-              <button 
-                type="button" 
-                className="btn-confirm-paid"
-                onClick={handleConfirmMoMoPaid}
-              >
-                <FiCheckCircle size={18} /> Tôi Đã Chuyển Tiền / Hoàn Tất
-              </button>
-              <a 
-                href={paymentModal.payUrl} 
-                target="_blank" 
-                rel="noreferrer" 
-                className="btn-open-momo-link"
-              >
-                Mở Web MoMo <FiExternalLink />
-              </a>
+              {paymentModal.type === 'VIETQR' ? (
+                <button
+                  type="button"
+                  className="btn-confirm-paid"
+                  disabled={vietQrChecking}
+                  onClick={handleCheckVietQrNow}
+                >
+                  <FiCheckCircle size={18} /> {vietQrChecking ? 'Đang kiểm tra...' : 'Kiểm Tra Đã Nhận Tiền Chưa'}
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="btn-confirm-paid"
+                    onClick={handleConfirmMoMoPaid}
+                  >
+                    <FiCheckCircle size={18} /> Tôi Đã Chuyển Tiền / Hoàn Tất
+                  </button>
+                  <a
+                    href={paymentModal.payUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn-open-momo-link"
+                  >
+                    Mở Web MoMo <FiExternalLink />
+                  </a>
+                </>
+              )}
             </div>
           </div>
         </div>

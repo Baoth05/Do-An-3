@@ -243,7 +243,7 @@ public class OrderService {
     public static final String SHIP_RETURNED = "RETURNED";
 
     private static final Set<String> FAILED_PAYMENT_STATUSES = Set.of("THANH TOÁN THẤT BẠI", "FAILED", "PAYMENT_FAILED");
-    private static final Set<String> ONLINE_METHODS = Set.of("MOMO", "CRYPTO");
+    private static final Set<String> ONLINE_METHODS = Set.of("MOMO", "CRYPTO", "CTUT_PAY", "WALLET", "VIETQR", "BANK_QR");
 
     /** Chủ shop cập nhật trạng thái đơn: chỉ cho phép các bước chuyển hợp lệ. */
     @Transactional
