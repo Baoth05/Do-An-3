@@ -6,6 +6,7 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react()],
   server: {
+    host: true, // Cho phép truy cập đồng thời qua localhost và IP mạng LAN
     port: 5173, // Cổng chuẩn cho Sàn TMĐT & Kênh Người Bán theo quy định của team
     strictPort: true,
     proxy: {

@@ -8,6 +8,7 @@ const BACKEND_GATEWAY_URL = process.env.VITE_API_GATEWAY_URL || 'http://localhos
 export default defineConfig({
   plugins: [react()],
   server: {
+    host: true, // Cho phép truy cập đồng thời qua localhost và IP mạng LAN
     // 🌟 SỬA LỖI 1: Đổi từ 8080 sang 5174 để KHÔNG đụng độ với API Gateway (8080) và các Service con (8081, 8082)
     port: 5174,
     
