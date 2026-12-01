@@ -7,8 +7,7 @@
  *   - Danh sách Gian hàng chính hãng.
  *   - Khối DANH MỤC lưới 2 hàng phong cách Shopee với bộ icon công nghệ nét mảnh.
  *   - Lọc đa tiêu chí (Danh mục, Gian hàng, Tìm kiếm, Mức giá, Sắp xếp).
- *   - Hiển thị thông báo "Không có dữ liệu sản phẩm" khi danh mục không có hàng.
- *   - Thẻ sản phẩm thiết kế theo layout, badge và bảng màu giá của Shopee (#ee4d2d).
+ *   - Tính toán & hiển thị số sao trung bình thực tế (hoặc "Chưa có sao").
  * ==============================================================================
  */
 import { useState, useEffect, useContext, useMemo } from 'react';
@@ -25,15 +24,84 @@ import {
   FiX,
   FiTrendingUp,
   FiPackage,
-  FiMapPin,
 } from 'react-icons/fi';
 import PromoSlider from '../components/PromoSlider';
 import './MarketplaceHome.css';
 
+// Ảnh đại diện mặc định khi cửa hàng chưa cài ảnh hoặc link ảnh bị lỗi
+const DEFAULT_STORE_AVATAR =
+  'https://images.unsplash.com/photo-1542751371-adc38448a05e?w=100';
+
+/**
+ * ==============================================================================
+ * HÀM TÍNH ĐIỂM ĐÁNH GIÁ TRUNG BÌNH THỰC TẾ CỦA SẢN PHẨM
+ * - Nếu có danh sách đánh giá (danhGias / reviews...): cộng tất cả sao và chia trung bình.
+ * - Nếu API trả sẵn điểm trung bình & số lượt đánh giá > 0: hiển thị điểm trung bình đó.
+ * - Nếu chưa có đánh giá nào: trả về hasRating = false để hiển thị "Chưa có sao".
+ * ==============================================================================
+ */
+const getProductRatingInfo = (product) => {
+  // 1. Trường hợp sản phẩm có kèm danh sách các lượt đánh giá chi tiết
+  const reviewList =
+    product.danhGias ||
+    product.reviews ||
+    product.danhSachDanhGia ||
+    product.binhLuans;
+
+  if (Array.isArray(reviewList)) {
+    const validStars = reviewList
+      .map((item) =>
+        Number(item.soSao ?? item.rating ?? item.diemDanhGia ?? item.star ?? 0)
+      )
+      .filter((star) => star > 0);
+
+    if (validStars.length === 0) {
+      return { hasRating: false, average: null, count: 0 };
+    }
+
+    const totalStars = validStars.reduce((sum, star) => sum + star, 0);
+    const average = (totalStars / validStars.length).toFixed(1);
+    return { hasRating: true, average, count: validStars.length };
+  }
+
+  // 2. Trường hợp backend đã tính sẵn điểm trung bình trên đối tượng sản phẩm
+  const reviewCount = Number(
+    product.soLuotDanhGia ??
+      product.tongDanhGia ??
+      product.reviewCount ??
+      product.totalReviews ??
+      -1
+  );
+
+  // Nếu backend báo rõ số lượt đánh giá bằng 0 thì chắc chắn chưa có sao
+  if (reviewCount === 0) {
+    return { hasRating: false, average: null, count: 0 };
+  }
+
+  const rawAverage = Number(
+    product.soSaoTrungBinh ??
+      product.diemTrungBinh ??
+      product.danhGiaTrungBinh ??
+      product.averageRating ??
+      product.rating ??
+      0
+  );
+
+  if (rawAverage > 0) {
+    return {
+      hasRating: true,
+      average: rawAverage.toFixed(1),
+      count: reviewCount > 0 ? reviewCount : null,
+    };
+  }
+
+  // 3. Mặc định khi chưa có bất kỳ dữ liệu đánh giá nào
+  return { hasRating: false, average: null, count: 0 };
+};
+
 /**
  * ==============================================================================
  * BỘ ICON SVG NÉT MẢNH CHO DANH MỤC (PHONG CÁCH GEARVN / TECH STORE)
- * Bạn có thể thay đổi kích thước (size) hoặc độ dày nét (strokeWidth) tại đây.
  * ==============================================================================
  */
 const CategoryIcon = ({ type }) => {
@@ -189,12 +257,7 @@ const CategoryIcon = ({ type }) => {
 
 /**
  * ==============================================================================
- * DANH SÁCH DANH MỤC (CÓ THỂ DỄ DÀNG THÊM / SỬA TỪ KHÓA LỌC TẠI ĐÂY)
- * - id: Mã định danh duy nhất của danh mục.
- * - label: Tên hiển thị dưới icon.
- * - icon: Loại icon tương ứng trong CategoryIcon.
- * - keywords: Danh sách từ khóa tìm trong `danhMuc` hoặc `tenSanPham`.
- * - excludeKeywords: (Tùy chọn) Từ khóa loại trừ để tránh hiển thị nhầm sản phẩm.
+ * DANH SÁCH DANH MỤC PHONG CÁCH SHOPEE
  * ==============================================================================
  */
 const SHOPEE_CATEGORIES = [
@@ -347,6 +410,20 @@ const MarketplaceHome = () => {
     fetchData();
   }, []);
 
+  // Tạo bảng tra cứu nhanh thông tin Gian hàng theo ID
+  const storeMap = useMemo(() => {
+    const map = {};
+    stores.forEach((store) => {
+      map[String(store.id)] = store;
+    });
+    return map;
+  }, [stores]);
+
+  const selectedStoreObj = useMemo(() => {
+    if (selectedStore === 'ALL') return null;
+    return storeMap[String(selectedStore)] || null;
+  }, [storeMap, selectedStore]);
+
   const handleAddToCart = (product, e) => {
     e.preventDefault();
     e.stopPropagation();
@@ -363,12 +440,10 @@ const MarketplaceHome = () => {
     setTimeout(() => setAddedNotice(''), 2500);
   };
 
-  // Xử lý click chọn danh mục (bấm lại danh mục đang chọn sẽ trở về ALL)
   const handleSelectCategory = (catId) => {
     setSelectedCategory((prev) => (prev === catId ? 'ALL' : catId));
   };
 
-  // Lấy thông tin danh mục đang được chọn để hiển thị tên trong thông báo
   const activeCategoryObj = useMemo(
     () => SHOPEE_CATEGORIES.find((c) => c.id === selectedCategory) || null,
     [selectedCategory]
@@ -377,7 +452,6 @@ const MarketplaceHome = () => {
   // Bộ lọc sản phẩm đa tiêu chí
   const filteredProducts = useMemo(() => {
     let result = products.filter((p) => {
-      // 1. Lọc theo danh mục kiểu Shopee
       let matchCat = true;
       if (selectedCategory !== 'ALL' && activeCategoryObj) {
         const prodName = (p.tenSanPham || '').toLowerCase();
@@ -394,10 +468,8 @@ const MarketplaceHome = () => {
         matchCat = hasKeyword && !hasExcluded;
       }
 
-      // 2. Lọc theo gian hàng (Shop)
       const matchStore = selectedStore === 'ALL' || p.khoHangId === Number(selectedStore);
 
-      // 3. Lọc theo từ khóa tìm kiếm (Tên, SKU, Gian hàng, Danh mục)
       let matchQuery = true;
       if (queryParam.trim()) {
         const q = queryParam.toLowerCase().trim();
@@ -408,7 +480,6 @@ const MarketplaceHome = () => {
         matchQuery = nameMatch || skuMatch || shopMatch || catMatch;
       }
 
-      // 4. Lọc theo khoảng giá
       const price = p.giaBanHienTai || p.giaBan || 0;
       let matchPrice = true;
       if (priceRange === 'UNDER_5M') matchPrice = price < 5000000;
@@ -418,7 +489,6 @@ const MarketplaceHome = () => {
       return matchCat && matchStore && matchQuery && matchPrice;
     });
 
-    // Sắp xếp
     if (sortBy === 'PRICE_ASC') {
       result.sort((a, b) => (a.giaBanHienTai || a.giaBan) - (b.giaBanHienTai || b.giaBan));
     } else if (sortBy === 'PRICE_DESC') {
@@ -449,7 +519,6 @@ const MarketplaceHome = () => {
 
   return (
     <div className="marketplace-home">
-      {/* Toast thông báo thêm giỏ hàng */}
       {addedNotice && (
         <div className="toast-notification">
           <FiCheck size={18} /> {addedNotice}
@@ -492,11 +561,11 @@ const MarketplaceHome = () => {
                   >
                     <div className="store-avatar-wrap">
                       <img
-                        src={
-                          store.anhDaiDienShop ||
-                          'https://images.unsplash.com/photo-1542751371-adc38448a05e?w=100'
-                        }
+                        src={store.anhDaiDienShop || DEFAULT_STORE_AVATAR}
                         alt={store.tenKho}
+                        onError={(e) => {
+                          e.currentTarget.src = DEFAULT_STORE_AVATAR;
+                        }}
                       />
                     </div>
                     <div className="store-info">
@@ -563,7 +632,6 @@ const MarketplaceHome = () => {
       {/* 🛒 DANH SÁCH SẢN PHẨM PHONG CÁCH SHOPEE */}
       <section className="catalog-section">
         <div className="container">
-          {/* Thông báo kết quả tìm kiếm nếu có query */}
           {queryParam && (
             <div className="search-result-banner">
               <div>
@@ -579,7 +647,6 @@ const MarketplaceHome = () => {
             </div>
           )}
 
-          {/* Thanh tiêu đề GỢI Ý HÔM NAY + Bộ lọc sắp xếp & mức giá */}
           <div className="shopee-section-bar">
             <div className="shopee-section-tab">
               {activeCategoryObj ? `SẢN PHẨM: ${activeCategoryObj.label.toUpperCase()}` : 'GỢI Ý HÔM NAY'}
@@ -623,7 +690,6 @@ const MarketplaceHome = () => {
             </div>
           </div>
 
-          {/* Thanh tóm tắt trạng thái lọc */}
           <div className="product-summary-bar">
             <span>
               Hiển thị <strong>{filteredProducts.length}</strong> sản phẩm đang mở bán
@@ -636,12 +702,20 @@ const MarketplaceHome = () => {
             )}
             {selectedStore !== 'ALL' && (
               <span className="active-filter-badge">
-                Gian hàng: #{selectedStore} <FiX onClick={() => setSelectedStore('ALL')} />
+                <img
+                  src={selectedStoreObj?.anhDaiDienShop || DEFAULT_STORE_AVATAR}
+                  alt={selectedStoreObj?.tenKho || `Gian hàng #${selectedStore}`}
+                  className="badge-store-avatar"
+                  onError={(e) => {
+                    e.currentTarget.src = DEFAULT_STORE_AVATAR;
+                  }}
+                />
+                Gian hàng: {selectedStoreObj?.tenKho || `#${selectedStore}`}{' '}
+                <FiX onClick={() => setSelectedStore('ALL')} />
               </span>
             )}
           </div>
 
-          {/* Lưới Sản Phẩm */}
           {loading ? (
             <div className="loading-state">
               <div className="spinner"></div>
@@ -671,12 +745,21 @@ const MarketplaceHome = () => {
                 const discountPercent = hasDiscount
                   ? Math.round(((originalPrice - price) / originalPrice) * 100)
                   : 0;
-                const rating = p.rating || '4.9';
+
+                // Lấy thông tin số sao trung bình thực tế của sản phẩm
+                const ratingInfo = getProductRatingInfo(p);
+
+                // Tra cứu thông tin cửa hàng để lấy ảnh đại diện và tên chính xác
+                const storeInfo =
+                  storeMap[String(p.khoHangId)] || storeMap[String(p.cuaHangId)] || null;
+                const storeAvatar =
+                  p.anhDaiDienShop || storeInfo?.anhDaiDienShop || DEFAULT_STORE_AVATAR;
+                const storeName =
+                  p.tenShop || p.tenKho || storeInfo?.tenKho || 'Cần Thơ';
 
                 return (
                   <div key={`${p.sanPhamId}-${p.khoHangId}`} className="shopee-product-card">
                     <Link to={`/products/${p.sanPhamId}`} className="shopee-card-link">
-                      {/* Khung ảnh vuông 1:1 chuẩn Shopee */}
                       <div className="shopee-img-wrap">
                         <img
                           src={
@@ -686,28 +769,23 @@ const MarketplaceHome = () => {
                           alt={p.tenSanPham}
                         />
 
-                        {/* Tem Yêu thích góc trái */}
                         <span className="shopee-badge-like">Yêu thích</span>
 
-                        {/* Tem % giảm giá góc phải */}
                         {hasDiscount && discountPercent > 0 && (
                           <span className="shopee-badge-discount">-{discountPercent}%</span>
                         )}
                       </div>
 
-                      {/* Nội dung thẻ sản phẩm */}
                       <div className="shopee-card-body">
                         <h4 className="shopee-product-name" title={p.tenSanPham}>
                           {p.tenSanPham}
                         </h4>
 
-                        {/* Nhãn phụ + Tên gian hàng giống tag Shopee */}
                         <div className="shopee-tags-row">
                           <span className="shopee-tag-outline">Chính hãng</span>
                           {hasDiscount && <span className="shopee-tag-deal">Rẻ Vô Địch</span>}
                         </div>
 
-                        {/* Khu vực giá bán màu cam đỏ Shopee (#ee4d2d) */}
                         <div className="shopee-price-row">
                           <div className="shopee-price-current">
                             <span className="shopee-currency">₫</span>
@@ -722,25 +800,41 @@ const MarketplaceHome = () => {
                           )}
                         </div>
 
-                        {/* Đánh giá sao + Đã bán */}
+                        {/* Hiển thị số sao trung bình thực tế hoặc "Chưa có sao" */}
                         <div className="shopee-meta-row">
-                          <span className="shopee-rating">
-                            <span className="shopee-star">★</span> {rating}
-                          </span>
+                          {ratingInfo.hasRating ? (
+                            <span className="shopee-rating">
+                              <span className="shopee-star">★</span> {ratingInfo.average}
+                              {ratingInfo.count ? (
+                                <span className="shopee-rating-count"> ({ratingInfo.count})</span>
+                              ) : null}
+                            </span>
+                          ) : (
+                            <span className="shopee-no-rating">Chưa có sao</span>
+                          )}
                           <span className="shopee-sold">
                             Đã bán {formatSoldCount(p.soLuongDaBan)}
                           </span>
                         </div>
 
-                        {/* Vị trí / Tên shop */}
+                        {/* Ảnh đại diện & Tên Gian Hàng */}
                         <div className="shopee-shop-row">
-                          <FiMapPin size={11} />
-                          <span className="shopee-shop-name">{p.tenShop || p.tenKho || 'Cần Thơ'}</span>
+                          <img
+                            src={storeAvatar}
+                            alt={storeName}
+                            className="shopee-shop-avatar"
+                            loading="lazy"
+                            onError={(e) => {
+                              e.currentTarget.src = DEFAULT_STORE_AVATAR;
+                            }}
+                          />
+                          <span className="shopee-shop-name" title={storeName}>
+                            {storeName}
+                          </span>
                         </div>
                       </div>
                     </Link>
 
-                    {/* Nút thêm giỏ hàng đồng bộ phong cách Shopee */}
                     <button
                       type="button"
                       className="shopee-btn-cart"

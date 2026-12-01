@@ -13,8 +13,12 @@ const resolveGatewayUrl = () => {
 
 // 1. Tạo một bản sao của axios với đường dẫn mặc định tới Backend (Gateway)
 const api = axios.create({
+
+  baseURL: import.meta.env.VITE_API_GATEWAY_URL || 'http://10.10.72.0:8080',
+
   // Tự động khớp localhost hoặc IP mạng LAN đang mở trên trình duyệt
   baseURL: resolveGatewayUrl(),
+
   timeout: 10000, // Nếu quá 10 giây không có phản hồi thì báo lỗi
   headers: {
     'Content-Type': 'application/json',

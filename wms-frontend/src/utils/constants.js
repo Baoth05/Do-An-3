@@ -10,8 +10,11 @@ const resolveGatewayUrl = () => {
   return envUrl;
 };
 
-// URL của API Gateway (Chạy ở cổng 8080, tự động hỗ trợ cả localhost và IP mạng LAN)
-export const API_BASE_URL = resolveGatewayUrl();
+
+
+export const API_BASE_URL = import.meta.env.VITE_API_GATEWAY_URL || 'http://10.10.72.0:8080';
+
+
 
 
 // Trạng thái phiếu nhập/xuất kho
