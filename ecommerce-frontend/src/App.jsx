@@ -12,6 +12,7 @@ import Checkout from './pages/Checkout';
 import OrderSuccess from './pages/OrderSuccess';
 import VouchersPage from './pages/VouchersPage';
 import MyOrders from './pages/MyOrders';
+import OrderReview from './pages/OrderReview';
 import CustomerProfile from './pages/CustomerProfile';
 import CustomerProfileEdit from './pages/CustomerProfileEdit';
 import WalletHistoryPage from './pages/WalletHistoryPage';
@@ -58,6 +59,7 @@ function AppContent() {
           <Route path="/checkout" element={<Checkout />} />
           <Route path="/order-success" element={<OrderSuccess />} />
           <Route path="/my-orders" element={<MyOrders />} />
+          <Route path="/orders/:orderId/review" element={<OrderReview />} />
           <Route path="/profile" element={<CustomerProfile />} />
           <Route path="/profile/edit" element={<CustomerProfileEdit />} />
           <Route path="/wallet-history" element={<WalletHistoryPage />} />

@@ -1,8 +1,9 @@
 // src/pages/ProductDetail.jsx
-import { useState, useEffect, useContext } from 'react';
+import { useState, useEffect, useContext, useRef } from 'react';
 import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
 import { marketplaceService } from '../services/marketplaceService';
 import { authService } from '../services/authService';
+import { reviewService } from '../services/reviewService';
 import { CartContext, buildAddToCartNotice } from '../context/CartContext';
 import {
   FiShoppingCart,
@@ -16,10 +17,11 @@ import {
   FiChevronLeft,
   FiChevronRight,
   FiHeart,
-
+  FiX,
 } from 'react-icons/fi';
 import './ProductDetail.css';
 
+// Các ảnh mặc định khi sản phẩm hoặc gian hàng chưa có ảnh (có thể thay bằng URL riêng của bạn)
 const FALLBACK_PRODUCT_IMG = 'https://images.unsplash.com/photo-1587829741301-dc798b83add3?w=800';
 const FALLBACK_SHOP_IMG = 'https://images.unsplash.com/photo-1542751371-adc38448a05e?w=200';
 
@@ -32,8 +34,101 @@ const formatShopJoinDate = (rawDate) => {
 };
 
 const formatReviewDate = (rawDate) => {
-  if (!rawDate) return '';
-  return String(rawDate).replace('T', ' ').slice(0, 16);
+  if (!rawDate) return 'Gần đây';
+  const d = new Date(rawDate);
+  if (Number.isNaN(d.getTime())) {
+    return String(rawDate).replace('T', ' ').slice(0, 16);
+  }
+  const day = String(d.getDate()).padStart(2, '0');
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const hours = String(d.getHours()).padStart(2, '0');
+  const mins = String(d.getMinutes()).padStart(2, '0');
+  return `${day}/${month}/${d.getFullYear()} ${hours}:${mins}`;
+};
+
+/**
+ * Chuẩn hóa dữ liệu đánh giá từ cả 2 nguồn (API backend và reviewService cục bộ)
+ * về một định dạng thống nhất để dễ hiển thị và lọc.
+ */
+const normalizeReview = (raw, fallbackSku = '') => {
+  const safeRating = Math.min(5, Math.max(1, Number(raw?.soSao ?? raw?.rating ?? 5) || 5));
+  const authorName =
+    raw?.customerName ||
+    raw?.tenKhachHang ||
+    raw?.customer?.hoTen ||
+    raw?.customer?.ten ||
+    raw?.customer?.fullName ||
+    (raw?.nguoiDungId ? `Khách hàng #${raw.nguoiDungId}` : 'Khách hàng CTUT');
+
+  return {
+    id:
+      raw?.id ||
+      `${raw?.orderId || raw?.maDonHang || 'rev'}-${raw?.sku || fallbackSku}-${raw?.ngayTao || raw?.createdAt || Math.random()}`,
+    authorName,
+    rating: safeRating,
+    comment: String(raw?.noiDung ?? raw?.comment ?? '').trim(),
+    tags: Array.isArray(raw?.tags) ? raw.tags.filter(Boolean) : [],
+    images: Array.isArray(raw?.images) ? raw.images.filter(Boolean) : [],
+    createdAt: raw?.ngayTao || raw?.createdAt || '',
+    verified: raw?.daMuaHang ?? raw?.verified ?? true,
+    sku: raw?.sku || raw?.maHangHoa || fallbackSku,
+    orderCode: raw?.maDonHang || '',
+  };
+};
+
+/**
+ * Đọc danh sách đánh giá cục bộ do OrderReview.jsx lưu thông qua reviewService.
+ * Hỗ trợ an toàn nhiều tên hàm phổ biến của reviewService.
+ */
+const getLocalReviewsForProduct = (prod) => {
+  if (!prod || !reviewService) return [];
+  const prodId = prod.sanPhamId ?? prod.id;
+  const prodSku = prod.sku;
+
+  try {
+    if (typeof reviewService.getReviewsByProduct === 'function') {
+      return reviewService.getReviewsByProduct(prodId, prodSku) || [];
+    }
+    if (typeof reviewService.getProductReviews === 'function') {
+      return reviewService.getProductReviews(prodId, prodSku) || [];
+    }
+    if (typeof reviewService.getAllReviews === 'function') {
+      const all = reviewService.getAllReviews() || [];
+      return all.filter(
+        (r) =>
+          (prodId && String(r.productId) === String(prodId)) ||
+          (prodSku && String(r.sku) === String(prodSku))
+      );
+    }
+  } catch (err) {
+    console.warn('Không thể đọc đánh giá từ reviewService:', err);
+  }
+  return [];
+};
+
+/**
+ * Gộp đánh giá từ API và reviewService, loại bỏ bản trùng lặp và sắp xếp mới nhất lên trên.
+ */
+const mergeReviews = (apiReviews, localReviews, fallbackSku) => {
+  const combined = [...localReviews, ...apiReviews].map((r) => normalizeReview(r, fallbackSku));
+  const seen = new Set();
+  const unique = [];
+
+  for (const item of combined) {
+    const uniqueKey = item.orderCode
+      ? `${item.orderCode}::${item.sku}`
+      : String(item.id);
+    if (!seen.has(uniqueKey)) {
+      seen.add(uniqueKey);
+      unique.push(item);
+    }
+  }
+
+  return unique.sort((a, b) => {
+    const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+    const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+    return (Number.isNaN(timeB) ? 0 : timeB) - (Number.isNaN(timeA) ? 0 : timeA);
+  });
 };
 
 const ProductDetail = () => {
@@ -44,11 +139,13 @@ const ProductDetail = () => {
   const [reviews, setReviews] = useState([]);
   const [quantity, setQuantity] = useState(1);
   const [selectedImageIdx, setSelectedImageIdx] = useState(0);
-  const [reviewFilter, setReviewFilter] = useState('ALL'); // ALL, 5, 4, 3, 2, 1, WITH_COMMENT
+  const [reviewFilter, setReviewFilter] = useState('ALL'); // ALL, 5..1, WITH_COMMENT, WITH_MEDIA
   const [addedNotice, setAddedNotice] = useState(null);
   const [wishlisted, setWishlisted] = useState(false);
+  const [lightboxImage, setLightboxImage] = useState(null);
   const [loading, setLoading] = useState(true);
 
+  const reviewsSectionRef = useRef(null);
   const { addToCart, findCartItem } = useContext(CartContext);
   const navigate = useNavigate();
   const location = useLocation();
@@ -58,7 +155,9 @@ const ProductDetail = () => {
       setLoading(true);
       try {
         const allProds = await marketplaceService.getMarketplaceProducts();
-        let found = allProds.find((p) => p.sanPhamId === Number(productId) || p.id === Number(productId));
+        let found = (allProds || []).find(
+          (p) => String(p.sanPhamId) === String(productId) || String(p.id) === String(productId)
+        );
 
         if (!found) {
           const directProd = await marketplaceService.getProductById(productId);
@@ -85,20 +184,22 @@ const ProductDetail = () => {
         setProduct(found || null);
         setSelectedImageIdx(0);
         setReviewFilter('ALL');
+        setQuantity(1);
 
         if (found) {
           const itemKey = String(found.sku || found.id || '');
           setWishlisted(
             marketplaceService.getWishlist().some((w) => String(w.maHangHoa || w.id) === itemKey)
           );
+
           const storeId = found.khoHangId;
-          // Chỉ gọi API lấy đánh giá và thông tin shop (đã bỏ getComments)
-          const [revs, storeRes, storeProdsRes, storeReviewsRes] = await Promise.all([
+          const [apiRevs, storeRes, storeProdsRes, storeReviewsRes] = await Promise.all([
             found.sku ? marketplaceService.getReviews(found.sku) : Promise.resolve([]),
             storeId ? marketplaceService.getStoreById(storeId) : Promise.resolve(null),
             storeId ? marketplaceService.getProductsByStore(storeId) : Promise.resolve([]),
             storeId ? marketplaceService.getStoreReviews(storeId) : Promise.resolve([]),
           ]);
+
           marketplaceService.trackRecentlyViewed({
             id: found.id,
             maHangHoa: found.sku,
@@ -108,14 +209,21 @@ const ProductDetail = () => {
             cuaHangId: found.khoHangId,
             tenGianHang: storeRes?.tenKho || found.tenShop,
           });
-          const revList = Array.isArray(revs) ? revs : [];
-          setReviews(revList);
+
+          const localRevs = getLocalReviewsForProduct(found);
+          const mergedRevList = mergeReviews(
+            Array.isArray(apiRevs) ? apiRevs : [],
+            Array.isArray(localRevs) ? localRevs : [],
+            found.sku
+          );
+
+          setReviews(mergedRevList);
           setStoreInfo(storeRes || null);
+
+          const apiStoreReviewCount = Array.isArray(storeReviewsRes) ? storeReviewsRes.length : 0;
           setShopStats({
             productCount: Array.isArray(storeProdsRes) ? storeProdsRes.length : 0,
-            reviewCount: Array.isArray(storeReviewsRes) && storeReviewsRes.length > 0
-              ? storeReviewsRes.length
-              : revList.length,
+            reviewCount: Math.max(apiStoreReviewCount, mergedRevList.length),
           });
         }
       } catch (err) {
@@ -124,8 +232,20 @@ const ProductDetail = () => {
         setLoading(false);
       }
     };
+
     fetchProductData();
   }, [productId]);
+
+  // Tự động cuộn xuống khu vực Đánh Giá khi đi từ trang OrderReview (?tab=reviews)
+  useEffect(() => {
+    if (loading || !product) return;
+    const params = new URLSearchParams(location.search);
+    if (params.get('tab') === 'reviews' && reviewsSectionRef.current) {
+      setTimeout(() => {
+        reviewsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 150);
+    }
+  }, [loading, product, location.search]);
 
   const maxStock = product?.soLuongKhaDung ?? product?.soLuongThucTe ?? 0;
 
@@ -171,6 +291,25 @@ const ProductDetail = () => {
     });
   };
 
+  const handleToggleWishlist = () => {
+    if (!authService.isCustomerAuthenticated()) {
+      navigate('/login', { state: { from: location } });
+      return;
+    }
+    const price = Number(product.giaBanHienTai || product.giaBan || 0);
+    const next = marketplaceService.toggleWishlist({
+      id: product.id,
+      maHangHoa: product.sku,
+      tenHangHoa: product.tenSanPham,
+      giaBanLe: price,
+      hinhAnh: product.hinhAnh,
+      cuaHangId: product.khoHangId,
+      tenGianHang: storeInfo?.tenKho || product.tenShop,
+    });
+    const itemKey = String(product.sku || product.id || '');
+    setWishlisted(next.some((w) => String(w.maHangHoa || w.id) === itemKey));
+  };
+
   if (loading) {
     return (
       <div className="container loading-container">
@@ -194,23 +333,27 @@ const ProductDetail = () => {
   const originalPrice = Number(product.giaBan || price);
   const hasDiscount = originalPrice > price;
 
-  const avgRating = reviews.length > 0
-    ? (reviews.reduce((s, r) => s + (r.soSao || 5), 0) / reviews.length).toFixed(1)
-    : '5.0';
+  const avgRating =
+    reviews.length > 0
+      ? (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1)
+      : '5.0';
 
-  const countByStar = (star) => reviews.filter((r) => Number(r.soSao || 5) === star).length;
-  const countWithComment = reviews.filter((r) => r.noiDung && String(r.noiDung).trim().length > 0).length;
+  const countByStar = (star) => reviews.filter((r) => r.rating === star).length;
+  const countWithComment = reviews.filter((r) => r.comment.length > 0).length;
+  const countWithMedia = reviews.filter((r) => r.images.length > 0).length;
 
   const filteredReviews = reviews.filter((r) => {
     if (reviewFilter === 'ALL') return true;
-    if (reviewFilter === 'WITH_COMMENT') return Boolean(r.noiDung && String(r.noiDung).trim());
-    return Number(r.soSao || 5) === Number(reviewFilter);
+    if (reviewFilter === 'WITH_COMMENT') return r.comment.length > 0;
+    if (reviewFilter === 'WITH_MEDIA') return r.images.length > 0;
+    return r.rating === Number(reviewFilter);
   });
 
   const galleryImages = (() => {
-    const rawList = Array.isArray(product.danhSachHinhAnh) && product.danhSachHinhAnh.length > 0
-      ? product.danhSachHinhAnh
-      : [product.hinhAnh || FALLBACK_PRODUCT_IMG];
+    const rawList =
+      Array.isArray(product.danhSachHinhAnh) && product.danhSachHinhAnh.length > 0
+        ? product.danhSachHinhAnh
+        : [product.hinhAnh || FALLBACK_PRODUCT_IMG];
     const clean = [...new Set(rawList.filter(Boolean))];
     return clean.length > 0 ? clean : [FALLBACK_PRODUCT_IMG];
   })();
@@ -227,7 +370,8 @@ const ProductDetail = () => {
         : { label: 'Thông số', value: line };
     });
 
-  const shopDisplayName = storeInfo?.tenKho || product.tenShop || product.tenKho || 'Gian Hàng Chính Hãng';
+  const shopDisplayName =
+    storeInfo?.tenKho || product.tenShop || product.tenKho || 'Gian Hàng Chính Hãng';
   const shopLogo = storeInfo?.anhDaiDienShop || product.logoShop || FALLBACK_SHOP_IMG;
   const shopLocation = storeInfo?.diaChi || 'Kho Tổng & Cửa Hàng CTUT';
 
@@ -236,11 +380,16 @@ const ProductDetail = () => {
       {addedNotice && (
         <div
           className={`toast-notification ${addedNotice.isExisting ? 'toast-warning' : ''}`}
-          style={addedNotice.isExisting ? { background: '#ea580c', borderLeft: '4px solid #fed7aa' } : undefined}
+          style={
+            addedNotice.isExisting
+              ? { background: '#ea580c', borderLeft: '4px solid #fed7aa' }
+              : undefined
+          }
         >
           <FiCheck size={18} /> {addedNotice.text}
         </div>
       )}
+
       <div className="container detail-page-stack">
         {/* Breadcrumb */}
         <div className="detail-breadcrumb">
@@ -263,7 +412,10 @@ const ProductDetail = () => {
                   <button
                     type="button"
                     className="gallery-nav-btn prev"
-                    onClick={() => setSelectedImageIdx((i) => (i - 1 + galleryImages.length) % galleryImages.length)}
+                    onClick={() =>
+                      setSelectedImageIdx((i) => (i - 1 + galleryImages.length) % galleryImages.length)
+                    }
+                    aria-label="Ảnh trước"
                   >
                     <FiChevronLeft size={20} />
                   </button>
@@ -271,6 +423,7 @@ const ProductDetail = () => {
                     type="button"
                     className="gallery-nav-btn next"
                     onClick={() => setSelectedImageIdx((i) => (i + 1) % galleryImages.length)}
+                    aria-label="Ảnh tiếp theo"
                   >
                     <FiChevronRight size={20} />
                   </button>
@@ -303,9 +456,13 @@ const ProductDetail = () => {
               <span className="rating-num shopee-accent">{avgRating}</span>
               <span className="stars">{'★'.repeat(Math.round(Number(avgRating)))}</span>
               <span className="divider">|</span>
-              <span className="reviews-count-meta"><strong>{reviews.length}</strong> Đánh Giá</span>
+              <span className="reviews-count-meta">
+                <strong>{reviews.length}</strong> Đánh Giá
+              </span>
               <span className="divider">|</span>
-              <span className="sold-meta"><strong>{product.soLuongDaBan ?? 0}</strong> Đã Bán</span>
+              <span className="sold-meta">
+                <strong>{product.soLuongDaBan ?? 0}</strong> Đã Bán
+              </span>
             </div>
 
             <div className="detail-price-box">
@@ -321,6 +478,7 @@ const ProductDetail = () => {
                 <span className="label-text">Số Lượng:</span>
                 <div className="detail-qty-control">
                   <button
+                    type="button"
                     onClick={() => setQuantity((q) => Math.max(1, q - 1))}
                     disabled={quantity <= 1}
                   >
@@ -333,12 +491,13 @@ const ProductDetail = () => {
                     value={quantity}
                     onChange={(e) => {
                       const val = parseInt(e.target.value, 10);
-                      if (!isNaN(val)) {
+                      if (!Number.isNaN(val)) {
                         setQuantity(Math.min(Math.max(1, val), Math.max(1, maxStock)));
                       }
                     }}
                   />
                   <button
+                    type="button"
                     onClick={() => setQuantity((q) => Math.min(Math.max(1, maxStock), q + 1))}
                     disabled={quantity >= maxStock}
                   >
@@ -352,6 +511,7 @@ const ProductDetail = () => {
 
               <div className="action-buttons-group">
                 <button
+                  type="button"
                   className="btn-add-cart-large"
                   onClick={handleAddToCart}
                   disabled={maxStock <= 0}
@@ -360,6 +520,7 @@ const ProductDetail = () => {
                   {addedNotice ? 'Đã Thêm Vào Giỏ!' : 'Thêm Vào Giỏ Hàng'}
                 </button>
                 <button
+                  type="button"
                   className="btn-buy-now"
                   onClick={handleBuyNow}
                   disabled={maxStock <= 0}
@@ -368,37 +529,9 @@ const ProductDetail = () => {
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    if (!authService.isCustomerAuthenticated()) {
-                      navigate('/login', { state: { from: location } });
-                      return;
-                    }
-                    const next = marketplaceService.toggleWishlist({
-                      id: product.id,
-                      maHangHoa: product.sku,
-                      tenHangHoa: product.tenSanPham,
-                      giaBanLe: price,
-                      hinhAnh: product.hinhAnh,
-                      cuaHangId: product.khoHangId,
-                      tenGianHang: storeInfo?.tenKho || product.tenShop,
-                    });
-                    const itemKey = String(product.sku || product.id || '');
-                    setWishlisted(next.some((w) => String(w.maHangHoa || w.id) === itemKey));
-                  }}
+                  className={`btn-wishlist-detail ${wishlisted ? 'active' : ''}`}
+                  onClick={handleToggleWishlist}
                   title={wishlisted ? 'Bỏ khỏi yêu thích' : 'Thêm vào yêu thích'}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    padding: '0 16px',
-                    height: 46,
-                    borderRadius: 10,
-                    border: `1.5px solid ${wishlisted ? '#ef4444' : '#cbd5e1'}`,
-                    background: wishlisted ? '#fef2f2' : '#ffffff',
-                    color: wishlisted ? '#dc2626' : '#334155',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                  }}
                 >
                   <FiHeart /> {wishlisted ? 'Đã Thích' : 'Yêu Thích'}
                 </button>
@@ -406,7 +539,7 @@ const ProductDetail = () => {
 
               {addedNotice && (
                 <div className="added-success-alert">
-                  <FiCheckCircle /> Đã thêm {quantity} sản phẩm vào giỏ hàng thành công!
+                  <FiCheckCircle /> {addedNotice.text}
                 </div>
               )}
             </div>
@@ -490,7 +623,11 @@ const ProductDetail = () => {
               </div>
               <div className="shopee-detail-row">
                 <span className="detail-key">Kho</span>
-                <span className="detail-val">{maxStock > 0 ? `CÒN HÀNG (${maxStock} ${product.donViTinh || 'cái'})` : 'HẾT HÀNG'}</span>
+                <span className="detail-val">
+                  {maxStock > 0
+                    ? `CÒN HÀNG (${maxStock} ${product.donViTinh || 'cái'})`
+                    : 'HẾT HÀNG'}
+                </span>
               </div>
               <div className="shopee-detail-row">
                 <span className="detail-key">Mã SKU</span>
@@ -513,7 +650,8 @@ const ProductDetail = () => {
             <h3 className="shopee-section-title">MÔ TẢ SẢN PHẨM</h3>
             <div className="shopee-description-body">
               <p className="desc-paragraph">
-                {product.moTa || 'Sản phẩm được phân phối chính hãng qua hệ thống kho vận 2 tầng WMS & E-commerce CTUT Gear.'}
+                {product.moTa ||
+                  'Sản phẩm được phân phối chính hãng qua hệ thống kho vận 2 tầng WMS & E-commerce CTUT Gear.'}
               </p>
 
               {(storeInfo?.chinhSachBaoHanh || storeInfo?.chinhSachGiaoHang) && (
@@ -536,8 +674,8 @@ const ProductDetail = () => {
           </div>
         </section>
 
-        {/* 4. ĐÁNH GIÁ SẢN PHẨM (Chỉ xem đánh giá từ người đã mua) */}
-        <section className="shopee-white-section">
+        {/* 4. ĐÁNH GIÁ SẢN PHẨM */}
+        <section ref={reviewsSectionRef} id="product-reviews" className="shopee-white-section">
           <div className="shopee-reviews-head">
             <h3 className="shopee-plain-title">ĐÁNH GIÁ SẢN PHẨM</h3>
             <span className="review-policy-note">
@@ -581,6 +719,13 @@ const ProductDetail = () => {
               >
                 Có Bình Luận ({countWithComment})
               </button>
+              <button
+                type="button"
+                className={`shopee-filter-btn ${reviewFilter === 'WITH_MEDIA' ? 'active' : ''}`}
+                onClick={() => setReviewFilter('WITH_MEDIA')}
+              >
+                Có Hình Ảnh ({countWithMedia})
+              </button>
             </div>
           </div>
 
@@ -590,7 +735,7 @@ const ProductDetail = () => {
               <p className="no-reviews-text">
                 {reviews.length === 0
                   ? 'Chưa có đánh giá nào cho sản phẩm này.'
-                  : 'Không có đánh giá nào khớp bộ lọc sao đã chọn.'}
+                  : 'Không có đánh giá nào khớp bộ lọc đã chọn.'}
               </p>
             ) : (
               filteredReviews.map((r) => (
@@ -600,20 +745,50 @@ const ProductDetail = () => {
                   </div>
                   <div className="shopee-review-body">
                     <div className="shopee-review-user-row">
-                      <span className="reviewer-name">Khách hàng #{r.nguoiDungId || '101'}</span>
-                      {r.daMuaHang && (
+                      <span className="reviewer-name">{r.authorName}</span>
+                      {r.verified && (
                         <span className="verified-buyer-badge">
                           <FiCheckCircle size={12} /> Đã mua hàng
                         </span>
                       )}
                     </div>
                     <div className="shopee-review-stars">
-                      {'★'.repeat(r.soSao || 5)}
+                      {'★'.repeat(r.rating)}
+                      <span className="stars-empty">{'★'.repeat(5 - r.rating)}</span>
                     </div>
                     <div className="shopee-review-meta">
-                      {formatReviewDate(r.ngayTao) || 'Gần đây'} | Sản phẩm: {product.sku}
+                      {formatReviewDate(r.createdAt)} | Sản phẩm: {r.sku || product.sku}
                     </div>
-                    <p className="shopee-review-text">{r.noiDung}</p>
+
+                    {/* Hiển thị các thẻ cảm nhận nhanh đã chọn từ OrderReview */}
+                    {r.tags.length > 0 && (
+                      <div className="review-tags-list">
+                        {r.tags.map((tag, tIdx) => (
+                          <span key={tIdx} className="review-tag-pill">
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    {r.comment && <p className="shopee-review-text">{r.comment}</p>}
+
+                    {/* Hiển thị ảnh thực tế khách tải lên */}
+                    {r.images.length > 0 && (
+                      <div className="review-media-grid">
+                        {r.images.map((imgUrl, imgIdx) => (
+                          <button
+                            key={imgIdx}
+                            type="button"
+                            className="review-media-thumb"
+                            onClick={() => setLightboxImage(imgUrl)}
+                            title="Bấm để xem ảnh lớn"
+                          >
+                            <img src={imgUrl} alt={`Ảnh đánh giá ${imgIdx + 1}`} />
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
               ))
@@ -621,6 +796,28 @@ const ProductDetail = () => {
           </div>
         </section>
       </div>
+
+      {/* Hộp xem phóng to ảnh đánh giá */}
+      {lightboxImage && (
+        <div
+          className="review-lightbox-overlay"
+          onClick={() => setLightboxImage(null)}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="review-lightbox-content" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              className="review-lightbox-close"
+              onClick={() => setLightboxImage(null)}
+              aria-label="Đóng ảnh"
+            >
+              <FiX size={20} />
+            </button>
+            <img src={lightboxImage} alt="Ảnh đánh giá phóng to" />
+          </div>
+        </div>
+      )}
     </div>
   );
 };
