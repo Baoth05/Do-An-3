@@ -407,28 +407,28 @@ class OrderServiceTest {
         }
 
         @Test
-        @DisplayName("Đồng bộ WMS: chặn chuyển DELIVERING khi Thủ kho chưa xuất kho (HOÀN THÀNH)")
-        void cannotDeliverBeforeWmsExportCompleted() {
+        @DisplayName("Xuất kho gian hàng: chặn chuyển DELIVERING nếu kho gian hàng báo lỗi (thiếu hàng/bận)")
+        void cannotDeliverWhenStoreDispatchFails() {
             Order o = existingOrder(1L, "CONFIRMED", "WAITING", "UNPAID", "COD");
             o.setMaDonHang("DH-SYNC-01");
-            doThrow(new RuntimeException("Chưa thể chuyển trạng thái (chờ đồng bộ WMS)"))
-                    .when(wmsClient).requireExportShipped("DH-SYNC-01");
+            doThrow(new RuntimeException("Lỗi: Hệ thống kho đang bận"))
+                    .when(wmsClient).dispatchExportForOrder("DH-SYNC-01");
 
             assertThatThrownBy(() -> orderService.updateShippingStatus(1L, "DELIVERING", "GHTK"))
-                    .hasMessageContaining("WMS");
+                    .hasMessageContaining("kho");
             assertThat(o.getTrangThaiGiaoHang()).isEqualTo("WAITING");
         }
 
         @Test
-        @DisplayName("Đồng bộ WMS: chặn chuyển COMPLETED khi Thủ kho chưa xuất kho (HOÀN THÀNH)")
-        void cannotCompleteBeforeWmsExportCompleted() {
+        @DisplayName("Xuất kho gian hàng: chặn chuyển COMPLETED nếu kho gian hàng báo lỗi")
+        void cannotCompleteWhenStoreDispatchFails() {
             Order o = existingOrder(1L, "CONFIRMED", "DELIVERING", "UNPAID", "COD");
             o.setMaDonHang("DH-SYNC-02");
-            doThrow(new RuntimeException("Chưa thể chuyển trạng thái (chờ đồng bộ WMS)"))
-                    .when(wmsClient).requireExportShipped("DH-SYNC-02");
+            doThrow(new RuntimeException("Lỗi: Hệ thống kho đang bận"))
+                    .when(wmsClient).dispatchExportForOrder("DH-SYNC-02");
 
             assertThatThrownBy(() -> orderService.updateOrderStatus(1L, "COMPLETED"))
-                    .hasMessageContaining("WMS");
+                    .hasMessageContaining("kho");
             assertThat(o.getTrangThaiDonHang()).isEqualTo("CONFIRMED");
         }
     }

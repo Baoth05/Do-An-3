@@ -3,7 +3,7 @@ import { useState, useEffect, useContext } from 'react';
 import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
 import { marketplaceService } from '../services/marketplaceService';
 import { authService } from '../services/authService';
-import { CartContext } from '../context/CartContext';
+import { CartContext, buildAddToCartNotice } from '../context/CartContext';
 import { 
   FiCheck, FiShoppingCart, FiStar, FiMapPin, FiTag, 
   FiBox, FiMessageSquare, FiCopy, FiArrowRight,
@@ -21,12 +21,13 @@ const ShopPage = () => {
   const [vouchers, setVouchers] = useState([]);
   const [savedCodes, setSavedCodes] = useState([]);
   const [copiedVoucher, setCopiedVoucher] = useState('');
-  const [addedNotice, setAddedNotice] = useState('');
+  const [addedNotice, setAddedNotice] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  const { addToCart } = useContext(CartContext);
+  const { addToCart, findCartItem } = useContext(CartContext);
 
   const handleAddToCart = (product) => {
+    const existingItem = findCartItem(product.sanPhamId, product.khoHangId);
     if (!authService.isCustomerAuthenticated() || !addToCart(product, 1)) {
       navigate('/login', {
         state: {
@@ -36,8 +37,8 @@ const ShopPage = () => {
       });
       return;
     }
-    setAddedNotice(`Đã thêm "${product.tenSanPham}" vào giỏ hàng!`);
-    setTimeout(() => setAddedNotice(''), 2500);
+    setAddedNotice(buildAddToCartNotice(existingItem, product.tenSanPham, 1, product.soLuongThucTe));
+    setTimeout(() => setAddedNotice(null), 3000);
   };
 
   const fetchStoreData = async () => {
@@ -103,8 +104,11 @@ const ShopPage = () => {
     <div className="shop-page">
       {/* Toast thông báo */}
       {addedNotice && (
-        <div className="toast-notification">
-          <FiCheck size={18} /> {addedNotice}
+        <div
+          className={`toast-notification ${addedNotice.isExisting ? 'toast-warning' : ''}`}
+          style={addedNotice.isExisting ? { background: '#ea580c', borderLeft: '4px solid #fed7aa' } : undefined}
+        >
+          <FiCheck size={18} /> {addedNotice.text}
         </div>
       )}
 
@@ -114,7 +118,7 @@ const ShopPage = () => {
         style={
           store?.anhBiaShop
             ? {
-                backgroundImage: `linear-gradient(120deg, rgba(15, 23, 42, 0.85), rgba(30, 41, 59, 0.78)), url("${store.anhBiaShop}")`,
+                backgroundImage: `linear-gradient(120deg, rgba(39, 39, 42, 0.85), rgba(154, 52, 18, 0.78)), url("${store.anhBiaShop}")`,
                 backgroundSize: 'cover',
                 backgroundPosition: 'center',
               }

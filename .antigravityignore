@@ -1,0 +1,32 @@
+# 1. Thư viện & file build của tất cả Frontend (React)
+**/node_modules/
+**/dist/
+**/build/
+**/.next/
+**/.npm/
+**/.cache/
+**/package-lock.json
+**/yarn.lock
+**/pnpm-lock.yaml
+
+# 2. File biên dịch & build của Backend (Spring Boot)
+**/target/
+**/.gradle/
+**/*.jar
+**/*.war
+**/*.class
+
+# 3. Chặn toàn bộ thư mục Docker (chưa sử dụng)
+docker/
+**/*.log
+
+# 4. Cấu hình IDE & Git
+.idea/
+.vscode/
+.git/
+*.sublime-project
+*.sublime-workspace
+# Môi trường phát triển (Local Windows)
+- KHÔNG sử dụng, không cài đặt và không kiểm tra Docker dưới mọi hình thức.
+- Database: PostgreSQL 16 đã cài đặt trực tiếp trên Windows, chạy tại `localhost:5432` (Service name: `postgresql-x64-16`).
+- Khi chạy hoặc test Spring Boot, kết nối thẳng vào PostgreSQL local trên Windows.

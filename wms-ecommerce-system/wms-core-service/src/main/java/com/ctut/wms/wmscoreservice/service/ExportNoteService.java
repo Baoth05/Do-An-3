@@ -295,6 +295,45 @@ public class ExportNoteService {
         return res;
     }
 
+    /**
+     * Chủ gian hàng xác nhận xuất kho trực tiếp từ kho của gian hàng khi bàn giao bưu tá:
+     * Tự động duyệt & hoàn tất các phiếu xuất đang chờ của đơn hàng (nếu đã hoàn thành trước đó thì bỏ qua).
+     */
+    @Transactional
+    public Map<String, Object> dispatchByOrder(String donHangId) {
+        List<ExportNote> notes = exportNoteRepository.findByDonHangId(donHangId);
+        Map<String, Object> res = new HashMap<>();
+        if (notes == null || notes.isEmpty()) {
+            res.put("shipped", true);
+            res.put("status", NoteStatus.XUAT_HOAN_THANH);
+            res.put("maPhieuXuat", null);
+            res.put("message", "Đã xác nhận xuất kho trực tiếp từ gian hàng.");
+            return res;
+        }
+
+        ExportNote latestProcessed = null;
+        for (ExportNote note : notes) {
+            if (NoteStatus.isExportShipped(note.getTrangThai())) {
+                latestProcessed = note;
+                continue;
+            }
+            if (NoteStatus.isExportPending(note.getTrangThai())) {
+                note.setTrangThai(NoteStatus.XUAT_CHO_XUAT_KHO);
+                exportNoteRepository.save(note);
+            }
+            if (NoteStatus.isExportApproved(note.getTrangThai())) {
+                confirmActualExport(note.getId());
+                latestProcessed = note;
+            }
+        }
+
+        res.put("shipped", true);
+        res.put("status", NoteStatus.XUAT_HOAN_THANH);
+        res.put("maPhieuXuat", latestProcessed != null ? latestProcessed.getMaPhieuXuat() : null);
+        res.put("message", "Đã tự động xuất kho gian hàng và bàn giao vận chuyển.");
+        return res;
+    }
+
     // ===================== HÀM HỖ TRỢ =====================
 
     /** Trả lại số lượng khả dụng đã giữ chỗ khi lập phiếu. */

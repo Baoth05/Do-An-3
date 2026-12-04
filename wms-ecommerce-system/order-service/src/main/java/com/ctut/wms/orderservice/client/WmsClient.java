@@ -114,6 +114,26 @@ public class WmsClient {
     }
 
     /**
+     * Chủ gian hàng xác nhận xuất kho trực tiếp từ kho của gian hàng khi giao bưu tá.
+     */
+    public void dispatchExportForOrder(String maDonHang) {
+        if (maDonHang == null || maDonHang.isBlank()) {
+            throw new RuntimeException("Lỗi đồng bộ kho: Đơn hàng chưa có mã đơn hợp lệ để xuất kho!");
+        }
+        try {
+            restTemplate.put(wmsUrl + "/export-notes/by-order/{id}/dispatch", null, maDonHang);
+        } catch (HttpClientErrorException e) {
+            String body = e.getResponseBodyAsString();
+            throw new RuntimeException(body != null && !body.isBlank()
+                    ? body
+                    : "Lỗi xuất kho gian hàng cho đơn " + maDonHang + "!");
+        } catch (RestClientException e) {
+            log.error("Không kết nối được WMS Core để xuất kho đơn {}: {}", maDonHang, e.getMessage());
+            throw new RuntimeException("Lỗi: Hệ thống kho đang bận, chưa thể xuất kho cho đơn " + maDonHang + "!");
+        }
+    }
+
+    /**
      * Đồng bộ vận hành: kiểm tra Thủ kho đã duyệt & xuất kho thành công (HOÀN THÀNH) trên phân hệ WMS chưa
      * trước khi Chủ shop được phép chuyển đơn sang DELIVERING hoặc COMPLETED.
      */

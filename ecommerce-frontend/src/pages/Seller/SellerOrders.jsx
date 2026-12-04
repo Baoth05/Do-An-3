@@ -199,15 +199,22 @@ const SellerOrders = () => {
                   <span className="label-s">Vận chuyển:</span>
                   <div><FiTruck /> {ord.donViVanChuyen || 'GHTK'} • {ord.trangThaiGiaoHang || 'WAITING'}</div>
                   <span className="label-s" style={{ marginTop: '6px' }}>Thanh toán:</span>
-                  <strong className={ord.trangThaiThanhToan === 'PAID' ? 'text-green' : 'text-amber'}>
-                    {ord.trangThaiThanhToan === 'PAID' ? '✓ Đã Thanh Toán' : 'Chờ Thanh Toán COD'} ({ord.phuongThucThanhToan || 'COD'})
-                  </strong>
+                  {(() => {
+                    const paid = ['PAID', 'ĐÃ THANH TOÁN', 'SUCCESS'].includes(
+                      String(ord.trangThaiThanhToan || '').trim().toUpperCase()
+                    );
+                    return (
+                      <strong className={paid ? 'text-green' : 'text-amber'}>
+                        {paid ? '✓ Đã Thanh Toán' : 'Chờ Thanh Toán'} ({ord.phuongThucThanhToan || 'COD'})
+                      </strong>
+                    );
+                  })()}
                 </div>
               </div>
 
               {/* Danh sách hàng trong kiện của Shop */}
               <div className="order-items-table">
-                {(ord.danhSachHang || []).map((prod, idx) => (
+                {(ord.chiTietDonHangs || ord.danhSachHang || []).map((prod, idx) => (
                   <div key={idx} className="item-row">
                     <span className="item-name">{prod.tenHangHoaSnapshot || 'Sản phẩm'}</span>
                     <span className="item-sku">SKU: {prod.maHangHoa}</span>
@@ -279,10 +286,7 @@ const SellerOrders = () => {
             </div>
             
             <p className="modal-sub">
-              Xác nhận kiện hàng đã được đóng gói và bàn giao cho tài xế giao vận.
-              <span style={{ display: 'block', marginTop: '6px', color: '#b45309', fontSize: '12.5px' }}>
-                ⚠️ Lưu ý đồng bộ WMS: Thủ kho phải xác nhận duyệt và xuất kho thực tế (<strong>HOÀN THÀNH</strong>) trên phân hệ WMS trước khi đơn chuyển sang <strong>Đang giao (DELIVERING)</strong>.
-              </span>
+              Xác nhận xuất kho từ gian hàng của bạn và bàn giao kiện hàng đã đóng gói cho tài xế giao vận.
             </p>
 
             <div className="form-group-seller">

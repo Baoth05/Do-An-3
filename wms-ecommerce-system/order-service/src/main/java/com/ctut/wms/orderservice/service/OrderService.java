@@ -269,7 +269,7 @@ public class OrderService {
                 if (!ST_CONFIRMED.equals(current) || !(isInTransit(ship) || SHIP_DELIVERED.equals(ship))) {
                     throw new RuntimeException("Lỗi: Đơn phải được xác nhận và đã bàn giao vận chuyển mới có thể hoàn thành!");
                 }
-                wmsClient.requireExportShipped(order.getMaDonHang());
+                wmsClient.dispatchExportForOrder(order.getMaDonHang());
                 order.setTrangThaiDonHang(ST_COMPLETED);
                 order.setTrangThaiGiaoHang(SHIP_DELIVERED);
                 // COD: khách trả tiền khi nhận hàng
@@ -310,7 +310,7 @@ public class OrderService {
         }
 
         if (SHIP_DELIVERING.equals(target) || SHIP_DELIVERED.equals(target)) {
-            wmsClient.requireExportShipped(order.getMaDonHang());
+            wmsClient.dispatchExportForOrder(order.getMaDonHang());
         }
 
         if (donViVanChuyen != null && !donViVanChuyen.isBlank()) {

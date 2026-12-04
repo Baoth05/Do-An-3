@@ -32,6 +32,11 @@ export const CartProvider = ({ children }) => {
   }, [cartItems]);
 
   // Thêm vào giỏ hàng (Cart CRUD - Create / Update)
+  const findCartItem = (sanPhamId, khoHangId) =>
+    cartItems.find(
+      (item) => item.sanPhamId === sanPhamId && item.khoHangId === khoHangId
+    );
+
   // Bắt buộc đăng nhập khách hàng mới cho phép thêm vào giỏ và mua hàng
   const addToCart = (product, quantity = 1) => {
     if (!authService.isCustomerAuthenticated()) {
@@ -223,6 +228,7 @@ export const CartProvider = ({ children }) => {
         selectedTotalQuantity,
         selectedTotalPrice,
         isAllSelected,
+        findCartItem,
         addToCart,
         updateQuantity,
         setSpecificQuantity,
@@ -238,3 +244,26 @@ export const CartProvider = ({ children }) => {
     </CartContext.Provider>
   );
 };
+
+export function buildAddToCartNotice(existingItem, productName, addedQty = 1, maxStock = 999) {
+  const name = productName || 'Sản phẩm';
+  if (existingItem) {
+    const cap = Number(maxStock || existingItem.maxStock || 999);
+    const prevQty = Number(existingItem.quantity || 1);
+    const nextQty = Math.min(prevQty + addedQty, cap);
+    if (prevQty >= cap) {
+      return {
+        isExisting: true,
+        text: `Sản phẩm "${name}" đã có trong giỏ hàng (đạt tối đa ${nextQty} sản phẩm).`,
+      };
+    }
+    return {
+      isExisting: true,
+      text: `Sản phẩm "${name}" đã có trong giỏ hàng! Đã tăng số lượng lên ${nextQty}.`,
+    };
+  }
+  return {
+    isExisting: false,
+    text: `Đã thêm "${name}" vào giỏ hàng!`,
+  };
+}

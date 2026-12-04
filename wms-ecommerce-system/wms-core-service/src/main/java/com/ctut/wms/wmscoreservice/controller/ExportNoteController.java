@@ -85,4 +85,14 @@ public class ExportNoteController {
     public ResponseEntity<?> getOrderExportSyncStatus(@PathVariable String donHangId) {
         return ResponseEntity.ok(exportNoteService.getOrderExportSyncStatus(donHangId));
     }
+
+    // API chủ gian hàng tự động xuất kho gian hàng cho đơn hàng khi bàn giao bưu tá
+    @PutMapping("/by-order/{donHangId}/dispatch")
+    public ResponseEntity<?> dispatchByOrder(@PathVariable String donHangId) {
+        try {
+            return ResponseEntity.ok(exportNoteService.dispatchByOrder(donHangId));
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
+    }
 }

@@ -84,8 +84,9 @@ const MyOrders = () => {
 
   // Mua lại đơn hàng
   const handleReorder = (order) => {
-    if (order.danhSachHang && order.danhSachHang.length > 0) {
-      order.danhSachHang.forEach((item) => {
+    const orderItems = order.chiTietDonHangs || order.danhSachHang || [];
+    if (orderItems.length > 0) {
+      orderItems.forEach((item) => {
         addToCart({
           id: item.sanPhamId,
           sanPhamId: item.sanPhamId,
@@ -98,6 +99,11 @@ const MyOrders = () => {
       });
       navigate('/cart');
     }
+  };
+
+  const isOrderPaid = (order) => {
+    const status = String(order?.trangThaiThanhToan || '').trim().toUpperCase();
+    return ['PAID', 'ĐÃ THANH TOÁN', 'SUCCESS'].includes(status);
   };
 
   const filteredOrders = orders.filter((order) => {
@@ -208,7 +214,7 @@ const MyOrders = () => {
 
                 {/* Danh sách sản phẩm trong đơn */}
                 <div className="order-products-container">
-                  {(order.danhSachHang || []).map((prod, idx) => (
+                  {(order.chiTietDonHangs || order.danhSachHang || []).map((prod, idx) => (
                     <div key={idx} className="order-prod-row">
                       <div className="prod-thumb">
                         <img 
@@ -237,8 +243,8 @@ const MyOrders = () => {
                     </div>
                     <div className="meta-line">
                       <span>Thanh toán:</span>
-                      <strong className={order.trangThaiThanhToan === 'PAID' ? 'text-paid' : 'text-unpaid'}>
-                        {order.trangThaiThanhToan === 'PAID' ? '✓ Đã Thanh Toán' : 'Chờ Thanh Toán'} ({order.phuongThucThanhToan || 'COD'})
+                      <strong className={isOrderPaid(order) ? 'text-paid' : 'text-unpaid'}>
+                        {isOrderPaid(order) ? '✓ Đã Thanh Toán' : 'Chờ Thanh Toán'} ({order.phuongThucThanhToan || 'COD'})
                       </strong>
                     </div>
                     {order.createdAt && (
@@ -276,14 +282,19 @@ const MyOrders = () => {
                       </button>
 
                       {/* Đánh giá sản phẩm */}
-                      {order.trangThaiDonHang === 'COMPLETED' && (
-                        <Link 
-                          to={`/products/${order.danhSachHang?.[0]?.sanPhamId || 1}`} 
-                          className="btn-rate-order"
-                        >
-                          <FiStar /> Đánh Giá
-                        </Link>
-                      )}
+                      {order.trangThaiDonHang === 'COMPLETED' && (() => {
+                        const firstItem = (order.chiTietDonHangs || order.danhSachHang || [])[0];
+                        const targetUrl = firstItem?.sanPhamId
+                          ? `/products/${firstItem.sanPhamId}`
+                          : firstItem?.maHangHoa
+                            ? `/?q=${encodeURIComponent(firstItem.maHangHoa)}`
+                            : `/stores/${order.cuaHangId || 2}`;
+                        return (
+                          <Link to={targetUrl} className="btn-rate-order">
+                            <FiStar /> Đánh Giá
+                          </Link>
+                        );
+                      })()}
                     </div>
                   </div>
                 </div>

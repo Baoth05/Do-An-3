@@ -14,7 +14,7 @@ import { useState, useEffect, useContext, useMemo } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { marketplaceService } from '../services/marketplaceService';
 import { authService } from '../services/authService';
-import { CartContext } from '../context/CartContext';
+import { CartContext, buildAddToCartNotice } from '../context/CartContext';
 import {
   FiCheck,
   FiShoppingCart,
@@ -382,14 +382,14 @@ const MarketplaceHome = () => {
   const [sortBy, setSortBy] = useState('DEFAULT'); // DEFAULT, PRICE_ASC, PRICE_DESC, SOLD, NAME
   const [priceRange, setPriceRange] = useState('ALL'); // ALL, UNDER_5M, 5M_20M, OVER_20M
   const [loading, setLoading] = useState(true);
-  const [addedNotice, setAddedNotice] = useState('');
+  const [addedNotice, setAddedNotice] = useState(null);
 
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const queryParam = searchParams.get('q') || '';
 
-  const { addToCart } = useContext(CartContext);
+  const { addToCart, findCartItem } = useContext(CartContext);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -427,6 +427,7 @@ const MarketplaceHome = () => {
   const handleAddToCart = (product, e) => {
     e.preventDefault();
     e.stopPropagation();
+    const existingItem = findCartItem(product.sanPhamId, product.khoHangId);
     if (!authService.isCustomerAuthenticated() || !addToCart(product, 1)) {
       navigate('/login', {
         state: {
@@ -436,8 +437,8 @@ const MarketplaceHome = () => {
       });
       return;
     }
-    setAddedNotice(`Đã thêm "${product.tenSanPham}" vào giỏ hàng!`);
-    setTimeout(() => setAddedNotice(''), 2500);
+    setAddedNotice(buildAddToCartNotice(existingItem, product.tenSanPham, 1, product.soLuongThucTe));
+    setTimeout(() => setAddedNotice(null), 3000);
   };
 
   const handleSelectCategory = (catId) => {
@@ -520,8 +521,11 @@ const MarketplaceHome = () => {
   return (
     <div className="marketplace-home">
       {addedNotice && (
-        <div className="toast-notification">
-          <FiCheck size={18} /> {addedNotice}
+        <div
+          className={`toast-notification ${addedNotice.isExisting ? 'toast-warning' : ''}`}
+          style={addedNotice.isExisting ? { background: '#ea580c', borderLeft: '4px solid #fed7aa' } : undefined}
+        >
+          <FiCheck size={18} /> {addedNotice.text}
         </div>
       )}
 

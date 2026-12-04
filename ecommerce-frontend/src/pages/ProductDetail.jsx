@@ -3,7 +3,7 @@ import { useState, useEffect, useContext } from 'react';
 import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
 import { marketplaceService } from '../services/marketplaceService';
 import { authService } from '../services/authService';
-import { CartContext } from '../context/CartContext';
+import { CartContext, buildAddToCartNotice } from '../context/CartContext';
 import {
   FiShoppingCart,
   FiTruck,
@@ -45,11 +45,11 @@ const ProductDetail = () => {
   const [quantity, setQuantity] = useState(1);
   const [selectedImageIdx, setSelectedImageIdx] = useState(0);
   const [reviewFilter, setReviewFilter] = useState('ALL'); // ALL, 5, 4, 3, 2, 1, WITH_COMMENT
-  const [addedNotice, setAddedNotice] = useState(false);
+  const [addedNotice, setAddedNotice] = useState(null);
   const [wishlisted, setWishlisted] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  const { addToCart } = useContext(CartContext);
+  const { addToCart, findCartItem } = useContext(CartContext);
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -141,12 +141,13 @@ const ProductDetail = () => {
   const handleAddToCart = () => {
     if (!product || maxStock <= 0) return;
     const finalQty = Math.min(quantity, maxStock);
+    const existingItem = findCartItem(product.sanPhamId, product.khoHangId);
     if (!authService.isCustomerAuthenticated() || !addToCart(product, finalQty)) {
       requireCustomerLogin();
       return;
     }
-    setAddedNotice(true);
-    setTimeout(() => setAddedNotice(false), 2500);
+    setAddedNotice(buildAddToCartNotice(existingItem, product.tenSanPham, finalQty, maxStock));
+    setTimeout(() => setAddedNotice(null), 3000);
   };
 
   const handleBuyNow = () => {
@@ -232,6 +233,14 @@ const ProductDetail = () => {
 
   return (
     <div className="product-detail-page">
+      {addedNotice && (
+        <div
+          className={`toast-notification ${addedNotice.isExisting ? 'toast-warning' : ''}`}
+          style={addedNotice.isExisting ? { background: '#ea580c', borderLeft: '4px solid #fed7aa' } : undefined}
+        >
+          <FiCheck size={18} /> {addedNotice.text}
+        </div>
+      )}
       <div className="container detail-page-stack">
         {/* Breadcrumb */}
         <div className="detail-breadcrumb">
