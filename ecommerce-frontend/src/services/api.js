@@ -12,11 +12,7 @@ const resolveGatewayUrl = () => {
 };
 
 const api = axios.create({
-
-
-  baseURL: import.meta.env.VITE_API_GATEWAY_URL || 'http://10.10.72.0:8080',
-
-
+  baseURL: resolveGatewayUrl(),
   timeout: 4000,
   headers: {
     'Content-Type': 'application/json',
@@ -42,6 +38,27 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response.data,
   (error) => {
+    const status = error?.response?.status;
+    const hadAuthHeader = Boolean(error?.config?.headers?.Authorization);
+    if (status === 401 && hadAuthHeader && typeof window !== 'undefined') {
+      const path = window.location.pathname || '';
+      const isSeller = path.startsWith('/seller');
+      if (isSeller) {
+        localStorage.removeItem('seller_token');
+        localStorage.removeItem('seller_user');
+        window.dispatchEvent(new Event('seller-auth-changed'));
+        if (!path.startsWith('/seller/login') && !path.startsWith('/seller/register')) {
+          window.location.href = '/seller/login';
+        }
+      } else {
+        localStorage.removeItem('customer_token');
+        localStorage.removeItem('customer_user');
+        window.dispatchEvent(new Event('customer-auth-changed'));
+        if (path !== '/login' && path !== '/register') {
+          window.location.href = '/login';
+        }
+      }
+    }
     console.warn('API Gateway request failed:', error?.response?.data || error?.message);
     return Promise.reject(error);
   }
