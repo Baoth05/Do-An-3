@@ -1,19 +1,63 @@
-// src/pages/Seller/SellerLayout.jsx
-import { useState, useEffect } from 'react';
+/**
+ * ==============================================================================
+ * Module: SellerLayout.jsx
+ * Mô tả: Khung giao diện Kênh Người Bán (Sidebar tối chuyên nghiệp + Top Navbar).
+ *        Đã loại bỏ hoàn toàn emoji, sử dụng đồng bộ icon từ react-icons/fi.
+ * ==============================================================================
+ */
+import { useState, useEffect, useMemo } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { marketplaceService } from '../../services/marketplaceService';
 import { authService } from '../../services/authService';
-import { 
-  FiHome, FiBox, FiShoppingBag, FiTag, FiSettings, 
-  FiArrowLeft, FiCheckCircle, FiAlertCircle, FiFileText, FiPlusCircle, FiLogOut, FiUser, FiShield, FiLock 
+import {
+  FiHome,
+  FiBox,
+  FiShoppingBag,
+  FiTag,
+  FiSettings,
+  FiArrowLeft,
+  FiCheckCircle,
+  FiAlertTriangle,
+  FiFileText,
+  FiLogOut,
+  FiUser,
+  FiShield,
+  FiLock,
+  FiMapPin,
+  FiLayers,
+  FiChevronRight,
 } from 'react-icons/fi';
 import './SellerLayout.css';
+
+// Cấu trúc nhóm menu điều hướng (có thể thêm/bớt mục tại đây)
+const NAV_GROUPS = [
+  {
+    groupLabel: 'Tổng Quan',
+    items: [
+      { path: '/seller', label: 'Bảng Điều Khiển', icon: FiHome, exact: true },
+    ],
+  },
+  {
+    groupLabel: 'Vận Hành & Kinh Doanh',
+    items: [
+      { path: '/seller/orders', label: 'Quản Lý Đơn Hàng', icon: FiShoppingBag },
+      { path: '/seller/products', label: 'Hàng Hóa & Đăng Bán', icon: FiBox },
+      { path: '/seller/contracts', label: 'Hợp Đồng Cung Ứng', icon: FiFileText },
+      { path: '/seller/vouchers', label: 'Voucher Khuyến Mãi', icon: FiTag },
+    ],
+  },
+  {
+    groupLabel: 'Cấu Hình Cửa Hàng',
+    items: [
+      { path: '/seller/settings', label: 'Hồ Sơ Gian Hàng', icon: FiSettings },
+    ],
+  },
+];
 
 const SellerLayout = () => {
   const location = useLocation();
   const navigate = useNavigate();
 
-  // Bắt buộc đăng nhập mới được vào Kênh Người Bán
   const [currentSeller, setCurrentSeller] = useState(() => authService.getCurrentSeller());
   const [stores, setStores] = useState([]);
   const [currentStore, setCurrentStore] = useState(null);
@@ -22,13 +66,15 @@ const SellerLayout = () => {
   const [storeError, setStoreError] = useState('');
 
   useEffect(() => {
-    // 🌟 ROUTE GUARD KÊNH NGƯỜI BÁN: Bắt buộc phiên đăng nhập của Model Người Bán (Seller Model)
     const seller = authService.getCurrentSeller();
 
     if (!seller) {
-      navigate('/seller/login', { 
-        state: { from: location, message: 'Vui lòng đăng nhập tài khoản Người Bán để truy cập Kênh Người Bán!' },
-        replace: true 
+      navigate('/seller/login', {
+        state: {
+          from: location,
+          message: 'Vui lòng đăng nhập tài khoản Người Bán để truy cập Kênh Người Bán!',
+        },
+        replace: true,
       });
       return;
     }
@@ -45,7 +91,7 @@ const SellerLayout = () => {
         const allStores = await marketplaceService.getStores();
         setStores(allStores);
 
-        // 🌟 1. NẾU LÀ ADMIN: Admin có toàn quyền, cho phép kiểm tra mọi kho
+        // 1. Nếu là ADMIN: cho phép chọn và kiểm tra mọi kho
         if (currentSeller.vaiTro === 'ADMIN') {
           const savedId = localStorage.getItem('seller_selected_store_id');
           const found = allStores.find((s) => s.id === Number(savedId)) || allStores[0];
@@ -57,15 +103,16 @@ const SellerLayout = () => {
           return;
         }
 
-        // 🌟 2. VỚI CHỦ CỬA HÀNG: chỉ tin dữ liệu backend (gian hàng có quan_ly_id = tài khoản đang đăng nhập)
+        // 2. Chủ cửa hàng: định vị gian hàng theo quan_ly_id trên backend
         let myStore = await marketplaceService.getStoreByManager(currentSeller.id);
 
-        // Chưa có gian hàng: tạo mới trên backend (backend tự gán quan_ly_id cho người đang đăng nhập)
         if (!myStore) {
           try {
             myStore = await marketplaceService.createStore({
               maKho: `STORE-${currentSeller.taiKhoan.toUpperCase().substring(0, 20)}`,
-              tenKho: currentSeller.hoTen ? `Gian Hàng ${currentSeller.hoTen}` : `Gian Hàng ${currentSeller.taiKhoan}`,
+              tenKho: currentSeller.hoTen
+                ? `Gian Hàng ${currentSeller.hoTen}`
+                : `Gian Hàng ${currentSeller.taiKhoan}`,
               diaChi: currentSeller.diaChi || '',
               soDienThoai: currentSeller.soDienThoai || '',
               email: currentSeller.email || '',
@@ -105,6 +152,7 @@ const SellerLayout = () => {
         resolveSellerStore();
       }
     };
+
     window.addEventListener('seller-store-updated', handleStoreUpdated);
     return () => window.removeEventListener('seller-store-updated', handleStoreUpdated);
   }, [currentSeller]);
@@ -122,14 +170,14 @@ const SellerLayout = () => {
     navigate('/seller/login');
   };
 
-  const navItems = [
-    { path: '/seller', label: 'Tổng Quan', icon: <FiHome />, exact: true },
-    { path: '/seller/contracts', label: 'Hợp Đồng Cung Ứng', icon: <FiFileText /> },
-    { path: '/seller/products', label: 'Hàng Hóa & Đăng Bán', icon: <FiBox /> },
-    { path: '/seller/orders', label: 'Quản Lý Đơn Hàng', icon: <FiShoppingBag /> },
-    { path: '/seller/vouchers', label: 'Voucher Khuyến Mãi', icon: <FiTag /> },
-    { path: '/seller/settings', label: 'Hồ Sơ Gian Hàng', icon: <FiSettings /> },
-  ];
+  // Xác định tiêu đề trang hiện tại để hiển thị trên Top Navbar
+  const activePageTitle = useMemo(() => {
+    const allItems = NAV_GROUPS.flatMap((g) => g.items);
+    const matched = allItems.find((item) =>
+      item.exact ? location.pathname === item.path : location.pathname.startsWith(item.path)
+    );
+    return matched ? matched.label : 'Kênh Người Bán';
+  }, [location.pathname]);
 
   if (!currentSeller) {
     return (
@@ -142,117 +190,156 @@ const SellerLayout = () => {
 
   return (
     <div className="seller-portal-layout">
-      {/* Sidebar Người Bán */}
+      {/* ==================== SIDEBAR CHUYÊN NGHIỆP ==================== */}
       <aside className="seller-sidebar">
+        {/* Thương hiệu */}
         <div className="seller-brand">
           <div className="seller-logo-badge">
-            <FiShoppingBag size={22} />
+            <FiShoppingBag size={20} />
           </div>
-          <div>
-            <h3>KÊNH NGƯỜI BÁN</h3>
-            <span>CTUT Gear Merchant</span>
+          <div className="seller-brand-text">
+            <h3>CTUT Gear</h3>
+            <span>Seller Center</span>
           </div>
         </div>
 
-        {/* Khung Thông Tin Kho Riêng Duy Nhất Của Chủ Shop (Không có dropdown chuyển kho lung tung) */}
+        {/* Khung Thông Tin Kho Riêng */}
         <div className="seller-store-selector-box">
           <div className="selector-label-row">
             <label>
-              <FiLock size={11} /> Kho Riêng Độc Lập Của Bạn:
+              <FiLock size={11} /> Kho Riêng Độc Lập
             </label>
-            <span className="owner-verified-pill">Chính Chủ</span>
+            <span className="owner-verified-pill">
+              <FiCheckCircle size={10} /> Chính Chủ
+            </span>
           </div>
 
           {currentSeller.vaiTro === 'ADMIN' ? (
-            // Nếu là Admin thì có quyền chuyển đổi để hỗ trợ các shop
             <div className="admin-store-switcher">
-              <span className="admin-tag">ADMIN OVERRIDE</span>
-              <select 
-                value={currentStoreId} 
+              <span className="admin-tag">
+                <FiShield size={10} /> ADMIN OVERRIDE
+              </span>
+              <select
+                value={currentStoreId}
                 onChange={(e) => handleAdminStoreChange(e.target.value)}
               >
                 {stores.map((s) => (
                   <option key={s.id} value={s.id}>
-                    {s.tenKho} (Mã: {s.maKho})
+                    {s.tenKho} ({s.maKho})
                   </option>
                 ))}
               </select>
             </div>
           ) : (
-            // Chủ shop thông thường: Hiển thị duy nhất 1 kho của chính mình
             <div className="single-owner-store-card">
-              <h4 className="store-locked-name">🏬 {currentStore?.tenKho || 'Đang tải kho...'}</h4>
-              <div className="store-locked-meta">
-                <span>Mã Kho: <strong>{currentStore?.maKho || `STORE-${currentStoreId}`}</strong></span>
-                <span>ID: <strong>#{currentStoreId}</strong></span>
+              <div className="store-locked-header">
+                <span className="store-icon-mini">
+                  <FiLayers size={14} />
+                </span>
+                <h4 className="store-locked-name" title={currentStore?.tenKho}>
+                  {loadingStore ? 'Đang tải kho...' : currentStore?.tenKho || 'Chưa kết nối kho'}
+                </h4>
               </div>
+
+              <div className="store-locked-meta">
+                <span className="meta-chip">
+                  Mã: <strong>{currentStore?.maKho || `STORE-${currentStoreId}`}</strong>
+                </span>
+                <span className="meta-chip">
+                  ID: <strong>#{currentStoreId || '--'}</strong>
+                </span>
+              </div>
+
               <div className="store-status-indicator">
-                <span className="dot-green"></span>
-                <small>{currentStore?.diaChi || 'Chưa cập nhật địa chỉ'}</small>
+                <FiMapPin size={12} className="pin-icon" />
+                <small title={currentStore?.diaChi || 'Chưa cập nhật địa chỉ'}>
+                  {currentStore?.diaChi || 'Chưa cập nhật địa chỉ'}
+                </small>
               </div>
             </div>
           )}
         </div>
 
-        {/* Menu Điều Hướng */}
-        <nav className="seller-nav-menu">
-          {navItems.map((item) => {
-            const isActive = item.exact 
-              ? location.pathname === item.path 
-              : location.pathname.startsWith(item.path);
+        {/* Menu Điều Hướng Phân Nhóm */}
+        <nav className="seller-nav-menu" aria-label="Điều hướng kênh người bán">
+          {NAV_GROUPS.map((group) => (
+            <div key={group.groupLabel} className="nav-group-section">
+              <span className="nav-group-title">{group.groupLabel}</span>
+              <div className="nav-group-list">
+                {group.items.map((item) => {
+                  const IconComponent = item.icon;
+                  const isActive = item.exact
+                    ? location.pathname === item.path
+                    : location.pathname.startsWith(item.path);
 
-            return (
-              <Link
-                key={item.path}
-                to={item.path}
-                className={`seller-nav-item ${isActive ? 'active' : ''}`}
-              >
-                <span className="nav-icon">{item.icon}</span>
-                <span className="nav-label">{item.label}</span>
-              </Link>
-            );
-          })}
+                  return (
+                    <Link
+                      key={item.path}
+                      to={item.path}
+                      className={`seller-nav-item ${isActive ? 'active' : ''}`}
+                    >
+                      <span className="nav-icon">
+                        <IconComponent size={17} />
+                      </span>
+                      <span className="nav-label">{item.label}</span>
+                      {isActive && <FiChevronRight size={15} className="nav-active-arrow" />}
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </nav>
 
         {/* Footer Sidebar */}
         <div className="seller-sidebar-footer">
           <Link to="/" className="btn-back-market">
-            <FiArrowLeft /> Về Sàn Mua Sắm
+            <FiArrowLeft size={15} />
+            <span>Về Sàn Mua Sắm</span>
           </Link>
         </div>
       </aside>
 
-      {/* Main Content Area */}
+      {/* ==================== KHU VỰC NỘI DUNG CHÍNH ==================== */}
       <div className="seller-main-wrapper">
-        {/* Top Navbar Kênh Người Bán */}
+        {/* Top Navbar */}
         <header className="seller-top-navbar">
           <div className="navbar-left">
+            <div className="navbar-breadcrumb">
+              <span className="breadcrumb-root">Kênh Người Bán</span>
+              <FiChevronRight size={14} className="breadcrumb-sep" />
+              <strong className="breadcrumb-current">{activePageTitle}</strong>
+            </div>
+
             <span className="store-badge-live">
-              <span className="pulse-indicator"></span> 
-              Kho Cửa Hàng: <strong>{currentStore?.tenKho || 'Đang kết nối kho'}</strong> 
-              {currentStore?.maKho && ` (${currentStore.maKho})`}
+              <span className="pulse-indicator"></span>
+              <span>Kho hoạt động:</span>
+              <strong>{currentStore?.tenKho || 'Đang kết nối'}</strong>
+              {currentStore?.maKho && <span className="store-code-tag">{currentStore.maKho}</span>}
             </span>
           </div>
 
           <div className="navbar-right">
             <div className="seller-user-badge">
               <div className="seller-user-avatar">
-                <FiUser size={16} />
+                <FiUser size={15} />
               </div>
               <div className="seller-user-info">
                 <strong>{currentSeller.hoTen || currentSeller.taiKhoan}</strong>
                 <span>
-                  {currentSeller.vaiTro === 'ADMIN' ? 'QUẢN TRỊ VIÊN' : 'CHỦ GIAN HÀNG'} • ID #{currentSeller.id}
+                  {currentSeller.vaiTro === 'ADMIN' ? 'Quản trị viên' : 'Chủ gian hàng'} · ID #{currentSeller.id}
                 </span>
               </div>
             </div>
 
-            <button 
-              className="btn-seller-logout" 
+            <button
+              type="button"
+              className="btn-seller-logout"
               onClick={handleLogoutSeller}
               title="Đăng xuất khỏi Kênh Người Bán"
             >
-              <FiLogOut size={16} /> Đăng Xuất
+              <FiLogOut size={15} />
+              <span>Đăng Xuất</span>
             </button>
           </div>
         </header>
@@ -260,16 +347,19 @@ const SellerLayout = () => {
         {/* Dynamic Outlet Pages */}
         <main className="seller-content-body">
           {storeError && (
-            <div style={{ background: '#fdecea', color: '#b71c1c', padding: '12px 16px', borderRadius: 8, marginBottom: 16 }}>
-              ⚠️ {storeError}
+            <div className="seller-error-alert" role="alert">
+              <FiAlertTriangle size={18} />
+              <span>{storeError}</span>
             </div>
           )}
-          <Outlet context={{ 
-            storeId: currentStoreId, 
-            currentStore, 
-            currentSeller,
-            stores 
-          }} />
+          <Outlet
+            context={{
+              storeId: currentStoreId,
+              currentStore,
+              currentSeller,
+              stores,
+            }}
+          />
         </main>
       </div>
     </div>

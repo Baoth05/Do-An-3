@@ -25,6 +25,14 @@ import './ProductDetail.css';
 const FALLBACK_PRODUCT_IMG = 'https://images.unsplash.com/photo-1587829741301-dc798b83add3?w=800';
 const FALLBACK_SHOP_IMG = 'https://images.unsplash.com/photo-1542751371-adc38448a05e?w=200';
 
+// Danh sách key trong localStorage có thể lưu thông tin khách hàng đăng nhập (tùy chỉnh nếu dự án dùng key khác)
+const CUSTOMER_STORAGE_KEYS = ['customer', 'currentCustomer', 'user', 'currentUser', 'ctut_customer'];
+
+// Các tham số điều chỉnh số lượng hiển thị cho khu vực Sản Phẩm Tương Tự
+const SIMILAR_INITIAL_COUNT = 12; // Hiển thị ban đầu 12 sản phẩm (2 hàng x 6 cột trên máy tính)
+const SIMILAR_LOAD_STEP = 12;     // Số sản phẩm mở rộng thêm mỗi lần bấm "Xem Thêm"
+const SIMILAR_MAX_ITEMS = 24;     // Tổng số sản phẩm gợi ý tối đa
+
 const formatShopJoinDate = (rawDate) => {
   if (!rawDate) return 'Đối tác chính thức';
   const d = new Date(rawDate);
@@ -47,24 +55,339 @@ const formatReviewDate = (rawDate) => {
 };
 
 /**
- * Chuẩn hóa dữ liệu đánh giá từ cả 2 nguồn (API backend và reviewService cục bộ)
- * về một định dạng thống nhất để dễ hiển thị và lọc.
+ * Định dạng số lượt đã bán theo kiểu Shopee (ví dụ: 1200 -> 1,2k)
  */
-const normalizeReview = (raw, fallbackSku = '') => {
+const formatSoldCount = (count) => {
+  const num = Number(count || 0);
+  if (num >= 1000) {
+    return `${(num / 1000).toFixed(1).replace('.', ',')}k`;
+  }
+  return String(num);
+};
+
+/**
+ * Lấy tên danh mục an toàn (hỗ trợ cả dạng chuỗi và dạng object)
+ */
+const getCategoryName = (prod) => {
+  if (!prod) return '';
+  if (typeof prod.danhMuc === 'string') return prod.danhMuc.trim();
+  return String(prod.danhMuc?.tenDanhMuc || prod.tenDanhMuc || '').trim();
+};
+
+/**
+ * Lấy giá bán hiện tại và giá gốc của sản phẩm
+ */
+const getSalePrice = (prod) => Number(prod?.giaBanHienTai ?? prod?.giaBan ?? prod?.giaBanLe ?? 0);
+const getOriginalPrice = (prod) => Number(prod?.giaBan ?? getSalePrice(prod));
+
+/**
+ * Lấy ảnh đại diện đầu tiên của sản phẩm
+ */
+const getProductThumb = (prod) => {
+  if (Array.isArray(prod?.danhSachHinhAnh) && prod.danhSachHinhAnh.length > 0) {
+    const valid = prod.danhSachHinhAnh.find(Boolean);
+    if (valid) return valid;
+  }
+  return prod?.hinhAnh || FALLBACK_PRODUCT_IMG;
+};
+
+/**
+ * Tách từ khóa từ tên sản phẩm để so sánh độ tương đồng
+ */
+const extractKeywords = (text) => {
+  const clean = String(text || '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ');
+  return new Set(clean.split(/\s+/).filter((word) => word.length >= 2));
+};
+
+/**
+ * Lọc và sắp xếp danh sách sản phẩm tương tự dựa trên dữ liệu hiện có trên sàn
+ */
+const buildSimilarProducts = (currentProduct, allProducts, limit = SIMILAR_MAX_ITEMS) => {
+  if (!currentProduct || !Array.isArray(allProducts)) return [];
+
+  const currentIds = new Set(
+    [currentProduct.sanPhamId, currentProduct.id]
+      .filter((v) => v !== undefined && v !== null && v !== '')
+      .map(String)
+  );
+  const currentSku = currentProduct.sku ? String(currentProduct.sku).trim().toLowerCase() : '';
+  const currentCat = getCategoryName(currentProduct).toLowerCase();
+  const currentPrice = getSalePrice(currentProduct);
+  const currentKeywords = extractKeywords(currentProduct.tenSanPham || currentProduct.tenHangHoa);
+
+  const seenKeys = new Set();
+  const scored = [];
+
+  for (const item of allProducts) {
+    if (!item) continue;
+
+    const itemId = item.sanPhamId ?? item.id;
+    const itemSku = item.sku ? String(item.sku).trim().toLowerCase() : '';
+
+    // Bỏ qua chính sản phẩm đang xem
+    const isSameId =
+      (item.sanPhamId != null && currentIds.has(String(item.sanPhamId))) ||
+      (item.id != null && currentIds.has(String(item.id)));
+    const isSameSku = Boolean(currentSku && itemSku && currentSku === itemSku);
+    if (isSameId || isSameSku) continue;
+
+    // Tránh trùng lặp sản phẩm trong danh sách gợi ý
+    const dedupeKey = `${itemId || ''}::${itemSku || item.tenSanPham || ''}`;
+    if (seenKeys.has(dedupeKey)) continue;
+    seenKeys.add(dedupeKey);
+
+    let score = 0;
+
+    // 1. Cùng danh mục: ưu tiên cao nhất
+    const itemCat = getCategoryName(item).toLowerCase();
+    const isSameCategory = Boolean(currentCat && itemCat && currentCat === itemCat);
+    if (isSameCategory) {
+      score += 50;
+    }
+
+    // 2. Trùng từ khóa trong tên sản phẩm
+    const itemKeywords = extractKeywords(item.tenSanPham || item.tenHangHoa);
+    let sharedWords = 0;
+    currentKeywords.forEach((word) => {
+      if (itemKeywords.has(word)) sharedWords += 1;
+    });
+    score += Math.min(30, sharedWords * 6);
+
+    // 3. Gần khoảng giá bán
+    const itemPrice = getSalePrice(item);
+    if (currentPrice > 0 && itemPrice > 0) {
+      const diffRatio = Math.abs(itemPrice - currentPrice) / currentPrice;
+      if (diffRatio <= 0.3) score += 15;
+      else if (diffRatio <= 0.6) score += 8;
+    }
+
+    // 4. Cùng gian hàng (điểm cộng nhẹ)
+    if (
+      currentProduct.khoHangId != null &&
+      item.khoHangId != null &&
+      String(currentProduct.khoHangId) === String(item.khoHangId)
+    ) {
+      score += 5;
+    }
+
+    // 5. Ưu tiên sản phẩm còn hàng và có lượt bán tốt
+    const stock = item.soLuongKhaDung ?? item.soLuongThucTe ?? item.soLuongTon ?? 0;
+    if (stock > 0) score += 5;
+    const sold = Number(item.soLuongDaBan || 0);
+    score += Math.min(10, sold * 0.2);
+
+    scored.push({
+      ...item,
+      _similarityScore: score,
+      _isSameCategory: isSameCategory,
+    });
+  }
+
+  return scored
+    .sort((a, b) => {
+      if (b._similarityScore !== a._similarityScore) {
+        return b._similarityScore - a._similarityScore;
+      }
+      return Number(b.soLuongDaBan || 0) - Number(a.soLuongDaBan || 0);
+    })
+    .slice(0, limit);
+};
+
+/**
+ * Kiểm tra xem tên hiển thị có phải tên mặc định/giữ chỗ hay không
+ */
+const isGenericCustomerName = (name) => {
+  const clean = String(name || '').trim();
+  if (!clean) return true;
+  return /^(khách hàng|người dùng|customer|user)(\s*#?\d*|\s+ctut)?$/i.test(clean);
+};
+
+/**
+ * Làm sạch đường dẫn ảnh đại diện (loại bỏ chuỗi rỗng, 'null', 'undefined')
+ */
+const cleanAvatarUrl = (url) => {
+  if (typeof url !== 'string') return '';
+  const trimmed = url.trim();
+  if (!trimmed || trimmed === 'null' || trimmed === 'undefined') return '';
+  return trimmed;
+};
+
+/**
+ * Lấy thông tin khách hàng đang đăng nhập (nếu có) để hỗ trợ bổ sung
+ * tên thật & ảnh đại diện cho chính các đánh giá của họ.
+ */
+const getCurrentCustomerProfile = () => {
+  const candidates = [];
+
+  try {
+    if (typeof authService?.getCurrentCustomer === 'function') {
+      candidates.push(authService.getCurrentCustomer());
+    }
+    if (typeof authService?.getCustomer === 'function') {
+      candidates.push(authService.getCustomer());
+    }
+    if (typeof authService?.getCurrentUser === 'function') {
+      candidates.push(authService.getCurrentUser());
+    }
+    if (typeof authService?.getUser === 'function') {
+      candidates.push(authService.getUser());
+    }
+  } catch (err) {
+    console.warn('Không thể đọc thông tin khách hàng từ authService:', err);
+  }
+
+  for (const key of CUSTOMER_STORAGE_KEYS) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (raw) {
+        candidates.push(JSON.parse(raw));
+      }
+    } catch {
+      // Bỏ qua nếu dữ liệu lưu trữ không phải JSON
+    }
+  }
+
+  const profile = candidates.find((item) => item && typeof item === 'object');
+  if (!profile) return null;
+
+  const userObj = profile.nguoiDung || profile.khachHang || profile.customer || profile.user || profile;
+
+  const name = [
+    userObj?.hoTen,
+    userObj?.tenKhachHang,
+    userObj?.tenNguoiDung,
+    userObj?.fullName,
+    userObj?.name,
+    userObj?.ten,
+    profile?.hoTen,
+    profile?.fullName,
+    profile?.name,
+  ].find((v) => typeof v === 'string' && v.trim());
+
+  const avatar = [
+    userObj?.anhDaiDien,
+    userObj?.avatar,
+    userObj?.avatarUrl,
+    userObj?.hinhDaiDien,
+    profile?.anhDaiDien,
+    profile?.avatar,
+    profile?.avatarUrl,
+  ]
+    .map(cleanAvatarUrl)
+    .find(Boolean);
+
+  return {
+    id: userObj?.id ?? userObj?.nguoiDungId ?? userObj?.khachHangId ?? profile?.id ?? null,
+    email: userObj?.email || profile?.email || '',
+    name: name ? name.trim() : '',
+    avatar: avatar || '',
+  };
+};
+
+/**
+ * Trích xuất chính xác tên và ảnh đại diện khách hàng từ dữ liệu đánh giá
+ */
+const extractCustomerInfo = (raw, currentUser) => {
+  const nestedUser = raw?.nguoiDung || raw?.khachHang || raw?.customer || raw?.user || null;
+
+  const userId =
+    raw?.nguoiDungId ??
+    raw?.khachHangId ??
+    raw?.customerId ??
+    raw?.userId ??
+    nestedUser?.id ??
+    null;
+
+  const userEmail = raw?.email || raw?.customerEmail || nestedUser?.email || '';
+
+  const candidateNames = [
+    raw?.customerName,
+    raw?.tenKhachHang,
+    raw?.tenNguoiDung,
+    raw?.hoTen,
+    raw?.authorName,
+    raw?.fullName,
+    raw?.name,
+    nestedUser?.hoTen,
+    nestedUser?.tenKhachHang,
+    nestedUser?.tenNguoiDung,
+    nestedUser?.fullName,
+    nestedUser?.ten,
+    nestedUser?.name,
+    nestedUser?.tenDangNhap,
+    nestedUser?.username,
+  ];
+
+  let authorName =
+    candidateNames.find((v) => typeof v === 'string' && v.trim() && !isGenericCustomerName(v)) ||
+    candidateNames.find((v) => typeof v === 'string' && v.trim()) ||
+    '';
+  authorName = authorName.trim();
+
+  const candidateAvatars = [
+    raw?.customerAvatar,
+    raw?.authorAvatar,
+    raw?.userAvatar,
+    raw?.anhDaiDienKhachHang,
+    raw?.anhDaiDien,
+    raw?.avatar,
+    raw?.avatarUrl,
+    raw?.hinhDaiDien,
+    nestedUser?.anhDaiDien,
+    nestedUser?.avatar,
+    nestedUser?.avatarUrl,
+    nestedUser?.hinhDaiDien,
+  ];
+
+  let authorAvatar = candidateAvatars.map(cleanAvatarUrl).find(Boolean) || '';
+
+  if (currentUser) {
+    const sameId =
+      currentUser.id != null && userId != null && String(currentUser.id) === String(userId);
+    const sameEmail =
+      currentUser.email &&
+      userEmail &&
+      String(currentUser.email).trim().toLowerCase() === String(userEmail).trim().toLowerCase();
+    const sameName =
+      currentUser.name &&
+      authorName &&
+      currentUser.name.toLowerCase() === authorName.toLowerCase();
+
+    if (sameId || sameEmail) {
+      if (isGenericCustomerName(authorName) && currentUser.name) {
+        authorName = currentUser.name;
+      }
+      if (!authorAvatar && currentUser.avatar) {
+        authorAvatar = currentUser.avatar;
+      }
+    } else if (sameName && !authorAvatar && currentUser.avatar) {
+      authorAvatar = currentUser.avatar;
+    }
+  }
+
+  if (!authorName) {
+    authorName = userId ? `Khách hàng #${userId}` : 'Khách hàng CTUT';
+  }
+
+  return { userId, authorName, authorAvatar };
+};
+
+/**
+ * Chuẩn hóa dữ liệu đánh giá từ cả 2 nguồn (API backend và reviewService cục bộ)
+ */
+const normalizeReview = (raw, fallbackSku = '', currentUser = null) => {
   const safeRating = Math.min(5, Math.max(1, Number(raw?.soSao ?? raw?.rating ?? 5) || 5));
-  const authorName =
-    raw?.customerName ||
-    raw?.tenKhachHang ||
-    raw?.customer?.hoTen ||
-    raw?.customer?.ten ||
-    raw?.customer?.fullName ||
-    (raw?.nguoiDungId ? `Khách hàng #${raw.nguoiDungId}` : 'Khách hàng CTUT');
+  const { userId, authorName, authorAvatar } = extractCustomerInfo(raw, currentUser);
 
   return {
     id:
       raw?.id ||
       `${raw?.orderId || raw?.maDonHang || 'rev'}-${raw?.sku || fallbackSku}-${raw?.ngayTao || raw?.createdAt || Math.random()}`,
+    userId,
     authorName,
+    authorAvatar,
     rating: safeRating,
     comment: String(raw?.noiDung ?? raw?.comment ?? '').trim(),
     tags: Array.isArray(raw?.tags) ? raw.tags.filter(Boolean) : [],
@@ -72,13 +395,12 @@ const normalizeReview = (raw, fallbackSku = '') => {
     createdAt: raw?.ngayTao || raw?.createdAt || '',
     verified: raw?.daMuaHang ?? raw?.verified ?? true,
     sku: raw?.sku || raw?.maHangHoa || fallbackSku,
-    orderCode: raw?.maDonHang || '',
+    orderCode: raw?.maDonHang || raw?.orderCode || '',
   };
 };
 
 /**
  * Đọc danh sách đánh giá cục bộ do OrderReview.jsx lưu thông qua reviewService.
- * Hỗ trợ an toàn nhiều tên hàm phổ biến của reviewService.
  */
 const getLocalReviewsForProduct = (prod) => {
   if (!prod || !reviewService) return [];
@@ -107,28 +429,90 @@ const getLocalReviewsForProduct = (prod) => {
 };
 
 /**
- * Gộp đánh giá từ API và reviewService, loại bỏ bản trùng lặp và sắp xếp mới nhất lên trên.
+ * Gộp đánh giá từ API và reviewService
  */
-const mergeReviews = (apiReviews, localReviews, fallbackSku) => {
-  const combined = [...localReviews, ...apiReviews].map((r) => normalizeReview(r, fallbackSku));
-  const seen = new Set();
-  const unique = [];
+const mergeReviews = (apiReviews, localReviews, fallbackSku, currentUser) => {
+  const combined = [...apiReviews, ...localReviews].map((r) =>
+    normalizeReview(r, fallbackSku, currentUser)
+  );
+  const byKey = new Map();
 
   for (const item of combined) {
     const uniqueKey = item.orderCode
       ? `${item.orderCode}::${item.sku}`
       : String(item.id);
-    if (!seen.has(uniqueKey)) {
-      seen.add(uniqueKey);
-      unique.push(item);
+
+    if (!byKey.has(uniqueKey)) {
+      byKey.set(uniqueKey, item);
+    } else {
+      const prev = byKey.get(uniqueKey);
+      const bestName = !isGenericCustomerName(prev.authorName)
+        ? prev.authorName
+        : !isGenericCustomerName(item.authorName)
+          ? item.authorName
+          : prev.authorName || item.authorName;
+
+      byKey.set(uniqueKey, {
+        ...prev,
+        ...item,
+        authorName: bestName,
+        authorAvatar: prev.authorAvatar || item.authorAvatar,
+        comment: prev.comment || item.comment,
+        tags: [...new Set([...prev.tags, ...item.tags])],
+        images: [...new Set([...prev.images, ...item.images])],
+        createdAt: prev.createdAt || item.createdAt,
+        verified: Boolean(prev.verified || item.verified),
+      });
     }
   }
 
-  return unique.sort((a, b) => {
+  return Array.from(byKey.values()).sort((a, b) => {
     const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
     const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
     return (Number.isNaN(timeB) ? 0 : timeB) - (Number.isNaN(timeA) ? 0 : timeA);
   });
+};
+
+/**
+ * Component hiển thị ảnh đại diện khách hàng đánh giá.
+ */
+const ReviewAvatar = ({ avatar, name }) => {
+  const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [avatar]);
+
+  if (avatar && !imgError) {
+    return (
+      <div className="shopee-review-avatar has-image">
+        <img
+          src={avatar}
+          alt={name || 'Ảnh đại diện khách hàng'}
+          className="shopee-review-avatar-img"
+          onError={() => setImgError(true)}
+        />
+      </div>
+    );
+  }
+
+  if (name && !isGenericCustomerName(name)) {
+    const parts = name.trim().split(/\s+/);
+    const initial = parts[parts.length - 1]?.charAt(0).toUpperCase() || '';
+    if (initial) {
+      return (
+        <div className="shopee-review-avatar has-initial" title={name}>
+          <span>{initial}</span>
+        </div>
+      );
+    }
+  }
+
+  return (
+    <div className="shopee-review-avatar">
+      <FiUser size={18} />
+    </div>
+  );
 };
 
 const ProductDetail = () => {
@@ -137,6 +521,8 @@ const ProductDetail = () => {
   const [storeInfo, setStoreInfo] = useState(null);
   const [shopStats, setShopStats] = useState({ productCount: 0, reviewCount: 0 });
   const [reviews, setReviews] = useState([]);
+  const [similarProducts, setSimilarProducts] = useState([]);
+  const [visibleSimilarCount, setVisibleSimilarCount] = useState(SIMILAR_INITIAL_COUNT);
   const [quantity, setQuantity] = useState(1);
   const [selectedImageIdx, setSelectedImageIdx] = useState(0);
   const [reviewFilter, setReviewFilter] = useState('ALL'); // ALL, 5..1, WITH_COMMENT, WITH_MEDIA
@@ -150,12 +536,26 @@ const ProductDetail = () => {
   const navigate = useNavigate();
   const location = useLocation();
 
+  // Tự động tạo đường dẫn chi tiết khớp với route hiện tại (/product/:id hoặc /products/:id)
+  const getProductDetailPath = (targetId) => {
+    const basePath = location.pathname.replace(/\/[^/]+$/, '');
+    return `${basePath || '/product'}/${targetId}`;
+  };
+
   useEffect(() => {
+    // Cuộn lên đầu trang khi chuyển sang sản phẩm khác (trừ khi đi thẳng tới tab đánh giá)
+    const params = new URLSearchParams(location.search);
+    if (params.get('tab') !== 'reviews') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
     const fetchProductData = async () => {
       setLoading(true);
       try {
         const allProds = await marketplaceService.getMarketplaceProducts();
-        let found = (allProds || []).find(
+        const safeAllProds = Array.isArray(allProds) ? allProds : [];
+
+        let found = safeAllProds.find(
           (p) => String(p.sanPhamId) === String(productId) || String(p.id) === String(productId)
         );
 
@@ -185,8 +585,13 @@ const ProductDetail = () => {
         setSelectedImageIdx(0);
         setReviewFilter('ALL');
         setQuantity(1);
+        setVisibleSimilarCount(SIMILAR_INITIAL_COUNT);
 
         if (found) {
+          // Tạo danh sách sản phẩm tương tự từ dữ liệu hiện có trên sàn
+          const relatedList = buildSimilarProducts(found, safeAllProds, SIMILAR_MAX_ITEMS);
+          setSimilarProducts(relatedList);
+
           const itemKey = String(found.sku || found.id || '');
           setWishlisted(
             marketplaceService.getWishlist().some((w) => String(w.maHangHoa || w.id) === itemKey)
@@ -210,11 +615,13 @@ const ProductDetail = () => {
             tenGianHang: storeRes?.tenKho || found.tenShop,
           });
 
+          const currentCustomer = getCurrentCustomerProfile();
           const localRevs = getLocalReviewsForProduct(found);
           const mergedRevList = mergeReviews(
             Array.isArray(apiRevs) ? apiRevs : [],
             Array.isArray(localRevs) ? localRevs : [],
-            found.sku
+            found.sku,
+            currentCustomer
           );
 
           setReviews(mergedRevList);
@@ -225,6 +632,8 @@ const ProductDetail = () => {
             productCount: Array.isArray(storeProdsRes) ? storeProdsRes.length : 0,
             reviewCount: Math.max(apiStoreReviewCount, mergedRevList.length),
           });
+        } else {
+          setSimilarProducts([]);
         }
       } catch (err) {
         console.error('Lỗi tải sản phẩm:', err);
@@ -234,7 +643,7 @@ const ProductDetail = () => {
     };
 
     fetchProductData();
-  }, [productId]);
+  }, [productId, location.search]);
 
   // Tự động cuộn xuống khu vực Đánh Giá khi đi từ trang OrderReview (?tab=reviews)
   useEffect(() => {
@@ -329,8 +738,8 @@ const ProductDetail = () => {
     );
   }
 
-  const price = Number(product.giaBanHienTai || product.giaBan || 0);
-  const originalPrice = Number(product.giaBan || price);
+  const price = getSalePrice(product);
+  const originalPrice = getOriginalPrice(product);
   const hasDiscount = originalPrice > price;
 
   const avgRating =
@@ -375,6 +784,9 @@ const ProductDetail = () => {
   const shopLogo = storeInfo?.anhDaiDienShop || product.logoShop || FALLBACK_SHOP_IMG;
   const shopLocation = storeInfo?.diaChi || 'Kho Tổng & Cửa Hàng CTUT';
 
+  const displayedSimilarProducts = similarProducts.slice(0, visibleSimilarCount);
+  const hasMoreSimilar = visibleSimilarCount < similarProducts.length;
+
   return (
     <div className="product-detail-page">
       {addedNotice && (
@@ -395,7 +807,7 @@ const ProductDetail = () => {
         <div className="detail-breadcrumb">
           <Link to="/">Trang Chủ</Link>
           <span>&gt;</span>
-          <span>{product.danhMuc || 'Thiết Bị Công Nghệ'}</span>
+          <span>{getCategoryName(product) || 'Thiết Bị Công Nghệ'}</span>
           <span>&gt;</span>
           <strong>{product.tenSanPham}</strong>
         </div>
@@ -616,7 +1028,7 @@ const ProductDetail = () => {
                 <span className="detail-val">
                   <Link to="/" className="detail-cat-link">CTUT Gear</Link>
                   {' > '}
-                  <span className="detail-cat-link">{product.danhMuc || 'Thiết Bị Công Nghệ'}</span>
+                  <span className="detail-cat-link">{getCategoryName(product) || 'Thiết Bị Công Nghệ'}</span>
                   {' > '}
                   <span>{product.tenSanPham}</span>
                 </span>
@@ -740,9 +1152,7 @@ const ProductDetail = () => {
             ) : (
               filteredReviews.map((r) => (
                 <div key={r.id} className="shopee-review-item">
-                  <div className="shopee-review-avatar">
-                    <FiUser size={18} />
-                  </div>
+                  <ReviewAvatar avatar={r.authorAvatar} name={r.authorName} />
                   <div className="shopee-review-body">
                     <div className="shopee-review-user-row">
                       <span className="reviewer-name">{r.authorName}</span>
@@ -760,7 +1170,6 @@ const ProductDetail = () => {
                       {formatReviewDate(r.createdAt)} | Sản phẩm: {r.sku || product.sku}
                     </div>
 
-                    {/* Hiển thị các thẻ cảm nhận nhanh đã chọn từ OrderReview */}
                     {r.tags.length > 0 && (
                       <div className="review-tags-list">
                         {r.tags.map((tag, tIdx) => (
@@ -773,7 +1182,6 @@ const ProductDetail = () => {
 
                     {r.comment && <p className="shopee-review-text">{r.comment}</p>}
 
-                    {/* Hiển thị ảnh thực tế khách tải lên */}
                     {r.images.length > 0 && (
                       <div className="review-media-grid">
                         {r.images.map((imgUrl, imgIdx) => (
@@ -795,6 +1203,110 @@ const ProductDetail = () => {
             )}
           </div>
         </section>
+
+        {/* 5. SẢN PHẨM TƯƠNG TỰ / CÓ THỂ BẠN CŨNG THÍCH KIỂU SHOPEE */}
+        {displayedSimilarProducts.length > 0 && (
+          <section className="shopee-similar-section">
+            <div className="shopee-similar-header">
+              <h3 className="shopee-similar-title">SẢN PHẨM TƯƠNG TỰ</h3>
+              <Link to="/" className="shopee-similar-view-all">
+                Xem tất cả <FiChevronRight size={15} />
+              </Link>
+            </div>
+
+            <div className="shopee-similar-grid">
+              {displayedSimilarProducts.map((item) => {
+                const targetId = item.sanPhamId ?? item.id;
+                const itemSalePrice = getSalePrice(item);
+                const itemOrigPrice = getOriginalPrice(item);
+                const discountPercent =
+                  itemOrigPrice > itemSalePrice && itemOrigPrice > 0
+                    ? Math.round(((itemOrigPrice - itemSalePrice) / itemOrigPrice) * 100)
+                    : 0;
+                const itemStock = item.soLuongKhaDung ?? item.soLuongThucTe ?? item.soLuongTon ?? 0;
+                const itemSold = item.soLuongDaBan ?? 0;
+                const itemName = item.tenSanPham || item.tenHangHoa || 'Sản phẩm công nghệ';
+                const itemCat = getCategoryName(item);
+
+                return (
+                  <Link
+                    key={`${targetId}-${item.sku || ''}`}
+                    to={getProductDetailPath(targetId)}
+                    className="similar-product-card"
+                  >
+                    <div className="similar-card-image-wrap">
+                      <img
+                        src={getProductThumb(item)}
+                        alt={itemName}
+                        loading="lazy"
+                        onError={(e) => {
+                          e.currentTarget.src = FALLBACK_PRODUCT_IMG;
+                        }}
+                      />
+                      {discountPercent > 0 && (
+                        <span className="similar-discount-badge">-{discountPercent}%</span>
+                      )}
+                      {itemStock <= 0 && (
+                        <span className="similar-out-stock-badge">Tạm hết hàng</span>
+                      )}
+                    </div>
+
+                    <div className="similar-card-body">
+                      <h4 className="similar-card-title" title={itemName}>
+                        {itemName}
+                      </h4>
+
+                      <div className="similar-card-tags">
+                        {item._isSameCategory && (
+                          <span className="similar-tag-outline">Cùng danh mục</span>
+                        )}
+                        {discountPercent > 0 ? (
+                          <span className="similar-tag-deal">Giảm giá</span>
+                        ) : (
+                          itemCat && !item._isSameCategory && (
+                            <span className="similar-tag-cat">{itemCat}</span>
+                          )
+                        )}
+                      </div>
+
+                      <div className="similar-card-footer">
+                        <span className="similar-card-price">
+                          <span className="currency-symbol">₫</span>
+                          {itemSalePrice.toLocaleString('vi-VN')}
+                        </span>
+                        <span className="similar-card-sold">
+                          Đã bán {formatSoldCount(itemSold)}
+                        </span>
+                      </div>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+
+            {similarProducts.length > SIMILAR_INITIAL_COUNT && (
+              <div className="shopee-similar-more-wrap">
+                {hasMoreSimilar ? (
+                  <button
+                    type="button"
+                    className="btn-shopee-load-more"
+                    onClick={() => setVisibleSimilarCount((prev) => prev + SIMILAR_LOAD_STEP)}
+                  >
+                    Xem Thêm
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn-shopee-load-more"
+                    onClick={() => setVisibleSimilarCount(SIMILAR_INITIAL_COUNT)}
+                  >
+                    Thu Gọn
+                  </button>
+                )}
+              </div>
+            )}
+          </section>
+        )}
       </div>
 
       {/* Hộp xem phóng to ảnh đánh giá */}

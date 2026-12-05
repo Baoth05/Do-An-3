@@ -1,20 +1,15 @@
 /**
  * ==============================================================================
  * Module: MarketplaceHome.jsx
- * Mô tả: Trang chủ Sàn Thương Mại Điện Tử (CTUT Gear Marketplace) - Giao diện Shopee.
+ * Mô tả: Trang chủ Sàn Thương Mại Điện Tử (CTUT Gear Marketplace).
  * Chức năng:
  *   - Slider Banner Quảng cáo tuyển chọn bởi hệ thống.
- *   - Danh sách Gian hàng chính hãng.
+ *   - Danh sách Gian hàng chính hãng (layout chuyên nghiệp, icon vector Feather).
  *   - Khối DANH MỤC lưới 2 hàng phong cách Shopee với bộ icon công nghệ nét mảnh.
  *   - Lọc đa tiêu chí (Danh mục, Gian hàng, Tìm kiếm, Mức giá, Sắp xếp).
- *   - Tính toán & hiển thị số sao trung bình thực tế (hoặc "Chưa có sao").
+ *   - Tự động tải đánh giá thực tế và tính số sao trung bình theo n người đánh giá.
  * ==============================================================================
  */
-import { useState, useEffect, useMemo } from 'react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { marketplaceService } from '../services/marketplaceService';
-import { authService } from '../services/authService';
-import { getProductBrand } from '../utils/productHelpers';
 import {
   FiCheck,
   FiGrid,
@@ -26,6 +21,12 @@ import {
   FiTag,
   FiClock,
   FiGift,
+  FiMapPin,
+  FiStar,
+  FiShield,
+  FiCheckCircle,
+  FiArrowRight,
+  FiShoppingBag,
 } from 'react-icons/fi';
 import PromoSlider from '../components/PromoSlider';
 import './MarketplaceHome.css';
@@ -45,49 +46,103 @@ const DEFAULT_STORE_AVATAR =
   'https://images.unsplash.com/photo-1542751371-adc38448a05e?w=100';
 
 /**
- * ==============================================================================
- * HÀM TÍNH ĐIỂM ĐÁNH GIÁ TRUNG BÌNH THỰC TẾ CỦA SẢN PHẨM
- * - Nếu có danh sách đánh giá (danhGias / reviews...): cộng tất cả sao và chia trung bình.
- * - Nếu API trả sẵn điểm trung bình & số lượt đánh giá > 0: hiển thị điểm trung bình đó.
- * - Nếu chưa có đánh giá nào: trả về hasRating = false để hiển thị "Chưa có sao".
- * ==============================================================================
+ * Chuẩn hóa dữ liệu danh sách đánh giá trả về từ API thành mảng
  */
-const getProductRatingInfo = (product) => {
-  // 1. Trường hợp sản phẩm có kèm danh sách các lượt đánh giá chi tiết
-  const reviewList =
+const normalizeReviewList = (rawData) => {
+  if (Array.isArray(rawData)) return rawData;
+  if (!rawData || typeof rawData !== 'object') return [];
+  if (Array.isArray(rawData.data)) return rawData.data;
+  if (Array.isArray(rawData.content)) return rawData.content;
+  if (Array.isArray(rawData.reviews)) return rawData.reviews;
+  if (Array.isArray(rawData.danhGias)) return rawData.danhGias;
+  if (Array.isArray(rawData.danhSachDanhGia)) return rawData.danhSachDanhGia;
+  return [];
+};
+
+/**
+ * Lấy danh sách các mã định danh có thể dùng để gọi getReviews(maHangHoa)
+ */
+const getProductReviewKeys = (product) => {
+  const candidates = [product?.maHangHoa, product?.sku, product?.sanPhamId, product?.id]
+    .filter((val) => val !== undefined && val !== null && String(val).trim() !== '')
+    .map((val) => String(val).trim());
+  return [...new Set(candidates)];
+};
+
+/**
+ * Tính số sao trung bình thực tế từ n lượt đánh giá hợp lệ (1 - 5 sao)
+ */
+const getProductRatingInfo = (product, fetchedReviews = null) => {
+  const embeddedReviews =
     product.danhGias ||
     product.reviews ||
     product.danhSachDanhGia ||
-    product.binhLuans;
+    product.danhGiaList;
+
+  const reviewList = Array.isArray(fetchedReviews)
+    ? fetchedReviews
+    : Array.isArray(embeddedReviews)
+      ? embeddedReviews
+      : null;
 
   if (Array.isArray(reviewList)) {
     const validStars = reviewList
       .map((item) =>
-        Number(item.soSao ?? item.rating ?? item.diemDanhGia ?? item.star ?? 0)
+        Number(
+          item?.soSao ??
+            item?.diemSao ??
+            item?.soDiem ??
+            item?.sao ??
+            item?.rating ??
+            item?.diemDanhGia ??
+            item?.star ??
+            item?.stars ??
+            0
+        )
       )
-      .filter((star) => star > 0);
+      .filter((star) => Number.isFinite(star) && star >= 1 && star <= 5);
 
-    if (validStars.length === 0) {
-      return { hasRating: false, average: null, count: 0 };
+    const n = validStars.length;
+
+    if (n === 0) {
+      return { hasRating: false, average: 0, averageText: null, count: 0 };
     }
 
     const totalStars = validStars.reduce((sum, star) => sum + star, 0);
-    const average = (totalStars / validStars.length).toFixed(1);
-    return { hasRating: true, average, count: validStars.length };
+    const avgNumber = totalStars / n;
+
+    return {
+      hasRating: true,
+      average: avgNumber,
+      averageText: avgNumber.toFixed(1),
+      count: n,
+    };
   }
 
-  // 2. Trường hợp backend đã tính sẵn điểm trung bình trên đối tượng sản phẩm
+  const totalRatingSum = Number(
+    product.tongSoSao ?? product.totalStars ?? product.sumRating ?? 0
+  );
   const reviewCount = Number(
     product.soLuotDanhGia ??
+      product.soDanhGia ??
       product.tongDanhGia ??
       product.reviewCount ??
       product.totalReviews ??
       -1
   );
 
-  // Nếu backend báo rõ số lượt đánh giá bằng 0 thì chắc chắn chưa có sao
+  if (totalRatingSum > 0 && reviewCount > 0) {
+    const avgNumber = totalRatingSum / reviewCount;
+    return {
+      hasRating: true,
+      average: avgNumber,
+      averageText: avgNumber.toFixed(1),
+      count: reviewCount,
+    };
+  }
+
   if (reviewCount === 0) {
-    return { hasRating: false, average: null, count: 0 };
+    return { hasRating: false, average: 0, averageText: null, count: 0 };
   }
 
   const rawAverage = Number(
@@ -95,6 +150,7 @@ const getProductRatingInfo = (product) => {
       product.diemTrungBinh ??
       product.danhGiaTrungBinh ??
       product.averageRating ??
+      product.avgRating ??
       product.rating ??
       0
   );
@@ -102,19 +158,17 @@ const getProductRatingInfo = (product) => {
   if (rawAverage > 0) {
     return {
       hasRating: true,
-      average: rawAverage.toFixed(1),
-      count: reviewCount > 0 ? reviewCount : null,
+      average: rawAverage,
+      averageText: rawAverage.toFixed(1),
+      count: reviewCount > 0 ? reviewCount : 0,
     };
   }
 
-  // 3. Mặc định khi chưa có bất kỳ dữ liệu đánh giá nào
-  return { hasRating: false, average: null, count: 0 };
+  return { hasRating: false, average: 0, averageText: null, count: 0 };
 };
 
 /**
- * ==============================================================================
- * BỘ ICON SVG NÉT MẢNH CHO DANH MỤC (PHONG CÁCH GEARVN / TECH STORE)
- * ==============================================================================
+ * Bộ icon SVG nét mảnh cho khối Danh mục
  */
 const CategoryIcon = ({ type }) => {
   const props = {
@@ -268,9 +322,7 @@ const CategoryIcon = ({ type }) => {
 };
 
 /**
- * ==============================================================================
- * DANH SÁCH DANH MỤC PHONG CÁCH SHOPEE
- * ==============================================================================
+ * Danh sách danh mục phong cách Shopee
  */
 const SHOPEE_CATEGORIES = [
   {
@@ -377,7 +429,7 @@ const SHOPEE_CATEGORIES = [
   },
 ];
 
-// Hàm rút gọn số lượng đã bán giống Shopee (VD: 1250 -> 1,2k)
+// Hàm rút gọn số lượng đã bán (VD: 1250 -> 1,2k)
 const formatSoldCount = (count = 0) => {
   const num = Number(count) || 0;
   if (num >= 1000) {
@@ -389,10 +441,11 @@ const formatSoldCount = (count = 0) => {
 const MarketplaceHome = () => {
   const [products, setProducts] = useState([]);
   const [stores, setStores] = useState([]);
+  const [reviewsByProduct, setReviewsByProduct] = useState({});
   const [selectedCategory, setSelectedCategory] = useState('ALL');
   const [selectedStore, setSelectedStore] = useState('ALL');
-  const [sortBy, setSortBy] = useState('DEFAULT'); // DEFAULT, PRICE_ASC, PRICE_DESC, SOLD, NAME
-  const [priceRange, setPriceRange] = useState('ALL'); // ALL, UNDER_5M, 5M_20M, OVER_20M
+  const [sortBy, setSortBy] = useState('DEFAULT');
+  const [priceRange, setPriceRange] = useState('ALL');
   const [loading, setLoading] = useState(true);
   const [addedNotice, setAddedNotice] = useState(null);
   const [dailyVouchers, setDailyVouchers] = useState([]);
@@ -440,6 +493,8 @@ const MarketplaceHome = () => {
   const queryParam = searchParams.get('q') || '';
 
   useEffect(() => {
+    let isMounted = true;
+
     const fetchData = async () => {
       setLoading(true);
       try {
@@ -451,20 +506,97 @@ const MarketplaceHome = () => {
             ? marketplaceService.getUserSavedVouchers().catch(() => [])
             : Promise.resolve([]),
         ]);
-        setProducts(prodData);
-        setStores(storeData);
-        setDailyVouchers(Array.isArray(dailyData) ? dailyData : []);
-        setSavedVouchers(Array.isArray(savedData) ? savedData : []);
+        
+        if (!isMounted) return;
+
+        // 1. Kiểm tra an toàn: đảm bảo dữ liệu API trả về luôn là mảng (Array) để tránh lỗi trang
+        const safeProducts = Array.isArray(prodData) ? prodData : [];
+        const safeStores = Array.isArray(storeData) ? storeData : [];
+        const safeDailyVouchers = Array.isArray(dailyData) ? dailyData : [];
+        const safeSavedVouchers = Array.isArray(savedData) ? savedData : [];
+
+        // 2. Cập nhật dữ liệu sản phẩm, gian hàng và voucher vào state
+        setProducts(safeProducts);
+        setStores(safeStores);
+        setDailyVouchers(safeDailyVouchers);
+        setSavedVouchers(safeSavedVouchers);
+
+        // 3. Tự động gọi API lấy đánh giá thực tế cho các sản phẩm chưa có điểm sao
+        if (typeof marketplaceService.getReviews === 'function' && safeProducts.length > 0) {
+          // Tạo bộ nhớ đệm (cache) để tránh gọi trùng API cho cùng một mã sản phẩm
+          const reviewRequestCache = new Map();
+
+          const fetchReviewsCached = (code) => {
+            if (!reviewRequestCache.has(code)) {
+              reviewRequestCache.set(
+                code,
+                marketplaceService
+                  .getReviews(code)
+                  .then((res) => normalizeReviewList(res))
+                  .catch(() => [])
+              );
+            }
+            return reviewRequestCache.get(code);
+          };
+
+          // Lọc ra các sản phẩm chưa có sẵn dữ liệu sao để tránh gọi API dư thừa
+          const uniqueProductsMap = new Map();
+          safeProducts.forEach((p) => {
+            const productKey = String(p.sanPhamId ?? p.sku ?? p.id ?? '');
+            if (!productKey || uniqueProductsMap.has(productKey)) return;
+
+            const initialInfo = getProductRatingInfo(p);
+            if (!initialInfo.hasRating) {
+              uniqueProductsMap.set(productKey, p);
+            }
+          });
+
+          const uniqueEntries = Array.from(uniqueProductsMap.entries());
+
+          if (uniqueEntries.length > 0) {
+            // Chạy song song nhiều yêu cầu lấy đánh giá cùng lúc để trang tải nhanh hơn
+            const results = await Promise.allSettled(
+              uniqueEntries.map(async ([productKey, product]) => {
+                const candidateKeys = getProductReviewKeys(product);
+                for (const code of candidateKeys) {
+                  const list = await fetchReviewsCached(code);
+                  if (list.length > 0) {
+                    return [productKey, list];
+                  }
+                }
+                return [productKey, []];
+              })
+            );
+
+            // Kiểm tra lại xem người dùng còn ở trang này không trước khi cập nhật state
+            if (!isMounted) return;
+
+            const reviewMap = {};
+            results.forEach((res) => {
+              if (res.status === 'fulfilled') {
+                const [productKey, list] = res.value;
+                reviewMap[productKey] = list;
+              }
+            });
+            setReviewsByProduct(reviewMap);
+          }
+        }
       } catch (err) {
         console.error('Lỗi tải dữ liệu marketplace:', err);
       } finally {
-        setLoading(false);
+        if (isMounted) {
+          setLoading(false);
+        }
       }
     };
+
     fetchData();
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
-  // Tạo bảng tra cứu nhanh thông tin Gian hàng theo ID
+  // Bảng tra cứu nhanh thông tin Gian hàng theo ID
   const storeMap = useMemo(() => {
     const map = {};
     stores.forEach((store) => {
@@ -472,6 +604,18 @@ const MarketplaceHome = () => {
     });
     return map;
   }, [stores]);
+
+  // Đếm số lượng sản phẩm đang mở bán của từng gian hàng để hiển thị trên thẻ
+  const productCountByStore = useMemo(() => {
+    const counts = {};
+    products.forEach((p) => {
+      const storeId = String(p.khoHangId ?? p.cuaHangId ?? '');
+      if (storeId) {
+        counts[storeId] = (counts[storeId] || 0) + 1;
+      }
+    });
+    return counts;
+  }, [products]);
 
   const selectedStoreObj = useMemo(() => {
     if (selectedStore === 'ALL') return null;
@@ -564,12 +708,30 @@ const MarketplaceHome = () => {
       result.sort((a, b) => (b.giaBanHienTai || b.giaBan) - (a.giaBanHienTai || a.giaBan));
     } else if (sortBy === 'SOLD') {
       result.sort((a, b) => (b.soLuongDaBan || 0) - (a.soLuongDaBan || 0));
+    } else if (sortBy === 'RATING') {
+      result.sort((a, b) => {
+        const ratingA = getProductRatingInfo(a, reviewsByProduct[String(a.sanPhamId)]);
+        const ratingB = getProductRatingInfo(b, reviewsByProduct[String(b.sanPhamId)]);
+        if (ratingB.average !== ratingA.average) {
+          return ratingB.average - ratingA.average;
+        }
+        return ratingB.count - ratingA.count;
+      });
     } else if (sortBy === 'NAME') {
       result.sort((a, b) => (a.tenSanPham || '').localeCompare(b.tenSanPham || ''));
     }
 
     return result;
-  }, [products, selectedCategory, activeCategoryObj, selectedStore, queryParam, priceRange, sortBy]);
+  }, [
+    products,
+    reviewsByProduct,
+    selectedCategory,
+    activeCategoryObj,
+    selectedStore,
+    queryParam,
+    priceRange,
+    sortBy,
+  ]);
 
   const clearAllFilters = () => {
     setSelectedCategory('ALL');
@@ -591,79 +753,163 @@ const MarketplaceHome = () => {
       {addedNotice && (
         <div
           className={`toast-notification ${addedNotice.isExisting ? 'toast-warning' : ''}`}
-          style={addedNotice.isExisting ? { background: '#ea580c', borderLeft: '4px solid #fed7aa' } : undefined}
+          style={
+            addedNotice.isExisting
+              ? { background: '#ea580c', borderLeft: '4px solid #fed7aa' }
+              : undefined
+          }
         >
           <FiCheck size={18} /> {addedNotice.text}
         </div>
       )}
 
-      {/* 🌟 THANH TRƯỢT QUẢNG CÁO */}
+      {/* THANH TRƯỢT QUẢNG CÁO */}
       {!queryParam && (
         <section className="container promo-slider-section" style={{ paddingTop: '20px' }}>
           <PromoSlider products={products} stores={stores} />
         </section>
       )}
 
-      {/* 🏪 GIAN HÀNG CHÍNH HÃNG */}
+      {/* KHỐI GIAN HÀNG CHÍNH HÃNG - BỐ CỤC CHUYÊN NGHIỆP */}
       {!queryParam && (
         <section className="stores-section">
           <div className="container">
-            <div className="shopee-white-box">
-              <div className="section-header">
-                <div>
-                  <h3 className="section-title">GIAN HÀNG CHÍNH HÃNG TRÊN SÀN</h3>
-                  <p className="section-subtitle">
-                    Ghé thăm trang riêng của từng Chủ cửa hàng để nhận Voucher độc quyền
-                  </p>
+            <div className="official-stores-shell">
+              {/* Thanh tiêu đề khu vực Gian hàng */}
+              <div className="official-stores-header">
+                <div className="official-header-left">
+                  <div className="official-header-icon" aria-hidden="true">
+                    <FiShoppingBag size={20} />
+                  </div>
+                  <div className="official-header-copy">
+                    <div className="official-title-row">
+                      <h3 className="official-section-title">GIAN HÀNG CHÍNH HÃNG</h3>
+                      <span className="official-count-badge">{stores.length} gian hàng</span>
+                    </div>
+                    <div className="official-trust-strip">
+                      <span className="trust-item">
+                        <FiShield size={13} /> 100% Chính hãng
+                      </span>
+                      <span className="trust-divider" aria-hidden="true" />
+                      <span className="trust-item">
+                        <FiCheckCircle size={13} /> Đã kiểm duyệt chất lượng
+                      </span>
+                      <span className="trust-divider" aria-hidden="true" />
+                      <span className="trust-item trust-subtitle">
+                        Chọn gian hàng để lọc nhanh sản phẩm hoặc ghé thăm nhận ưu đãi
+                      </span>
+                    </div>
+                  </div>
                 </div>
+
                 <button
-                  className={`store-pill ${selectedStore === 'ALL' ? 'active' : ''}`}
+                  type="button"
+                  className={`store-filter-all-btn ${selectedStore === 'ALL' ? 'active' : ''}`}
                   onClick={() => setSelectedStore('ALL')}
                 >
-                  <FiGrid /> Tất Cả Gian Hàng
+                  <FiGrid size={15} />
+                  <span>Tất cả gian hàng</span>
                 </button>
               </div>
 
-              <div className="stores-grid">
-                {stores.map((store) => (
-                  <div
-                    key={store.id}
-                    className={`store-card ${selectedStore === store.id ? 'selected' : ''}`}
-                    onClick={() => setSelectedStore(store.id === selectedStore ? 'ALL' : store.id)}
-                  >
-                    <div className="store-avatar-wrap">
-                      <img
-                        src={store.anhDaiDienShop || DEFAULT_STORE_AVATAR}
-                        alt={store.tenKho}
-                        onError={(e) => {
-                          e.currentTarget.src = DEFAULT_STORE_AVATAR;
-                        }}
-                      />
-                    </div>
-                    <div className="store-info">
-                      <h4>{store.tenKho}</h4>
-                      <p className="store-address">📍 {store.diaChi || 'Cần Thơ'}</p>
-                      <div className="store-meta">
-                        <span className="store-rating">★ {store.rating || '4.9'}</span>
-                        <span className="store-verified">✓ Đã kiểm duyệt</span>
+              {/* Lưới danh sách Gian hàng */}
+              <div className="official-stores-grid">
+                {stores.map((store) => {
+                  const isSelected = String(selectedStore) === String(store.id);
+                  const storeProductCount = productCountByStore[String(store.id)] || 0;
+
+                  return (
+                    <div
+                      key={store.id}
+                      role="button"
+                      tabIndex={0}
+                      className={`official-store-card ${isSelected ? 'selected' : ''}`}
+                      onClick={() => setSelectedStore(isSelected ? 'ALL' : store.id)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setSelectedStore(isSelected ? 'ALL' : store.id);
+                        }
+                      }}
+                    >
+                      {/* Tầng trên: Ảnh đại diện & Thông tin chính */}
+                      <div className="store-card-top">
+                        <div className="store-avatar-frame">
+                          <img
+                            src={store.anhDaiDienShop || DEFAULT_STORE_AVATAR}
+                            alt={store.tenKho}
+                            loading="lazy"
+                            onError={(e) => {
+                              e.currentTarget.src = DEFAULT_STORE_AVATAR;
+                            }}
+                          />
+                          <span
+                            className="store-avatar-verified"
+                            title="Gian hàng chính hãng đã xác thực"
+                          >
+                            <FiCheck size={10} />
+                          </span>
+                        </div>
+
+                        <div className="store-card-identity">
+                          <div className="store-name-row">
+                            <h4 className="store-card-name" title={store.tenKho}>
+                              {store.tenKho}
+                            </h4>
+                            {isSelected ? (
+                              <span className="store-active-tag">Đang lọc</span>
+                            ) : (
+                              <span className="store-mall-tag">Mall</span>
+                            )}
+                          </div>
+
+                          <p className="store-card-address" title={store.diaChi || 'Cần Thơ'}>
+                            <FiMapPin size={13} className="store-inline-icon" />
+                            <span>{store.diaChi || 'Cần Thơ'}</span>
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Tầng dưới: Chỉ số uy tín & Nút truy cập gian hàng */}
+                      <div className="store-card-footer">
+                        <div className="store-metrics-group">
+                          <span className="store-metric-pill metric-rating" title="Đánh giá gian hàng">
+                            <FiStar size={12} className="metric-star-icon" />
+                            <span>{store.rating || '4.9'}</span>
+                          </span>
+
+                          <span className="store-metric-pill metric-verified">
+                            <FiShield size={12} />
+                            <span>Đã kiểm duyệt</span>
+                          </span>
+
+                          {storeProductCount > 0 && (
+                            <span className="store-metric-pill metric-count">
+                              <FiPackage size={12} />
+                              <span>{storeProductCount} SP</span>
+                            </span>
+                          )}
+                        </div>
+
+                        <Link
+                          to={`/stores/${store.id}`}
+                          className="btn-visit-official-store"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <span>Xem Shop</span>
+                          <FiArrowRight size={14} className="visit-arrow-icon" />
+                        </Link>
                       </div>
                     </div>
-                    <Link
-                      to={`/stores/${store.id}`}
-                      className="btn-visit-store"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      Xem Shop →
-                    </Link>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           </div>
         </section>
       )}
 
-      {/* 📦 KHỐI DANH MỤC PHONG CÁCH SHOPEE + ICON CÔNG NGHỆ */}
+      {/* KHỐI DANH MỤC PHONG CÁCH SHOPEE + ICON CÔNG NGHỆ */}
       <section className="shopee-category-section">
         <div className="container">
           <div className="shopee-category-card">
@@ -671,6 +917,7 @@ const MarketplaceHome = () => {
               <h3 className="shopee-category-title">DANH MỤC</h3>
               {selectedCategory !== 'ALL' && (
                 <button
+                  type="button"
                   className="btn-category-reset"
                   onClick={() => setSelectedCategory('ALL')}
                 >
@@ -701,7 +948,7 @@ const MarketplaceHome = () => {
         </div>
       </section>
 
-      {/* 🛒 DANH SÁCH SẢN PHẨM PHONG CÁCH SHOPEE */}
+      {/* DANH SÁCH SẢN PHẨM */}
       <section className="catalog-section">
         <div className="container">
           {/* 🎟️ KHUNG VOUCHER HÔM NAY (TỰ ĐỘNG 5 MÃ/NGÀY TỪ THỨ 2 - CHỦ NHẬT) */}
@@ -831,6 +1078,7 @@ const MarketplaceHome = () => {
                 </label>
                 <select value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
                   <option value="DEFAULT">Phổ biến</option>
+                  <option value="RATING">Đánh giá cao nhất</option>
                   <option value="SOLD">Bán chạy nhất</option>
                   <option value="PRICE_ASC">Giá: Thấp đến Cao</option>
                   <option value="PRICE_DESC">Giá: Cao đến Thấp</option>
@@ -852,6 +1100,7 @@ const MarketplaceHome = () => {
 
               {hasActiveFilters && (
                 <button
+                  type="button"
                   className="btn-reset-filters"
                   onClick={clearAllFilters}
                   title="Đặt lại bộ lọc"
@@ -918,10 +1167,11 @@ const MarketplaceHome = () => {
                   ? Math.round(((originalPrice - price) / originalPrice) * 100)
                   : 0;
 
-                // Lấy thông tin số sao trung bình thực tế của sản phẩm
-                const ratingInfo = getProductRatingInfo(p);
+                const ratingInfo = getProductRatingInfo(
+                  p,
+                  reviewsByProduct[String(p.sanPhamId)]
+                );
 
-                // Tra cứu thông tin cửa hàng để lấy ảnh đại diện và tên chính xác
                 const storeInfo =
                   storeMap[String(p.khoHangId)] || storeMap[String(p.cuaHangId)] || null;
                 const storeAvatar =
@@ -981,14 +1231,18 @@ const MarketplaceHome = () => {
                           )}
                         </div>
 
-                        {/* Hiển thị số sao trung bình thực tế hoặc "Chưa có sao" */}
+                        {/* Số sao trung bình sử dụng icon vector đồng bộ */}
                         <div className="shopee-meta-row">
                           {ratingInfo.hasRating ? (
-                            <span className="shopee-rating">
-                              <span className="shopee-star">★</span> {ratingInfo.average}
-                              {ratingInfo.count ? (
+                            <span
+                              className="shopee-rating"
+                              title={`Trung bình ${ratingInfo.averageText}/5 sao từ ${ratingInfo.count} đánh giá`}
+                            >
+                              <FiStar size={12} className="shopee-star-icon" />{' '}
+                              {ratingInfo.averageText}
+                              {ratingInfo.count > 0 && (
                                 <span className="shopee-rating-count"> ({ratingInfo.count})</span>
-                              ) : null}
+                              )}
                             </span>
                           ) : (
                             <span className="shopee-no-rating">Chưa có sao</span>

@@ -12,7 +12,11 @@ const resolveGatewayUrl = () => {
 
 
 
-export const API_BASE_URL = resolveGatewayUrl();
+
+
+
+export const API_BASE_URL = import.meta.env.VITE_API_GATEWAY_URL || 'http://10.10.5.237:8080';
+
 
 
 

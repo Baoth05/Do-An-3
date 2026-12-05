@@ -34,147 +34,379 @@
 }
 
 /* ==========================================================================
-   KHỐI GIAN HÀNG (STORES SECTION)
+   KHỐI GIAN HÀNG CHÍNH HÃNG (OFFICIAL STORES - PROFESSIONAL LAYOUT)
    ========================================================================== */
 .stores-section {
   margin-top: 20px;
   margin-bottom: 20px;
 }
 
-.shopee-white-box {
+.official-stores-shell {
   background: #ffffff;
-  border-radius: 4px;
-  padding: 20px;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  border-radius: 8px;
+  border: 1px solid #eceef2;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+  overflow: hidden;
 }
 
-.section-header {
+/* Thanh tiêu đề phía trên */
+.official-stores-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 16px;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-.section-title {
-  font-size: 16px;
-  font-weight: 700;
-  color: #ee4d2d;
-  margin: 0 0 4px 0;
-  letter-spacing: 0.3px;
-}
-
-.section-subtitle {
-  font-size: 13px;
-  color: #757575;
-  margin: 0;
-}
-
-.store-pill {
-  background: #ffffff;
-  border: 1px solid #d9d9d9;
-  color: #333333;
-  padding: 8px 14px;
-  border-radius: 4px;
-  font-weight: 600;
-  font-size: 13px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  transition: all 0.2s;
-}
-
-.store-pill.active,
-.store-pill:hover {
-  background: #ee4d2d;
-  color: #ffffff;
-  border-color: #ee4d2d;
-}
-
-.stores-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
   gap: 16px;
+  flex-wrap: wrap;
+  padding: 18px 22px;
+  background: linear-gradient(180deg, #fffaf8 0%, #ffffff 100%);
+  border-bottom: 1px solid #f1f3f5;
 }
 
-.store-card {
-  background: #ffffff;
-  border: 1px solid #eeeeee;
-  border-radius: 6px;
-  padding: 14px;
+.official-header-left {
   display: flex;
   align-items: center;
   gap: 14px;
-  cursor: pointer;
-  transition: all 0.2s;
+  min-width: 0;
 }
 
-.store-card:hover,
-.store-card.selected {
-  border-color: #ee4d2d;
-  box-shadow: 0 4px 12px rgba(238, 77, 45, 0.1);
-}
-
-.store-avatar-wrap img {
-  width: 56px;
-  height: 56px;
-  border-radius: 8px;
-  object-fit: cover;
-  border: 1px solid #eeeeee;
-}
-
-.store-info {
-  flex: 1;
-}
-
-.store-info h4 {
-  font-size: 14px;
-  font-weight: 700;
-  color: #222222;
-  margin: 0 0 4px 0;
-}
-
-.store-address {
-  font-size: 12px;
-  color: #757575;
-  margin: 0 0 6px 0;
-}
-
-.store-meta {
+.official-header-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: #fff0ec;
+  color: #ee4d2d;
+  border: 1px solid #ffd8ce;
   display: flex;
-  gap: 12px;
-  font-size: 11px;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
-.store-rating {
-  color: #f59e0b;
+.official-header-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.official-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.official-section-title {
+  font-size: 16px;
   font-weight: 700;
+  color: #1e293b;
+  margin: 0;
+  letter-spacing: 0.4px;
 }
 
-.store-verified {
-  color: #10b981;
+.official-count-badge {
+  font-size: 11.5px;
   font-weight: 600;
+  color: #ee4d2d;
+  background: #fff0ec;
+  border: 1px solid #ffcabf;
+  padding: 2px 9px;
+  border-radius: 999px;
+  line-height: 1.4;
 }
 
-.btn-visit-store {
-  font-size: 12px;
+.official-trust-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12.5px;
+  color: #64748b;
+}
+
+.trust-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 500;
+  color: #475569;
+}
+
+.trust-item svg {
+  color: #ee4d2d;
+  flex-shrink: 0;
+}
+
+.trust-subtitle {
+  font-weight: 400;
+  color: #64748b;
+}
+
+.trust-divider {
+  width: 1px;
+  height: 12px;
+  background: #cbd5e1;
+}
+
+/* Nút "Tất cả gian hàng" */
+.store-filter-all-btn {
+  background: #ffffff;
+  border: 1px solid #d5dbe3;
+  color: #334155;
+  padding: 9px 16px;
+  border-radius: 6px;
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.store-filter-all-btn:hover {
+  border-color: #ee4d2d;
+  color: #ee4d2d;
+  background: #fff5f2;
+}
+
+.store-filter-all-btn.active {
+  background: #ee4d2d;
+  color: #ffffff;
+  border-color: #ee4d2d;
+  box-shadow: 0 3px 10px rgba(238, 77, 45, 0.22);
+}
+
+/* Lưới thẻ Gian hàng: 3 cột cân đối trên Desktop */
+.official-stores-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  padding: 20px 22px;
+}
+
+/* Thẻ Gian hàng cấu trúc 2 tầng */
+.official-store-card {
+  background: #ffffff;
+  border: 1px solid #e6e8ec;
+  border-radius: 8px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  cursor: pointer;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease, background-color 0.2s ease;
+  outline: none;
+}
+
+.official-store-card:hover {
+  border-color: #f8a28e;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.07);
+  transform: translateY(-2px);
+}
+
+.official-store-card:focus-visible {
+  box-shadow: 0 0 0 3px rgba(238, 77, 45, 0.25);
+}
+
+.official-store-card.selected {
+  border-color: #ee4d2d;
+  background: #fff9f7;
+  box-shadow: 0 6px 18px rgba(238, 77, 45, 0.14);
+}
+
+/* Tầng trên của thẻ */
+.store-card-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.store-avatar-frame {
+  position: relative;
+  width: 58px;
+  height: 58px;
+  flex-shrink: 0;
+}
+
+.store-avatar-frame img {
+  width: 100%;
+  height: 100%;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  display: block;
+}
+
+.store-avatar-verified {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: #059669;
+  color: #ffffff;
+  border: 2px solid #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
+}
+
+.store-card-identity {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.store-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.store-card-name {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #0f172a;
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.store-mall-tag {
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: #ee4d2d;
+  background: #fff0ec;
+  border: 1px solid #ffcabf;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.store-active-tag {
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 700;
+  color: #ffffff;
+  background: #ee4d2d;
+  padding: 2px 7px;
+  border-radius: 4px;
+}
+
+.store-card-address {
+  margin: 0;
+  font-size: 12.5px;
+  color: #64748b;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.store-card-address span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.store-inline-icon {
+  color: #94a3b8;
+  flex-shrink: 0;
+}
+
+/* Tầng dưới của thẻ: Chỉ số uy tín + Nút Xem Shop */
+.store-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid #f1f5f9;
+}
+
+.store-metrics-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.store-metric-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 3px 7px;
+  border-radius: 4px;
+  line-height: 1.2;
+}
+
+.metric-rating {
+  color: #b45309;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+}
+
+.metric-star-icon {
+  color: #f59e0b;
+  fill: #f59e0b;
+}
+
+.metric-verified {
+  color: #047857;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+}
+
+.metric-count {
+  color: #475569;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+/* Nút Xem Shop */
+.btn-visit-official-store {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
   font-weight: 600;
   color: #ee4d2d;
   text-decoration: none;
   background: #fff5f2;
   border: 1px solid #ffcabf;
-  padding: 7px 12px;
-  border-radius: 4px;
+  padding: 6px 12px;
+  border-radius: 6px;
   white-space: nowrap;
-  transition: all 0.2s;
+  flex-shrink: 0;
+  transition: all 0.2s ease;
 }
 
-.btn-visit-store:hover {
+.visit-arrow-icon {
+  transition: transform 0.2s ease;
+}
+
+.btn-visit-official-store:hover {
   background: #ee4d2d;
   color: #ffffff;
   border-color: #ee4d2d;
+}
+
+.btn-visit-official-store:hover .visit-arrow-icon {
+  transform: translateX(3px);
 }
 
 /* ==========================================================================
@@ -224,7 +456,6 @@
   background: #fff5f2;
 }
 
-/* Lưới 8 cột x 2 hàng giống Shopee */
 .shopee-category-grid {
   display: grid;
   grid-template-columns: repeat(8, 1fr);
@@ -282,7 +513,6 @@
   overflow: hidden;
 }
 
-/* Trạng thái danh mục đang được chọn */
 .shopee-cat-item.active {
   background: #fff5f2;
   box-shadow: inset 0 0 0 1.5px #ee4d2d;
@@ -444,7 +674,6 @@
   flex-direction: column;
 }
 
-/* Ảnh vuông 1:1 */
 .shopee-img-wrap {
   position: relative;
   width: 100%;
@@ -498,7 +727,6 @@
   transform: translateY(0);
 }
 
-/* Nhãn "Yêu thích" đặc trưng Shopee bên góc trái */
 .shopee-badge-like {
   position: absolute;
   top: 10px;
@@ -522,7 +750,6 @@
   border-left: 4px solid transparent;
 }
 
-/* Nhãn giảm giá % nền cam nhạt góc phải */
 .shopee-badge-discount {
   position: absolute;
   top: 0;
@@ -561,7 +788,6 @@
   font-weight: 500;
 }
 
-/* Nhãn phụ dưới tên sản phẩm */
 .shopee-tags-row {
   display: flex;
   align-items: center;
@@ -601,7 +827,6 @@
   font-weight: 600;
 }
 
-/* Giá bán màu cam đỏ chuẩn Shopee */
 .shopee-price-row {
   display: flex;
   align-items: baseline;
@@ -636,7 +861,6 @@
   text-decoration: line-through;
 }
 
-/* Hàng sao vàng + lượt đã bán */
 .shopee-meta-row {
   display: flex;
   align-items: center;
@@ -653,12 +877,12 @@
   font-weight: 500;
 }
 
-.shopee-star {
-  color: #ffce3d;
-  font-size: 13px;
+.shopee-star-icon {
+  color: #f59e0b;
+  fill: #f59e0b;
+  flex-shrink: 0;
 }
 
-/* Trạng thái sản phẩm chưa có lượt đánh giá */
 .shopee-no-rating {
   font-size: 11px;
   color: #9ca3af;
@@ -675,7 +899,6 @@
   color: rgba(0, 0, 0, 0.65);
 }
 
-/* Dòng ảnh đại diện + tên gian hàng trên thẻ sản phẩm */
 .shopee-shop-row {
   display: flex;
   align-items: center;
@@ -705,7 +928,6 @@
   color: #555555;
 }
 
-/* Ảnh đại diện nhỏ trên thẻ lọc Gian hàng (product-summary-bar) */
 .badge-store-avatar {
   width: 16px;
   height: 16px;
@@ -713,6 +935,31 @@
   object-fit: cover;
   border: 1px solid #ffcabf;
   flex-shrink: 0;
+}
+
+/* Nút thêm vào giỏ hàng trên thẻ sản phẩm */
+.shopee-btn-cart {
+  width: 100%;
+  border: none;
+  border-top: 1px solid #f2f2f2;
+  background: #ffffff;
+  color: #ee4d2d;
+  padding: 9px 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.shopee-product-card:hover .shopee-btn-cart,
+.shopee-btn-cart:hover {
+  background: #ee4d2d;
+  color: #ffffff;
+  border-top-color: #ee4d2d;
 }
 
 /* ==========================================================================
@@ -847,6 +1094,9 @@
    RESPONSIVE (TỰ ĐỘNG CO GIÃN TRÊN TABLET & ĐIỆN THOẠI)
    ========================================================================== */
 @media (max-width: 1120px) {
+  .official-stores-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .shopee-category-grid {
     grid-template-columns: repeat(4, 1fr);
   }
@@ -858,6 +1108,24 @@
 @media (max-width: 860px) {
   .shopee-products-grid {
     grid-template-columns: repeat(3, 1fr);
+  }
+  .trust-subtitle,
+  .trust-divider:last-of-type {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .official-stores-header {
+    padding: 16px;
+  }
+  .official-stores-grid {
+    grid-template-columns: 1fr;
+    padding: 14px 16px;
+  }
+  .store-filter-all-btn {
+    width: 100%;
+    justify-content: center;
   }
 }
 
@@ -874,7 +1142,9 @@
   }
 }
 
-/* 🎟️ KHUNG VOUCHER HÔM NAY TRÊN TRANG CHỦ */
+/* ==========================================================================
+   KHUNG VOUCHER HÔM NAY TRÊN TRANG CHỦ
+   ========================================================================== */
 .daily-voucher-box {
   background: #ffffff;
   border: 1px solid #fed7aa;
@@ -949,6 +1219,10 @@
   white-space: nowrap;
 }
 
+.btn-all-vouchers:hover {
+  text-decoration: underline;
+}
+
 .daily-voucher-header-right {
   display: flex;
   align-items: center;
@@ -1001,10 +1275,6 @@
   font-weight: 800;
   color: #ee4d2d;
   font-size: 12px;
-}
-
-.btn-all-vouchers:hover {
-  text-decoration: underline;
 }
 
 .daily-voucher-grid {

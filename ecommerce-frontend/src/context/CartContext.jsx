@@ -37,11 +37,14 @@ export const CartProvider = ({ children }) => {
       (item) => item.sanPhamId === sanPhamId && item.khoHangId === khoHangId
     );
 
-  // Bắt buộc đăng nhập khách hàng mới cho phép thêm vào giỏ và mua hàng
-  const addToCart = (product, quantity = 1) => {
-    if (!authService.isCustomerAuthenticated()) {
-      return false;
-    }
+  // Bên trong CartProvider, sửa hàm addToCart:
+const addToCart = (product, quantity = 1) => {
+  // Kiểm tra trạng thái đăng nhập trước khi cho phép thêm vào giỏ
+  const currentCustomer = authService.getCurrentCustomer();
+  if (!currentCustomer) {
+    alert('Bạn phải đăng nhập');
+    return false;
+  }
 
     const maxStock = product.soLuongThucTe || 999;
 

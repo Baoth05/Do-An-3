@@ -13,7 +13,11 @@ export default defineConfig({
       // Bất kỳ API nào bắt đầu bằng '/api' sẽ được Vite chuyển tiếp sang Backend
       '/api': {
 
+<<<<<<< Updated upstream
         target: 'http://localhost:8080', // Địa chỉ Backend API Gateway
+=======
+        target: 'http://10.10.5.237:8080', // Địa chỉ Backend API Gateway
+>>>>>>> Stashed changes
 
         changeOrigin: true,
         // Dòng này sẽ xóa chữ '/api' trước khi gửi đến Backend

@@ -1,133 +1,693 @@
-/* src/pages/Seller/SellerDashboard.css - Bright Modern Dashboard */
+/* src/pages/Seller/SellerDashboard.css - Executive Analytics Dashboard */
 
 .seller-dashboard-page {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 22px;
 }
 
+/* ==================== 1. BANNER CHÀO MỪNG ==================== */
 .dashboard-welcome-banner {
-  background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 60%, #ffffff 100%);
+  background: linear-gradient(135deg, #ffffff 0%, #fff7ed 65%, #ffedd5 100%);
   border: 1px solid #fed7aa;
-  padding: 28px;
+  padding: 24px 28px;
   border-radius: 16px;
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 20px;
-  box-shadow: 0 2px 8px rgba(234, 88, 12, 0.05);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+}
+
+.welcome-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: #ea580c;
+  background: rgba(234, 88, 12, 0.1);
+  padding: 4px 10px;
+  border-radius: 999px;
+  margin-bottom: 8px;
 }
 
 .dashboard-welcome-banner h2 {
   margin: 0 0 6px 0;
-  font-size: 22px;
+  font-size: 21px;
   font-weight: 800;
-  color: #9a3412;
-  letter-spacing: -0.2px;
+  color: #0f172a;
+  letter-spacing: -0.3px;
 }
 
 .dashboard-welcome-banner p {
   margin: 0;
-  color: #64748b;
-  font-size: 14px;
-  max-width: 600px;
+  color: #475569;
+  font-size: 13.5px;
+  max-width: 620px;
   line-height: 1.5;
 }
 
-.dashboard-welcome-banner strong {
+.welcome-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.btn-refresh-dashboard {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: #ffffff;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-refresh-dashboard:hover:not(:disabled) {
+  border-color: #ea580c;
   color: #ea580c;
+}
+
+.btn-refresh-dashboard:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.spin-icon {
+  animation: dash-spin 0.9s linear infinite;
+}
+
+@keyframes dash-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .btn-go-publish {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  background: linear-gradient(135deg, #ff7a18 0%, #ea580c 100%);
+  background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
   color: #ffffff;
-  padding: 12px 22px;
+  padding: 11px 18px;
   border-radius: 10px;
   font-weight: 700;
-  font-size: 14px;
+  font-size: 13.5px;
   text-decoration: none;
   white-space: nowrap;
-  box-shadow: 0 4px 12px rgba(234, 88, 12, 0.25);
-  transition: all 0.2s;
+  box-shadow: 0 6px 16px rgba(234, 88, 12, 0.28);
+  transition: all 0.2s ease;
 }
 
 .btn-go-publish:hover {
-  box-shadow: 0 6px 16px rgba(234, 88, 12, 0.35);
+  box-shadow: 0 8px 20px rgba(234, 88, 12, 0.36);
   transform: translateY(-1px);
 }
 
-/* KPI Grid */
+/* ==================== 2. LƯỚI 5 Ô KPI THỐNG KÊ ==================== */
 .kpi-metrics-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 20px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 16px;
 }
 
 .kpi-card {
   background: #ffffff;
   border: 1px solid #e2e8f0;
   border-radius: 14px;
-  padding: 20px;
+  padding: 18px;
   display: flex;
-  align-items: center;
-  gap: 16px;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.02);
-  transition: all 0.2s;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.025);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  border-top: 3px solid transparent;
 }
 
 .kpi-card:hover {
   transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06);
   border-color: #cbd5e1;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.05);
+}
+
+.kpi-card.accent-emerald { border-top-color: #10b981; }
+.kpi-card.accent-rose { border-top-color: #f43f5e; }
+.kpi-card.accent-amber { border-top-color: #f59e0b; }
+.kpi-card.accent-indigo { border-top-color: #6366f1; }
+.kpi-card.accent-blue { border-top-color: #3b82f6; }
+
+.kpi-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.kpi-label {
+  font-size: 12.5px;
+  color: #64748b;
+  font-weight: 600;
 }
 
 .kpi-icon {
-  width: 50px;
-  height: 50px;
-  border-radius: 14px;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 24px;
   flex-shrink: 0;
 }
 
 .bg-emerald { background: #ecfdf5; color: #059669; }
+.bg-rose { background: #fff1f2; color: #e11d48; }
 .bg-amber { background: #fff7ed; color: #ea580c; }
-.bg-indigo { background: #e0e7ff; color: #4338ca; }
+.bg-indigo { background: #eef2ff; color: #4f46e5; }
 .bg-blue { background: #eff6ff; color: #2563eb; }
 
-.kpi-label {
-  display: block;
-  font-size: 12px;
-  color: #64748b;
-  font-weight: 600;
-  margin-bottom: 4px;
+.kpi-val {
+  font-size: 21px;
+  font-weight: 800;
+  color: #0f172a;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
 }
 
-.kpi-val {
-  display: block;
-  font-size: 22px;
+.kpi-unit {
+  font-size: 13px;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.kpi-sub {
+  font-size: 11.5px;
+  color: #64748b;
+  line-height: 1.35;
+}
+
+.kpi-sub strong {
+  color: #334155;
+}
+
+.text-warn {
+  color: #d97706;
+  font-weight: 600;
+}
+
+/* ==================== 3. KHUNG BIỂU ĐỒ PHÂN TÍCH ==================== */
+.charts-primary-grid {
+  display: grid;
+  grid-template-columns: 1.65fr 1fr;
+  gap: 18px;
+}
+
+.charts-secondary-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: 18px;
+}
+
+.analytics-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 20px 22px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.025);
+  display: flex;
+  flex-direction: column;
+}
+
+.analytics-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+}
+
+.analytics-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.analytics-icon-box {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: #f1f5f9;
+  color: #334155;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.analytics-icon-box.icon-orange {
+  background: #fff7ed;
+  color: #ea580c;
+}
+
+.analytics-icon-box.icon-indigo {
+  background: #eef2ff;
+  color: #4f46e5;
+}
+
+.analytics-card-header h3,
+.recent-orders-card h3 {
+  margin: 0 0 3px 0;
+  font-size: 15.5px;
   font-weight: 800;
   color: #0f172a;
 }
 
-.kpi-sub {
+.analytics-card-header p,
+.recent-orders-card p {
+  margin: 0;
+  font-size: 12.5px;
+  color: #64748b;
+}
+
+.chart-range-tabs {
+  display: inline-flex;
+  background: #f1f5f9;
+  padding: 3px;
+  border-radius: 8px;
+  gap: 3px;
+}
+
+.chart-range-tabs button {
+  border: none;
+  background: transparent;
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 11px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.chart-range-tabs button.active {
+  background: #ffffff;
+  color: #ea580c;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+}
+
+.chart-empty-state {
+  flex: 1;
+  min-height: 190px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: #94a3b8;
+  font-size: 13px;
+  text-align: center;
+  background: #f8fafc;
+  border: 1px dashed #e2e8f0;
+  border-radius: 10px;
+  padding: 20px;
+}
+
+/* --- BIỂU ĐỒ CỘT DOANH THU --- */
+.bar-chart-shell {
+  display: flex;
+  gap: 12px;
+  height: 230px;
+  padding-top: 14px;
+}
+
+.bar-chart-yaxis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding-bottom: 26px;
   font-size: 11px;
+  font-weight: 600;
+  color: #94a3b8;
+  min-width: 44px;
+  font-variant-numeric: tabular-nums;
+}
+
+.bar-chart-plot {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.bar-chart-gridlines {
+  position: absolute;
+  inset: 0 0 26px 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.bar-chart-gridlines span {
+  display: block;
+  width: 100%;
+  border-top: 1px dashed #e2e8f0;
+}
+
+.bar-chart-columns {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-around;
+  gap: 10px;
+  height: 100%;
+}
+
+.bar-col-item {
+  position: relative;
+  flex: 1;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  cursor: pointer;
+}
+
+.bar-track {
+  flex: 1;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0 4px;
+}
+
+.bar-fill {
+  width: 100%;
+  max-width: 42px;
+  background: linear-gradient(180deg, #fb923c 0%, #ea580c 100%);
+  border-radius: 7px 7px 2px 2px;
+  transition: height 0.35s ease, filter 0.18s ease, transform 0.18s ease;
+}
+
+.bar-fill.bar-zero {
+  background: #e2e8f0;
+  border-radius: 3px;
+}
+
+.bar-col-item.hovered .bar-fill:not(.bar-zero) {
+  filter: brightness(1.07);
+  transform: scaleX(1.06);
+  box-shadow: 0 6px 14px rgba(234, 88, 12, 0.28);
+}
+
+.bar-xlabel {
+  margin-top: 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.bar-col-item.hovered .bar-xlabel {
+  color: #0f172a;
+}
+
+.bar-tooltip {
+  position: absolute;
+  bottom: calc(100% - 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: #0f172a;
+  color: #ffffff;
+  padding: 8px 11px;
+  border-radius: 8px;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.25);
+  white-space: nowrap;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  pointer-events: none;
+}
+
+.tt-date {
+  font-size: 10.5px;
   color: #94a3b8;
 }
 
-.text-warn { color: #d97706; }
+.tt-rev {
+  font-size: 13px;
+  color: #fdba74;
+}
 
-/* Low stock alert */
+.tt-sub {
+  font-size: 11px;
+  color: #e2e8f0;
+}
+
+/* --- BIỂU ĐỒ TRÒN (DONUT CHART) --- */
+.donut-layout {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex: 1;
+}
+
+.donut-svg-wrap {
+  position: relative;
+  width: 148px;
+  height: 148px;
+  flex-shrink: 0;
+}
+
+.donut-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.donut-slice {
+  cursor: pointer;
+  transition: stroke-width 0.18s ease, opacity 0.18s ease;
+}
+
+.donut-center-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  pointer-events: none;
+  padding: 18px;
+}
+
+.donut-center-label strong {
+  font-size: 22px;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.1;
+}
+
+.donut-center-label span {
+  font-size: 11px;
+  color: #64748b;
+  font-weight: 600;
+  margin-top: 2px;
+  max-width: 90px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.donut-legend-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.donut-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  transition: background 0.15s ease;
+  cursor: default;
+}
+
+.donut-legend-item.highlighted,
+.donut-legend-item:hover {
+  background: #f8fafc;
+}
+
+.legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+.legend-name {
+  flex: 1;
+  color: #334155;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.legend-val {
+  color: #0f172a;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.legend-pct {
+  font-size: 11.5px;
+  color: #64748b;
+  min-width: 34px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- TOP SẢN PHẨM BÁN CHẠY (CỘT NGANG) --- */
+.link-view-all-sm {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #ea580c;
+  text-decoration: none;
+}
+
+.link-view-all-sm:hover {
+  text-decoration: underline;
+}
+
+.top-products-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.top-prod-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.top-prod-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.top-prod-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.rank-badge {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 11.5px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.rank-badge.rank-1 { background: #fef3c7; color: #b45309; }
+.rank-badge.rank-2 { background: #e2e8f0; color: #334155; }
+.rank-badge.rank-3 { background: #ffedd5; color: #c2410c; }
+
+.top-prod-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: #1e293b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.top-prod-nums {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.top-prod-nums strong {
+  color: #0f172a;
+}
+
+.top-prod-nums span {
+  color: #ea580c;
+  font-weight: 700;
+  background: #fff7ed;
+  padding: 2px 7px;
+  border-radius: 5px;
+}
+
+.top-prod-bar-track {
+  width: 100%;
+  height: 7px;
+  background: #f1f5f9;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.top-prod-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #6366f1 0%, #3b82f6 100%);
+  border-radius: 999px;
+  transition: width 0.35s ease;
+}
+
+/* ==================== 4. CẢNH BÁO TỒN KHO THẤP ==================== */
 .low-stock-alert-box {
   background: #fffbeb;
   border: 1px solid #fde68a;
   border-radius: 14px;
   padding: 18px 20px;
+}
+
+.alert-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
 }
 
 .alert-title {
@@ -136,8 +696,21 @@
   gap: 8px;
   font-weight: 700;
   color: #b45309;
-  font-size: 15px;
-  margin-bottom: 6px;
+  font-size: 14.5px;
+}
+
+.btn-restock-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #b45309;
+  text-decoration: none;
+}
+
+.btn-restock-link:hover {
+  text-decoration: underline;
 }
 
 .low-stock-alert-box p {
@@ -153,42 +726,34 @@
 }
 
 .low-prod-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   background: #ffffff;
   border: 1px solid #fcd34d;
-  color: #b45309;
+  color: #92400e;
   font-size: 12px;
-  font-weight: 600;
-  padding: 4px 10px;
-  border-radius: 6px;
+  font-weight: 500;
+  padding: 5px 10px;
+  border-radius: 7px;
 }
 
-/* Recent Orders */
+/* ==================== 5. BẢNG ĐƠN HÀNG GẦN ĐÂY ==================== */
 .recent-orders-card {
   background: #ffffff;
   border: 1px solid #e2e8f0;
   border-radius: 14px;
-  padding: 24px;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.02);
+  padding: 22px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.025);
 }
 
 .card-header-flex {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 20px;
-}
-
-.card-header-flex h3 {
-  margin: 0 0 4px 0;
-  font-size: 18px;
-  font-weight: 800;
-  color: #0f172a;
-}
-
-.card-header-flex p {
-  margin: 0;
-  font-size: 13px;
-  color: #64748b;
+  gap: 12px;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
 }
 
 .link-view-all {
@@ -199,12 +764,14 @@
   font-size: 13px;
   font-weight: 700;
   text-decoration: none;
-  transition: all 0.2s;
 }
 
 .link-view-all:hover {
   text-decoration: underline;
-  transform: translateX(2px);
+}
+
+.table-responsive {
+  overflow-x: auto;
 }
 
 .seller-simple-table {
@@ -215,35 +782,145 @@
 
 .seller-simple-table th {
   background: #f8fafc;
-  padding: 12px 14px;
+  padding: 11px 14px;
   color: #475569;
   font-weight: 700;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
   border-bottom: 1px solid #e2e8f0;
   text-align: left;
+  white-space: nowrap;
 }
 
 .seller-simple-table td {
-  padding: 14px;
+  padding: 13px 14px;
   border-bottom: 1px solid #f1f5f9;
+  vertical-align: middle;
 }
 
-.text-danger { color: #ea580c; font-weight: 700; }
-.badge-payment.paid { color: #059669; font-weight: 600; }
-.badge-payment.unpaid { color: #d97706; font-weight: 600; }
+.seller-simple-table tbody tr:hover {
+  background: #f8fafc;
+}
+
+.order-code-cell {
+  color: #0f172a;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12.5px;
+}
+
+.customer-name-cell {
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.text-muted {
+  color: #64748b;
+  font-size: 11.5px;
+}
+
+.text-danger {
+  color: #ea580c;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.carrier-chip {
+  display: inline-block;
+  background: #f1f5f9;
+  color: #334155;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 6px;
+}
+
+.badge-payment {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.badge-payment.paid { color: #059669; }
+.badge-payment.unpaid { color: #d97706; }
+
+.badge-ord-status {
+  display: inline-block;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.badge-ord-status.st-completed { background: #ecfdf5; color: #059669; }
+.badge-ord-status.st-shipping { background: #eef2ff; color: #4f46e5; }
+.badge-ord-status.st-confirmed { background: #eff6ff; color: #2563eb; }
+.badge-ord-status.st-pending { background: #fff7ed; color: #d97706; }
+.badge-ord-status.st-cancelled { background: #fef2f2; color: #dc2626; }
 
 .btn-detail-sm {
-  padding: 5px 12px;
+  display: inline-block;
+  padding: 6px 13px;
   background: #fff7ed;
   color: #ea580c;
   border: 1px solid #fed7aa;
-  border-radius: 6px;
+  border-radius: 7px;
   text-decoration: none;
   font-size: 12px;
   font-weight: 700;
-  transition: all 0.2s;
+  transition: all 0.2s ease;
 }
 
 .btn-detail-sm:hover {
   background: #ea580c;
   color: #ffffff;
+  border-color: #ea580c;
+}
+
+.dashboard-loading,
+.no-data-notice {
+  text-align: center;
+  padding: 32px 16px;
+  color: #64748b;
+  font-size: 13.5px;
+}
+
+/* ==================== RESPONSIVE ==================== */
+@media (max-width: 1360px) {
+  .kpi-metrics-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1120px) {
+  .charts-primary-grid,
+  .charts-secondary-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 768px) {
+  .dashboard-welcome-banner {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .kpi-metrics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .donut-layout {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .donut-svg-wrap {
+    margin: 0 auto;
+  }
+}
+
+@media (max-width: 520px) {
+  .kpi-metrics-grid {
+    grid-template-columns: 1fr;
+  }
 }
