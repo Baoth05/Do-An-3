@@ -179,7 +179,7 @@ const StaffManagement = ({ onRefreshStats }) => {
             <tr>
               <td colSpan="5" style={{ textAlign: 'center', padding: '40px' }}>
                 <FiRefreshCw className="spin-icon" size={24} style={{ color: '#d63031' }} />
-                <p style={{ marginTop: '8px', color: '#636e72' }}>Đang nạp danh sách nhân sự từ Backend...</p>
+                <p style={{ marginTop: '8px', color: '#636e72' }}>Đang tải danh sách nhân sự...</p>
               </td>
             </tr>
           ) : staffList.length === 0 ? (

@@ -16,14 +16,13 @@ const AdminLayout = () => {
     navigate('/login');
   };
 
-  // 🌟 Hàm chuyển đổi đường dẫn URL thành Tên trang để hiển thị Breadcrumb
   const getPageTitle = (pathname) => {
-    if (pathname.includes('/supply-contracts')) return 'Duyệt hợp đồng cung ứng';
-    if (pathname.includes('/payments')) return 'Duyệt nạp ví & Crypto';
+    if (pathname.includes('/supply-contracts')) return 'Hợp đồng cung ứng';
+    if (pathname.includes('/payments')) return 'Nạp ví & Crypto';
     if (pathname.includes('/finance')) return 'Quản lý tài chính';
-    if (pathname.includes('/user-management')) return 'Quản lý người dùng & phân quyền';
+    if (pathname.includes('/user-management')) return 'Quản lý người dùng';
     if (pathname.includes('/strategic-report')) return 'Báo cáo chiến lược';
-    return 'Bảng điều khiển'; // Mặc định
+    return 'Bảng điều khiển';
   };
 
   // 🌟 Xử lý hiển thị thông tin thực tế từ Backend (Bao quát các biến hoTen, fullName, name...)
@@ -65,7 +64,7 @@ const AdminLayout = () => {
             className={`menu-item ${location.pathname.includes('/supply-contracts') ? 'active' : ''}`}
           >
             <FiFileText size={18} className="menu-icon" />
-            <span>Duyệt hợp đồng cung ứng</span>
+            <span>Hợp đồng cung ứng</span>
           </Link>
 
           <Link 
@@ -81,7 +80,7 @@ const AdminLayout = () => {
             className={`menu-item ${location.pathname.includes('/payments') ? 'active' : ''}`}
           >
             <FiCreditCard size={18} className="menu-icon" />
-            <span>Duyệt nạp ví &amp; Crypto</span>
+            <span>Nạp ví &amp; Crypto</span>
           </Link>
 
           <Link 
@@ -105,9 +104,8 @@ const AdminLayout = () => {
           <div className="system-status">
             <span className="dot"></span>
             <div>
-              <strong>HỆ THỐNG ĐANG HOẠT ĐỘNG</strong>
-              <p>Phân hệ Quản trị viên cấp cao</p>
-              <small>CTUT Gear • Port 8080 Gateway</small>
+              <strong>Hệ thống trực tuyến</strong>
+              <small>CTUT Gear Admin</small>
             </div>
           </div>
         </div>

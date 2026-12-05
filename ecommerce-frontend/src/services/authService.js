@@ -302,6 +302,11 @@ export const authService = {
     }
   },
 
+  // Kiểm tra người bán đã đăng nhập hợp lệ
+  isSellerAuthenticated: () => {
+    return Boolean(localStorage.getItem('seller_token') && authService.getCurrentSeller());
+  },
+
   // Đăng xuất tài khoản Người Bán (Chỉ xóa phiên Người Bán)
   logoutSeller: () => {
     localStorage.removeItem('seller_token');

@@ -106,6 +106,17 @@ export const marketplaceService = {
     }
   },
 
+  // Lấy 5 Voucher tự động hàng ngày (biến động theo Thứ 2 -> Chủ Nhật)
+  getDailyVouchers: async () => {
+    try {
+      const res = await api.get('/vouchers/daily');
+      if (Array.isArray(res)) return res;
+    } catch (err) {
+      console.warn('Lỗi gọi /vouchers/daily:', err?.message);
+    }
+    return [];
+  },
+
   // Lấy Voucher toàn sàn
   getGlobalVouchers: async () => {
     try {
@@ -627,6 +638,26 @@ export const marketplaceService = {
     return [];
   },
 
+  // Lấy danh mục sản phẩm gốc (có giá nhập & nhaCungCapId)
+  getMasterProducts: async () => {
+    try {
+      const res = await api.get('/products');
+      return Array.isArray(res) ? res : [];
+    } catch {
+      return [];
+    }
+  },
+
+  // Lấy danh sách nhà cung cấp
+  getSuppliers: async () => {
+    try {
+      const res = await api.get('/suppliers');
+      return Array.isArray(res) ? res : [];
+    } catch {
+      return [];
+    }
+  },
+
   // ==================== HỢP ĐỒNG CUNG ỨNG KHO TỔNG -> CỬA HÀNG (BACKEND) ====================
 
   // Lấy danh sách hợp đồng cung ứng của Shop
@@ -816,5 +847,55 @@ export const marketplaceService = {
     const res = await api.put(`/stores/${storeId}`, storeData);
     window.dispatchEvent(new CustomEvent('seller-store-updated', { detail: res }));
     return res;
+  },
+
+  // ==================== CHAT KHÁCH HÀNG <-> CHỦ CỬA HÀNG (LƯU DB THEO TÀI KHOẢN) ====================
+  getMyChatMessages: async (cuaHangId) => {
+    try {
+      const res = await api.get('/interactions/chat/my-messages', {
+        params: cuaHangId ? { cuaHangId } : {},
+      });
+      return Array.isArray(res) ? res : [];
+    } catch (err) {
+      console.warn('Lỗi tải lịch sử chat:', err?.message);
+      return [];
+    }
+  },
+
+  sendCustomerChatMessage: async ({ cuaHangId, tenCuaHang, tenNguoiGui, noiDung }) => {
+    try {
+      return await api.post('/interactions/chat/send', {
+        cuaHangId,
+        tenCuaHang,
+        tenNguoiGui,
+        noiDung,
+      });
+    } catch (err) {
+      throw new Error(readApiError(err, 'Không gửi được tin nhắn cho shop!'), { cause: err });
+    }
+  },
+
+  getStoreChatMessages: async (cuaHangId) => {
+    try {
+      const res = await api.get(`/interactions/chat/store/${cuaHangId}`);
+      return Array.isArray(res) ? res : [];
+    } catch (err) {
+      console.warn(`Lỗi tải tin nhắn gian hàng #${cuaHangId}:`, err?.message);
+      return [];
+    }
+  },
+
+  replyStoreChatMessage: async (cuaHangId, { taiKhoanKhach, tenKhachHang, tenCuaHang, tenNguoiGui, noiDung }) => {
+    try {
+      return await api.post(`/interactions/chat/store/${cuaHangId}/reply`, {
+        taiKhoanKhach,
+        tenKhachHang,
+        tenCuaHang,
+        tenNguoiGui,
+        noiDung,
+      });
+    } catch (err) {
+      throw new Error(readApiError(err, 'Không gửi được phản hồi cho khách!'), { cause: err });
+    }
   },
 };

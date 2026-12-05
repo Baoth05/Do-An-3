@@ -68,11 +68,12 @@ const SupplierEdit = () => {
         const embeddedProducts = supplier.danhSachSanPham || supplier.sanPhamCungCap || supplier.products;
         if (Array.isArray(embeddedProducts) && embeddedProducts.length > 0) {
           const mappedProducts = embeddedProducts.map(p => ({
+            id: p.id || null,
             sku: p.sku || p.maSanPham || '',
             tenSanPham: p.tenSanPham || '',
             donViTinh: p.donViTinh || '',
-            giaNhap: p.giaNhap || '',
-            giaBan: p.giaBan || ''
+            giaNhap: p.giaNhap ?? '',
+            giaBan: p.giaBan ?? ''
           }));
           setProducts(mappedProducts);
         }
@@ -114,9 +115,9 @@ const handleSubmit = async (e) => {
         id: p.id || null,
         sku: p.sku?.trim(),
         tenSanPham: p.tenSanPham?.trim(),
-        donViTinh: p.donViTinh && p.donViTinh.trim() !== '' ? p.donViTinh.trim() : 'Cái', 
-        giaNhap: p.giaNhap !== '' ? Number(p.giaNhap) : null,
-        giaBan: p.giaBan !== '' ? Number(p.giaBan) : null
+        donViTinh: p.donViTinh && p.donViTinh.trim() !== '' ? p.donViTinh.trim() : 'CAI', 
+        giaNhap: p.giaNhap !== '' && p.giaNhap != null ? Number(p.giaNhap) : null,
+        giaBan: p.giaBan !== '' && p.giaBan != null ? Number(p.giaBan) : null
       }));
 
     // 2. Đóng gói Payload an toàn (sử dụng ?.trim() để tránh lỗi nếu biến bị null)

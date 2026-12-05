@@ -10,23 +10,35 @@
  *   - Tính toán & hiển thị số sao trung bình thực tế (hoặc "Chưa có sao").
  * ==============================================================================
  */
-import { useState, useEffect, useContext, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { marketplaceService } from '../services/marketplaceService';
 import { authService } from '../services/authService';
-import { CartContext, buildAddToCartNotice } from '../context/CartContext';
+import { getProductBrand } from '../utils/productHelpers';
 import {
   FiCheck,
-  FiShoppingCart,
   FiGrid,
   FiSearch,
   FiFilter,
   FiX,
   FiTrendingUp,
   FiPackage,
+  FiTag,
+  FiClock,
+  FiGift,
 } from 'react-icons/fi';
 import PromoSlider from '../components/PromoSlider';
 import './MarketplaceHome.css';
+
+const DAILY_DAY_META = {
+  1: { label: 'Thứ 2', theme: 'Khởi động tuần mới' },
+  2: { label: 'Thứ 3', theme: 'Thứ 3 Công Nghệ' },
+  3: { label: 'Thứ 4', theme: 'Giữa Tuần Săn Deal' },
+  4: { label: 'Thứ 5', theme: 'Thứ 5 Vàng' },
+  5: { label: 'Thứ 6', theme: 'Thứ 6 Rộn Ràng' },
+  6: { label: 'Thứ 7', theme: 'Cuối Tuần Bùng Nổ' },
+  0: { label: 'Chủ Nhật', theme: 'Siêu Sale Chủ Nhật' },
+};
 
 // Ảnh đại diện mặc định khi cửa hàng chưa cài ảnh hoặc link ảnh bị lỗi
 const DEFAULT_STORE_AVATAR =
@@ -383,24 +395,66 @@ const MarketplaceHome = () => {
   const [priceRange, setPriceRange] = useState('ALL'); // ALL, UNDER_5M, 5M_20M, OVER_20M
   const [loading, setLoading] = useState(true);
   const [addedNotice, setAddedNotice] = useState(null);
+  const [dailyVouchers, setDailyVouchers] = useState([]);
+  const [savedVouchers, setSavedVouchers] = useState([]);
+  const [claimingCode, setClaimingCode] = useState('');
+  const [countdown, setCountdown] = useState({ hours: '00', minutes: '00', seconds: '00' });
+
+  const todayDayInfo = useMemo(() => {
+    const dow = new Date().getDay();
+    return DAILY_DAY_META[dow] || DAILY_DAY_META[1];
+  }, []);
+
+  // Đồng hồ đếm ngược đến hết hạn voucher hôm nay (23:59:59)
+  useEffect(() => {
+    const targetIso = dailyVouchers[0]?.ngayHetHan;
+    const calcRemaining = () => {
+      const now = new Date();
+      const target = targetIso
+        ? new Date(targetIso)
+        : new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+      const diffMs = Math.max(0, target.getTime() - now.getTime());
+      const totalSec = Math.floor(diffMs / 1000);
+      const h = String(Math.floor(totalSec / 3600)).padStart(2, '0');
+      const m = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0');
+      const s = String(totalSec % 60).padStart(2, '0');
+      setCountdown({ hours: h, minutes: m, seconds: s });
+      return diffMs;
+    };
+
+    calcRemaining();
+    const timer = setInterval(() => {
+      const rem = calcRemaining();
+      if (rem === 0 && dailyVouchers.length > 0) {
+        marketplaceService.getDailyVouchers().then((next) => {
+          if (Array.isArray(next)) setDailyVouchers(next);
+        });
+      }
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [dailyVouchers]);
 
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const queryParam = searchParams.get('q') || '';
 
-  const { addToCart, findCartItem } = useContext(CartContext);
-
   useEffect(() => {
     const fetchData = async () => {
       setLoading(true);
       try {
-        const [prodData, storeData] = await Promise.all([
+        const [prodData, storeData, dailyData, savedData] = await Promise.all([
           marketplaceService.getMarketplaceProducts(),
           marketplaceService.getStores(),
+          marketplaceService.getDailyVouchers(),
+          authService.isCustomerAuthenticated()
+            ? marketplaceService.getUserSavedVouchers().catch(() => [])
+            : Promise.resolve([]),
         ]);
         setProducts(prodData);
         setStores(storeData);
+        setDailyVouchers(Array.isArray(dailyData) ? dailyData : []);
+        setSavedVouchers(Array.isArray(savedData) ? savedData : []);
       } catch (err) {
         console.error('Lỗi tải dữ liệu marketplace:', err);
       } finally {
@@ -424,21 +478,35 @@ const MarketplaceHome = () => {
     return storeMap[String(selectedStore)] || null;
   }, [storeMap, selectedStore]);
 
-  const handleAddToCart = (product, e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const existingItem = findCartItem(product.sanPhamId, product.khoHangId);
-    if (!authService.isCustomerAuthenticated() || !addToCart(product, 1)) {
+  const handleClaimDailyVoucher = async (voucher) => {
+    if (!authService.isCustomerAuthenticated()) {
       navigate('/login', {
         state: {
           from: location,
-          message: 'Vui lòng đăng nhập tài khoản khách hàng để thêm sản phẩm vào giỏ hàng và mua sắm!',
+          message: 'Vui lòng đăng nhập tài khoản khách hàng để nhận và lưu mã giảm giá!',
         },
       });
       return;
     }
-    setAddedNotice(buildAddToCartNotice(existingItem, product.tenSanPham, 1, product.soLuongThucTe));
-    setTimeout(() => setAddedNotice(null), 3000);
+    setClaimingCode(voucher.maVoucher);
+    try {
+      await marketplaceService.saveUserVoucher(voucher);
+      const refreshed = await marketplaceService.getUserSavedVouchers();
+      setSavedVouchers(refreshed);
+      setAddedNotice({
+        isExisting: false,
+        text: `Đã nhận mã ${voucher.maVoucher} (Giảm ${voucher.phanTramGiam}%) vào ví voucher!`,
+      });
+      setTimeout(() => setAddedNotice(null), 3000);
+    } catch (err) {
+      setAddedNotice({
+        isExisting: true,
+        text: err?.message || 'Không thể nhận mã giảm giá lúc này.',
+      });
+      setTimeout(() => setAddedNotice(null), 3000);
+    } finally {
+      setClaimingCode('');
+    }
   };
 
   const handleSelectCategory = (catId) => {
@@ -636,6 +704,106 @@ const MarketplaceHome = () => {
       {/* 🛒 DANH SÁCH SẢN PHẨM PHONG CÁCH SHOPEE */}
       <section className="catalog-section">
         <div className="container">
+          {/* 🎟️ KHUNG VOUCHER HÔM NAY (TỰ ĐỘNG 5 MÃ/NGÀY TỪ THỨ 2 - CHỦ NHẬT) */}
+          {dailyVouchers.length > 0 && (
+            <div className="daily-voucher-box">
+              <div className="daily-voucher-header">
+                <div className="daily-voucher-title-wrap">
+                  <span className="daily-voucher-icon">
+                    <FiGift size={18} />
+                  </span>
+                  <div>
+                    <div className="daily-voucher-title-row">
+                      <h3>VOUCHER HÔM NAY — ÁP DỤNG TẤT CẢ SẢN PHẨM</h3>
+                      <span className="daily-day-pill">
+                        {todayDayInfo.label} • {todayDayInfo.theme}
+                      </span>
+                    </div>
+                    <p className="daily-voucher-sub">
+                      Hệ thống tự động phát hành 5 mã ưu đãi mỗi ngày (biến động từ Thứ 2 đến Chủ Nhật)
+                    </p>
+                  </div>
+                </div>
+                <div className="daily-voucher-header-right">
+                  <div className="daily-countdown-wrap" title="Thời gian còn lại của 5 voucher hôm nay">
+                    <FiClock size={14} className="countdown-icon" />
+                    <span className="countdown-label">Kết thúc sau</span>
+                    <div className="countdown-digits">
+                      <span className="cd-box">{countdown.hours}</span>
+                      <span className="cd-sep">:</span>
+                      <span className="cd-box">{countdown.minutes}</span>
+                      <span className="cd-sep">:</span>
+                      <span className="cd-box">{countdown.seconds}</span>
+                    </div>
+                  </div>
+                  <Link to="/vouchers" className="btn-all-vouchers">
+                    Kho Voucher →
+                  </Link>
+                </div>
+              </div>
+
+              <div className="daily-voucher-grid">
+                {dailyVouchers.map((v) => {
+                  const isSaved = marketplaceService.isVoucherSaved(savedVouchers, v.maVoucher);
+                  const expiryText = v.ngayHetHan
+                    ? new Date(v.ngayHetHan).toLocaleString('vi-VN', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        day: '2-digit',
+                        month: '2-digit',
+                      })
+                    : '23:59 hôm nay';
+
+                  return (
+                    <div key={v.id || v.maVoucher} className={`daily-voucher-card ${isSaved ? 'is-claimed' : ''}`}>
+                      <div className="dv-top-row">
+                        <span className="dv-discount-badge">GIẢM {v.phanTramGiam}%</span>
+                        <span className="dv-qty-left">Còn {v.soLuongConLai} lượt</span>
+                      </div>
+
+                      <div className="dv-code-line">
+                        <FiTag size={13} />
+                        <strong>{v.maVoucher}</strong>
+                      </div>
+
+                      <div className="dv-rules">
+                        <span>Tối đa {Number(v.giamToiDa || 0).toLocaleString('vi-VN')} đ</span>
+                        <span>•</span>
+                        <span>
+                          {Number(v.donHangToiThieu || 0) > 0
+                            ? `Đơn từ ${Number(v.donHangToiThieu).toLocaleString('vi-VN')} đ`
+                            : 'Mọi đơn hàng'}
+                        </span>
+                      </div>
+
+                      <div className="dv-bottom-row">
+                        <span className="dv-expiry">
+                          <FiClock size={12} /> HSD: {expiryText}
+                        </span>
+                        <button
+                          type="button"
+                          className={`dv-claim-btn ${isSaved ? 'claimed' : ''}`}
+                          onClick={() => handleClaimDailyVoucher(v)}
+                          disabled={isSaved || claimingCode === v.maVoucher}
+                        >
+                          {isSaved ? (
+                            <>
+                              <FiCheck size={13} /> Đã Nhận
+                            </>
+                          ) : claimingCode === v.maVoucher ? (
+                            'Đang lưu...'
+                          ) : (
+                            'Nhận Mã'
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {queryParam && (
             <div className="search-result-banner">
               <div>
@@ -760,18 +928,22 @@ const MarketplaceHome = () => {
                   p.anhDaiDienShop || storeInfo?.anhDaiDienShop || DEFAULT_STORE_AVATAR;
                 const storeName =
                   p.tenShop || p.tenKho || storeInfo?.tenKho || 'Cần Thơ';
+                const brandName = getProductBrand(p);
 
                 return (
                   <div key={`${p.sanPhamId}-${p.khoHangId}`} className="shopee-product-card">
                     <Link to={`/products/${p.sanPhamId}`} className="shopee-card-link">
                       <div className="shopee-img-wrap">
-                        <img
-                          src={
-                            p.hinhAnh ||
-                            'https://images.unsplash.com/photo-1587829741301-dc798b83add3?w=500'
-                          }
-                          alt={p.tenSanPham}
-                        />
+                        <div className="shopee-img-inner">
+                          <img
+                            src={
+                              p.hinhAnh ||
+                              'https://images.unsplash.com/photo-1587829741301-dc798b83add3?w=500'
+                            }
+                            alt={p.tenSanPham}
+                          />
+                          <span className="shopee-hover-view-bar">Xem chi tiết →</span>
+                        </div>
 
                         <span className="shopee-badge-like">Yêu thích</span>
 
@@ -786,7 +958,12 @@ const MarketplaceHome = () => {
                         </h4>
 
                         <div className="shopee-tags-row">
-                          <span className="shopee-tag-outline">Chính hãng</span>
+                          <span
+                            className="shopee-tag-outline shopee-tag-brand"
+                            title={`Hãng sản xuất: ${brandName}`}
+                          >
+                            {brandName}
+                          </span>
                           {hasDiscount && <span className="shopee-tag-deal">Rẻ Vô Địch</span>}
                         </div>
 
@@ -838,15 +1015,6 @@ const MarketplaceHome = () => {
                         </div>
                       </div>
                     </Link>
-
-                    <button
-                      type="button"
-                      className="shopee-btn-cart"
-                      onClick={(e) => handleAddToCart(p, e)}
-                      title="Thêm vào giỏ hàng"
-                    >
-                      <FiShoppingCart size={14} /> Thêm vào giỏ hàng
-                    </button>
                   </div>
                 );
               })}

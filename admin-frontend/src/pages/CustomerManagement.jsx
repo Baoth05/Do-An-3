@@ -96,11 +96,6 @@ const CustomerManagement = ({ onRefreshStats }) => {
         </div>
       </div>
 
-      <div className="info-notice-banner">
-        <FiInfo size={16} />
-        <span>Dữ liệu khách hàng đăng ký trực tuyến đồng bộ từ Backend identity-service (Port 8084 qua Gateway 8080). Vui lòng duyệt để kích hoạt.</span>
-      </div>
-
       <table className="data-table">
         <thead>
           <tr>
@@ -117,7 +112,7 @@ const CustomerManagement = ({ onRefreshStats }) => {
             <tr>
               <td colSpan="6" style={{ textAlign: 'center', padding: '40px' }}>
                 <FiRefreshCw className="spin-icon" size={24} style={{ color: '#d63031' }} />
-                <p style={{ marginTop: '8px', color: '#636e72' }}>Đang nạp danh sách khách hàng từ Backend...</p>
+                <p style={{ marginTop: '8px', color: '#636e72' }}>Đang tải danh sách khách hàng...</p>
               </td>
             </tr>
           ) : filteredCustomers.length === 0 ? (

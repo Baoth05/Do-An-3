@@ -52,6 +52,6 @@ public class Supplier {
     @Column(name = "trang_thai")
     private String trangThai = "HOAT_DONG";
     // Thêm đoạn này vào trong class Supplier
-    @OneToMany(mappedBy = "nhaCungCap", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OneToMany(mappedBy = "nhaCungCap", cascade = {CascadeType.PERSIST, CascadeType.MERGE})
     private java.util.List<Product> danhSachSanPham = new java.util.ArrayList<>();
 }

@@ -1,144 +1,284 @@
 // src/components/LiveChatWidget.jsx
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
-  FiMessageSquare, FiX, FiSend, FiHelpCircle, FiAlertTriangle,
-  FiCheckCircle, FiClock, FiShoppingBag, FiShield, FiPhoneCall, FiChevronRight
+  FiMessageSquare, FiX, FiSend, FiAlertTriangle,
+  FiCheckCircle, FiClock, FiShoppingBag, FiPhoneCall, FiRefreshCw, FiLogIn
 } from 'react-icons/fi';
 import { authService } from '../services/authService';
+import { marketplaceService } from '../services/marketplaceService';
 import './LiveChatWidget.css';
 
-const DEFAULT_MESSAGES = [
-  {
-    id: 1,
-    sender: 'bot',
-    text: '👋 Xin chào bạn! Mình là Trợ lý AI của CTUT Gear. Bạn cần mình tư vấn cấu hình sản phẩm hay muốn gửi khiếu nại/báo lỗi đơn hàng?',
-    time: 'Vừa xong',
-    mode: 'consult'
-  }
+const DEFAULT_STORE_AVATAR = 'https://images.unsplash.com/photo-1542751371-adc38448a05e?w=120';
+
+const QUICK_CUSTOMER_PROMPTS = [
+  'Shop ơi sản phẩm này còn hàng sẵn trong kho không?',
+  'Bao lâu shop soạn hàng và bàn giao cho bưu tá ạ?',
+  'Sản phẩm này có được bảo hành 1 đổi 1 chính hãng không?',
+  'Shop có mã giảm giá riêng nào cho mình xin với!',
 ];
 
-const QUICK_CONSULT_PROMPTS = [
-  '🎮 Gợi ý cấu hình PC Gaming 2026',
-  '🛡️ Chính sách bảo hành 1 đổi 1',
-  '🎟️ Cách săn & dùng Voucher toàn sàn',
-  '🚚 Thời gian & phí giao hàng liên kho',
-  '📦 Quy trình ký hợp đồng đối tác bán hàng'
+const QUICK_SELLER_PROMPTS = [
+  'Dạ chào bạn! Sản phẩm bên shop hiện vẫn còn hàng sẵn ạ.',
+  'Shop đã tiếp nhận đơn và đang chuẩn bị xuất kho giao bạn nhé!',
+  'Sản phẩm được bảo hành chính hãng và hỗ trợ 1 đổi 1 trong 30 ngày ạ.',
 ];
+
+const readActiveSession = (pathname) => {
+  const isSellerRoute = pathname.startsWith('/seller');
+  const customer = authService.getCurrentCustomer();
+  const seller = authService.getCurrentSeller();
+  const isSellerMode = Boolean(isSellerRoute && seller && authService.isSellerAuthenticated());
+  const user = isSellerMode ? seller : (customer || seller || null);
+  const accountKey = isSellerMode
+    ? `seller_${seller.taiKhoan || seller.id}`
+    : (customer ? `customer_${customer.taiKhoan || customer.id}` : (seller ? `seller_${seller.taiKhoan || seller.id}` : 'guest'));
+  return { customer, seller, user, isSellerMode, accountKey };
+};
+
+const loadJson = (key, fallback) => {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+};
+
+const saveJson = (key, val) => {
+  try {
+    localStorage.setItem(key, JSON.stringify(val));
+  } catch {
+    // ignore storage quota errors
+  }
+};
 
 export const LiveChatWidget = () => {
-  const [isOpen, setIsOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState('consult'); // 'consult' | 'complaint'
-  const [messages, setMessages] = useState(() => {
-    try {
-      const saved = localStorage.getItem('chat_messages');
-      return saved ? JSON.parse(saved) : DEFAULT_MESSAGES;
-    } catch {
-      return DEFAULT_MESSAGES;
-    }
-  });
-  const [inputValue, setInputValue] = useState('');
-  const [isTyping, setIsTyping] = useState(false);
+  const location = useLocation();
+  const navigate = useNavigate();
 
-  // Form khiếu nại / báo lỗi
+  const [isOpen, setIsOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState('chat'); // 'chat' | 'complaint'
+  const [session, setSession] = useState(() => readActiveSession(location.pathname));
+
+  const [stores, setStores] = useState([]);
+  const [selectedStoreId, setSelectedStoreId] = useState(null);
+
+  const [sellerStore, setSellerStore] = useState(null);
+  const [selectedCustomerAccount, setSelectedCustomerAccount] = useState('');
+
+  const [messages, setMessages] = useState([]);
+  const [loadingChat, setLoadingChat] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [chatError, setChatError] = useState('');
+  const [inputValue, setInputValue] = useState('');
+
+  // Form khiếu nại / báo lỗi (lưu riêng theo từng tài khoản)
   const [complaintForm, setComplaintForm] = useState({
     orderId: '',
     category: 'Giao hàng trễ / Sai địa chỉ',
     urgency: 'Bình thường',
     description: '',
-    contactPhone: ''
+    contactPhone: '',
   });
-  const [submittedTickets, setSubmittedTickets] = useState(() => {
-    try {
-      const saved = localStorage.getItem('support_tickets');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [submittedTickets, setSubmittedTickets] = useState(() =>
+    loadJson(`support_tickets_${session.accountKey}`, [])
+  );
   const [ticketNotice, setTicketNotice] = useState(null);
 
   const messagesEndRef = useRef(null);
 
-  // Lấy thông tin user đăng nhập
-  const customer = authService.getCurrentCustomer();
-  const seller = authService.getCurrentSeller();
-  const currentUser = customer || seller;
-
+  // Đồng bộ phiên đăng nhập & đổi tài khoản
   useEffect(() => {
-    try {
-      localStorage.setItem('chat_messages', JSON.stringify(messages));
-    } catch (e) {
-      console.error(e);
-    }
-  }, [messages]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('support_tickets', JSON.stringify(submittedTickets));
-    } catch (e) {
-      console.error(e);
-    }
-  }, [submittedTickets]);
-
-  useEffect(() => {
-    if (isOpen) {
-      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-    }
-  }, [messages, isOpen, isTyping]);
-
-  const handleSendMessage = (textToSend) => {
-    const text = textToSend || inputValue;
-    if (!text.trim()) return;
-
-    const userMsg = {
-      id: Date.now(),
-      sender: 'user',
-      text: text.trim(),
-      time: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
-      userName: currentUser?.hoTen || 'Bạn'
+    const syncSession = () => {
+      const next = readActiveSession(location.pathname);
+      setSession((prev) => {
+        if (prev.accountKey === next.accountKey && prev.isSellerMode === next.isSellerMode) {
+          return prev;
+        }
+        setMessages([]);
+        setSelectedCustomerAccount('');
+        setChatError('');
+        setSubmittedTickets(loadJson(`support_tickets_${next.accountKey}`, []));
+        return next;
+      });
     };
 
-    setMessages((prev) => [...prev, userMsg]);
-    if (!textToSend) setInputValue('');
-    setIsTyping(true);
+    syncSession();
+    const events = [
+      'customer-user-updated',
+      'seller-user-updated',
+      'customer-auth-changed',
+      'seller-auth-changed',
+      'storage',
+    ];
+    events.forEach((ev) => window.addEventListener(ev, syncSession));
+    return () => events.forEach((ev) => window.removeEventListener(ev, syncSession));
+  }, [location.pathname]);
 
-    // Xử lý phản hồi thông minh của Bot
-    setTimeout(() => {
-      const replyText = generateBotReply(text.trim(), currentUser);
-      const botMsg = {
-        id: Date.now() + 1,
-        sender: 'bot',
-        text: replyText,
-        time: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
-      };
-      setMessages((prev) => [...prev, botMsg]);
-      setIsTyping(false);
-    }, 900);
-  };
+  useEffect(() => {
+    saveJson(`support_tickets_${session.accountKey}`, submittedTickets);
+  }, [submittedTickets, session.accountKey]);
 
-  const generateBotReply = (query, user) => {
-    const q = query.toLowerCase();
+  // Nạp danh sách gian hàng (Customer) hoặc gian hàng của mình (Seller)
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
 
-    if (q.includes('pc') || q.includes('cấu hình') || q.includes('gaming')) {
-      return `🖥️ CTUT Gear cung cấp đa dạng linh kiện từ VGA RTX 40/50 Series, CPU Core i7/i9 đến RAM DDR5. Bạn có thể ghé mục Danh mục trên Trang Chủ hoặc nhắn khoảng ngân sách (ví dụ: 15-20 triệu) để mình lọc cấu hình tối ưu nhất nhé!`;
-    }
-    if (q.includes('bảo hành') || q.includes('đổi trả') || q.includes('lỗi')) {
-      return `🛡️ Tất cả sản phẩm tại CTUT Gear đều cam kết 100% chính hãng và được bảo hành 1 ĐỔI 1 trực tiếp tại Kho Tổng trong 30 ngày nếu có lỗi phần cứng từ nhà sản xuất. Nếu cần hỗ trợ đổi trả, bạn hãy chuyển sang tab "Khiếu Nại / Báo Lỗi" ngay góc trên để tạo yêu cầu nhé!`;
-    }
-    if (q.includes('voucher') || q.includes('mã giảm') || q.includes('khuyến mãi')) {
-      return `🎟️ Hiện CTUT Gear đang phát hành mã CTUTNEW50 (giảm 50k), FREESHIP (miễn phí vận chuyển toàn quốc) và mã shop lên tới 15%. Bạn có thể vào mục "Kho Voucher" trên menu để lưu ngay!`;
-    }
-    if (q.includes('vận chuyển') || q.includes('ship') || q.includes('giao')) {
-      return `🚚 Đơn hàng của bạn sẽ được hệ thống tự động gom và chia theo kho của từng shop. Giao hỏa tốc nội thành trong 2-4h và liên tỉnh từ 24h - 48h.`;
-    }
-    if (q.includes('người bán') || q.includes('chủ shop') || q.includes('kho') || q.includes('hợp đồng')) {
-      return `🏪 Bạn có thể mở gian hàng và kho riêng ngay tại /seller/register! Sau khi tạo shop, chủ cửa hàng vào mục "Ký Hợp Đồng Kho Tổng" để nhập hàng phân phối điện tử và bán trực tiếp trên Marketplace.`;
-    }
-    if (q.includes('chào') || q.includes('hi') || q.includes('hello')) {
-      return `Chào ${user?.hoTen || 'bạn'}! Rất vui được hỗ trợ bạn. Bạn muốn tư vấn sản phẩm công nghệ nào hay cần trợ giúp về đơn hàng hiện tại?`;
-    }
+    const loadContextTargets = async () => {
+      if (session.isSellerMode && session.seller?.id) {
+        const myStore = await marketplaceService.getStoreByManager(session.seller.id);
+        if (!cancelled) setSellerStore(myStore || null);
+      } else {
+        const list = await marketplaceService.getStores();
+        if (!cancelled && Array.isArray(list)) {
+          setStores(list);
+          setSelectedStoreId((prev) =>
+            prev && list.some((s) => Number(s.id) === Number(prev))
+              ? prev
+              : (list[0]?.id ?? null)
+          );
+        }
+      }
+    };
 
-    return `Cảm ơn ${user?.hoTen || 'bạn'} đã nhắn tin. Mình đã ghi nhận câu hỏi: "${query}". Đội ngũ Chăm sóc khách hàng CTUT Gear sẽ đồng hành và liên hệ hỗ trợ bạn ngay qua hotline 1900-888-CTUT nếu cần giải quyết khẩn cấp!`;
+    loadContextTargets();
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, session.isSellerMode, session.seller?.id]);
+
+  // Tải lịch sử tin nhắn thật từ CSDL theo đúng tài khoản
+  const fetchMessages = useCallback(async (silent = false) => {
+    if (!session.user) {
+      setMessages([]);
+      return;
+    }
+    if (!silent) setLoadingChat(true);
+    setChatError('');
+
+    try {
+      if (session.isSellerMode) {
+        if (!sellerStore?.id) {
+          setMessages([]);
+          return;
+        }
+        const list = await marketplaceService.getStoreChatMessages(sellerStore.id);
+        setMessages(list);
+        saveJson(`chat_cache_${session.accountKey}_${sellerStore.id}`, list);
+      } else {
+        const list = await marketplaceService.getMyChatMessages();
+        setMessages(list);
+        saveJson(`chat_cache_${session.accountKey}_all`, list);
+      }
+    } catch (err) {
+      setChatError(err?.message || 'Không tải được lịch sử trò chuyện.');
+    } finally {
+      if (!silent) setLoadingChat(false);
+    }
+  }, [session.user, session.isSellerMode, session.accountKey, sellerStore?.id]);
+
+  useEffect(() => {
+    if (!isOpen || activeTab !== 'chat') return;
+    fetchMessages(false);
+    const timer = setInterval(() => fetchMessages(true), 4000);
+    return () => clearInterval(timer);
+  }, [isOpen, activeTab, fetchMessages]);
+
+  // Danh sách khách hàng đã nhắn (Seller mode)
+  const customerThreads = useMemo(() => {
+    if (!session.isSellerMode) return [];
+    const map = new Map();
+    messages.forEach((m) => {
+      if (!m.taiKhoanKhach) return;
+      map.set(m.taiKhoanKhach, {
+        id: m.taiKhoanKhach,
+        name: m.tenKhachHang || m.taiKhoanKhach,
+        sub: `@${m.taiKhoanKhach}`,
+        avatar: DEFAULT_STORE_AVATAR,
+      });
+    });
+    return Array.from(map.values());
+  }, [messages, session.isSellerMode]);
+
+  useEffect(() => {
+    if (session.isSellerMode && customerThreads.length > 0) {
+      setSelectedCustomerAccount((prev) =>
+        prev && customerThreads.some((t) => t.id === prev) ? prev : customerThreads[0].id
+      );
+    }
+  }, [session.isSellerMode, customerThreads]);
+
+  const sidebarItems = useMemo(() => {
+    if (session.isSellerMode) return customerThreads;
+    return stores.map((s) => ({
+      id: Number(s.id),
+      name: s.tenKho || s.tenKhoCuaHang || s.tenCuaHang || `Gian hàng #${s.id}`,
+      sub: 'Trực tuyến',
+      avatar: s.anhDaiDienShop || DEFAULT_STORE_AVATAR,
+    }));
+  }, [session.isSellerMode, customerThreads, stores]);
+
+  const activeThreadId = session.isSellerMode ? selectedCustomerAccount : Number(selectedStoreId);
+  const activeThreadObj = useMemo(
+    () => sidebarItems.find((item) => item.id === activeThreadId) || null,
+    [sidebarItems, activeThreadId]
+  );
+
+  const visibleMessages = useMemo(() => {
+    if (session.isSellerMode) {
+      if (!selectedCustomerAccount) return [];
+      return messages.filter((m) => m.taiKhoanKhach === selectedCustomerAccount);
+    }
+    if (!selectedStoreId) return [];
+    return messages.filter((m) => Number(m.cuaHangId) === Number(selectedStoreId));
+  }, [messages, session.isSellerMode, selectedCustomerAccount, selectedStoreId]);
+
+  useEffect(() => {
+    if (isOpen && activeTab === 'chat') {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [visibleMessages.length, isOpen, activeTab]);
+
+  const handleSendMessage = async (textToSend) => {
+    const content = (textToSend || inputValue || '').trim();
+    if (!content || sending || !session.user) return;
+
+    setSending(true);
+    setChatError('');
+    try {
+      if (session.isSellerMode) {
+        if (!sellerStore?.id || !selectedCustomerAccount) {
+          setChatError('Chưa chọn khách hàng để phản hồi.');
+          return;
+        }
+        const saved = await marketplaceService.replyStoreChatMessage(sellerStore.id, {
+          taiKhoanKhach: selectedCustomerAccount,
+          tenKhachHang: activeThreadObj?.name || selectedCustomerAccount,
+          tenCuaHang: sellerStore.tenKho,
+          tenNguoiGui: session.seller?.hoTen || sellerStore.tenKho,
+          noiDung: content,
+        });
+        setMessages((prev) => [...prev, saved]);
+      } else {
+        if (!selectedStoreId) {
+          setChatError('Vui lòng chọn gian hàng muốn nhắn tin.');
+          return;
+        }
+        const saved = await marketplaceService.sendCustomerChatMessage({
+          cuaHangId: Number(selectedStoreId),
+          tenCuaHang: activeThreadObj?.name || `Gian hàng #${selectedStoreId}`,
+          tenNguoiGui: session.user?.hoTen || session.user?.taiKhoan,
+          noiDung: content,
+        });
+        setMessages((prev) => [...prev, saved]);
+      }
+      if (!textToSend) setInputValue('');
+    } catch (err) {
+      setChatError(err?.message || 'Gửi tin nhắn thất bại!');
+    } finally {
+      setSending(false);
+    }
   };
 
   const handleTicketSubmit = (e) => {
@@ -154,41 +294,43 @@ export const LiveChatWidget = () => {
       category: complaintForm.category,
       urgency: complaintForm.urgency,
       description: complaintForm.description.trim(),
-      phone: complaintForm.contactPhone.trim() || currentUser?.soDienThoai || 'Chưa cung cấp',
+      phone: complaintForm.contactPhone.trim() || session.user?.soDienThoai || 'Chưa cung cấp',
       createdAt: new Date().toLocaleString('vi-VN'),
       status: 'Đã Tiếp Nhận (Đang xử lý)',
-      customerName: currentUser?.hoTen || 'Khách hàng'
+      customerName: session.user?.hoTen || 'Khách hàng',
     };
 
     setSubmittedTickets((prev) => [newTicket, ...prev]);
     setTicketNotice(newTicket);
-
-    // Gửi luôn một thông báo vào luồng tin nhắn chat
-    setMessages((prev) => [
-      ...prev,
-      {
-        id: Date.now(),
-        sender: 'bot',
-        text: `✅ [HỆ THỐNG KHIẾU NẠI] Đã tạo thành công Phiếu tiếp nhận #${newTicket.ticketId} cho nội dung: "${newTicket.category}". Chuyên viên kỹ thuật sẽ kiểm tra và phản hồi trong 15-30 phút!`,
-        time: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
-      }
-    ]);
-
     setComplaintForm({
       orderId: '',
       category: 'Giao hàng trễ / Sai địa chỉ',
       urgency: 'Bình thường',
       description: '',
-      contactPhone: ''
+      contactPhone: '',
     });
   };
+
+  const formatMsgTime = (iso) => {
+    if (!iso) return 'Vừa xong';
+    try {
+      return new Date(iso).toLocaleString('vi-VN', {
+        hour: '2-digit',
+        minute: '2-digit',
+        day: '2-digit',
+        month: '2-digit',
+      });
+    } catch {
+      return 'Vừa xong';
+    }
+  };
+
   return (
     <div className="live-chat-floating-wrapper">
-      {/* Nút Tròn Bật/Tắt Chatbot */}
       <button
         className={`chat-launcher-btn ${isOpen ? 'active' : ''}`}
         onClick={() => setIsOpen(!isOpen)}
-        aria-label="Hỗ trợ & Khiếu nại trực tuyến"
+        aria-label="Trò chuyện với chủ cửa hàng"
       >
         {isOpen ? (
           <FiX size={24} />
@@ -196,116 +338,237 @@ export const LiveChatWidget = () => {
           <>
             <FiMessageSquare size={24} />
             <span className="online-indicator"></span>
-            <span className="tooltip-hint">Hỗ trợ & Khiếu nại 24/7</span>
+            <span className="tooltip-hint">Trò chuyện với Cửa hàng</span>
           </>
         )}
       </button>
-      {/* Cửa Sổ Hộp Thoại Chat */}
+
       {isOpen && (
         <div className="chat-window-card">
-          {/* Header */}
+          {/* Header phong cách Shopee */}
           <div className="chat-header">
             <div className="chat-header-info">
               <div className="chat-avatar-ring">
-                <span className="avatar-icon">🤖</span>
+                <span className="avatar-icon">🏪</span>
                 <span className="status-dot"></span>
               </div>
               <div>
-                <h4>CTUT Gear AI Assistant</h4>
+                <h4>{session.isSellerMode ? 'Tin Nhắn Từ Khách Hàng' : 'Trò Chuyện Trực Tuyến Với Cửa Hàng'}</h4>
                 <p>
-                  {currentUser ? `Đang hỗ trợ: ${currentUser.hoTen || currentUser.taiKhoan}` : 'Trực tuyến 24/7 • Phản hồi tức thì'}
+                  {session.user
+                    ? `Tài khoản: ${session.user.hoTen || session.user.taiKhoan} (@${session.user.taiKhoan})`
+                    : 'Đăng nhập để nhắn tin và lưu lịch sử riêng'}
                 </p>
               </div>
             </div>
-            <button className="chat-close-btn" onClick={() => setIsOpen(false)}>
-              <FiX size={18} />
-            </button>
+            <div className="chat-header-actions">
+              {session.user && activeTab === 'chat' && (
+                <button
+                  type="button"
+                  className="chat-reset-btn"
+                  onClick={() => fetchMessages(false)}
+                  title="Làm mới tin nhắn"
+                >
+                  <FiRefreshCw size={14} className={loadingChat ? 'spin-icon' : ''} />
+                </button>
+              )}
+              <button type="button" className="chat-close-btn" onClick={() => setIsOpen(false)} title="Đóng">
+                <FiX size={18} />
+              </button>
+            </div>
           </div>
 
-          {/* Tab Chọn Chức Năng: Tư Vấn vs Khiếu Nại */}
+          {/* Tabs */}
           <div className="chat-mode-tabs">
             <button
-              className={`mode-tab ${activeTab === 'consult' ? 'active' : ''}`}
-              onClick={() => setActiveTab('consult')}
+              className={`mode-tab ${activeTab === 'chat' ? 'active' : ''}`}
+              onClick={() => setActiveTab('chat')}
             >
-              <FiHelpCircle size={15} /> Tư Vấn Mua Sắm
+              <FiShoppingBag size={15} /> {session.isSellerMode ? 'Khách Hàng Nhắn' : 'Chat Với Cửa Hàng'}
             </button>
             <button
               className={`mode-tab ${activeTab === 'complaint' ? 'active' : ''}`}
               onClick={() => setActiveTab('complaint')}
             >
-              <FiAlertTriangle size={15} /> Khiếu Nại & Báo Lỗi
+              <FiAlertTriangle size={15} /> Khiếu Nại &amp; Báo Lỗi
               {submittedTickets.length > 0 && (
                 <span className="ticket-count-badge">{submittedTickets.length}</span>
               )}
             </button>
           </div>
-          {/* NỘI DUNG TAB 1: TƯ VẤN MUA HÀNG */}
-          {activeTab === 'consult' && (
+
+          {/* TAB 1: CỬA SỔ CHAT 2 CỘT GIỐNG TRANG PROFILE */}
+          {activeTab === 'chat' && (
             <div className="chat-consult-pane">
-              <div className="chat-messages-container">
-                {messages.map((msg) => (
-                  <div
-                    key={msg.id}
-                    className={`chat-message-row ${msg.sender === 'user' ? 'outgoing' : 'incoming'}`}
+              {!session.user ? (
+                <div className="chat-login-required">
+                  <FiMessageSquare size={36} color="#ee4d2d" />
+                  <h5>Đăng nhập để trò chuyện với Chủ cửa hàng</h5>
+                  <p>Mỗi tài khoản sẽ lưu riêng toàn bộ cuộc trò chuyện với từng gian hàng.</p>
+                  <button
+                    type="button"
+                    className="btn-chat-login"
+                    onClick={() => {
+                      setIsOpen(false);
+                      navigate('/login');
+                    }}
                   >
-                    {msg.sender === 'bot' && (
-                      <div className="message-avatar">🤖</div>
-                    )}
-                    <div className="message-bubble">
-                      <p>{msg.text}</p>
-                      <span className="message-time">{msg.time}</span>
-                    </div>
-                  </div>
-                ))}
-
-                {isTyping && (
-                  <div className="chat-message-row incoming">
-                    <div className="message-avatar">🤖</div>
-                    <div className="typing-indicator">
-                      <span></span><span></span><span></span>
-                    </div>
-                  </div>
-                )}
-                <div ref={messagesEndRef} />
-              </div>
-
-              {/* Quick Prompt Chips */}
-              <div className="quick-prompts-bar">
-                <div className="quick-prompts-scroll">
-                  {QUICK_CONSULT_PROMPTS.map((prompt, idx) => (
-                    <button
-                      key={idx}
-                      className="prompt-chip"
-                      onClick={() => handleSendMessage(prompt)}
-                    >
-                      {prompt}
-                    </button>
-                  ))}
+                    <FiLogIn size={15} /> Đăng Nhập Ngay
+                  </button>
                 </div>
-              </div>
+              ) : (
+                <div className="widget-shopee-chat">
+                  {/* Cột trái: Danh sách hội thoại */}
+                  <div className="widget-store-list">
+                    <div className="widget-store-list-header">
+                      Đoạn Hội Thoại ({sidebarItems.length})
+                    </div>
+                    <div className="widget-store-items">
+                      {sidebarItems.length === 0 ? (
+                        <div className="widget-store-empty">
+                          {session.isSellerMode ? 'Chưa có khách nhắn' : 'Chưa có gian hàng'}
+                        </div>
+                      ) : (
+                        sidebarItems.map((item) => (
+                          <div
+                            key={item.id}
+                            className={`widget-store-item ${activeThreadId === item.id ? 'active' : ''}`}
+                            onClick={() =>
+                              session.isSellerMode
+                                ? setSelectedCustomerAccount(item.id)
+                                : setSelectedStoreId(item.id)
+                            }
+                          >
+                            <div className="widget-store-avatar">
+                              <img
+                                src={item.avatar || DEFAULT_STORE_AVATAR}
+                                alt={item.name}
+                                onError={(e) => {
+                                  e.currentTarget.src = DEFAULT_STORE_AVATAR;
+                                }}
+                              />
+                              <span className="widget-active-dot"></span>
+                            </div>
+                            <div className="widget-store-meta">
+                              <strong>{item.name}</strong>
+                              <small>{item.sub}</small>
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
 
-              {/* Input Bar */}
-              <div className="chat-input-row">
-                <input
-                  type="text"
-                  placeholder="Nhập câu hỏi tư vấn sản phẩm, đơn hàng..."
-                  value={inputValue}
-                  onChange={(e) => setInputValue(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
-                />
-                <button
-                  className="chat-send-btn"
-                  onClick={() => handleSendMessage()}
-                  disabled={!inputValue.trim()}
-                >
-                  <FiSend size={16} />
-                </button>
-              </div>
+                  {/* Cột phải: Hội thoại đang chọn */}
+                  <div className="widget-convo-pane">
+                    {activeThreadObj ? (
+                      <>
+                        <div className="widget-convo-header">
+                          <div className="widget-convo-store">
+                            <img
+                              src={activeThreadObj.avatar || DEFAULT_STORE_AVATAR}
+                              alt={activeThreadObj.name}
+                              onError={(e) => {
+                                e.currentTarget.src = DEFAULT_STORE_AVATAR;
+                              }}
+                            />
+                            <div>
+                              <strong>{activeThreadObj.name}</strong>
+                              <span>{activeThreadObj.sub}</span>
+                            </div>
+                          </div>
+                          {!session.isSellerMode && (
+                            <Link
+                              to={`/stores/${activeThreadObj.id}`}
+                              className="widget-view-shop-link"
+                              onClick={() => setIsOpen(false)}
+                            >
+                              Xem Shop →
+                            </Link>
+                          )}
+                        </div>
+
+                        {chatError && <div className="chat-error-strip">{chatError}</div>}
+
+                        <div className="chat-messages-container">
+                          {loadingChat && visibleMessages.length === 0 ? (
+                            <div className="chat-empty-state">Đang tải lịch sử trò chuyện...</div>
+                          ) : visibleMessages.length === 0 ? (
+                            <div className="chat-empty-state">
+                              👋 Bắt đầu trò chuyện với <strong>{activeThreadObj.name}</strong>. Tin nhắn được lưu riêng cho tài khoản <strong>@{session.user.taiKhoan}</strong>.
+                            </div>
+                          ) : (
+                            visibleMessages.map((msg) => {
+                              const isMine = session.isSellerMode
+                                ? msg.vaiTroNguoiGui === 'SELLER'
+                                : msg.vaiTroNguoiGui === 'CUSTOMER';
+                              return (
+                                <div
+                                  key={msg.id}
+                                  className={`chat-message-row ${isMine ? 'outgoing' : 'incoming'}`}
+                                >
+                                  <div className="message-bubble">
+                                    <span className="message-sender-name">
+                                      {msg.tenNguoiGui || (msg.vaiTroNguoiGui === 'SELLER' ? msg.tenCuaHang : msg.tenKhachHang)}
+                                    </span>
+                                    <p style={{ whiteSpace: 'pre-line' }}>{msg.noiDung}</p>
+                                    <span className="message-time">{formatMsgTime(msg.ngayGui)}</span>
+                                  </div>
+                                </div>
+                              );
+                            })
+                          )}
+                          <div ref={messagesEndRef} />
+                        </div>
+
+                        <div className="quick-prompts-bar">
+                          <div className="quick-prompts-scroll">
+                            {(session.isSellerMode ? QUICK_SELLER_PROMPTS : QUICK_CUSTOMER_PROMPTS).map((prompt, idx) => (
+                              <button
+                                key={idx}
+                                type="button"
+                                className="prompt-chip"
+                                onClick={() => handleSendMessage(prompt)}
+                                disabled={sending}
+                              >
+                                {prompt}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="chat-input-row">
+                          <input
+                            type="text"
+                            placeholder={`Nhập tin nhắn gửi tới ${activeThreadObj.name}...`}
+                            value={inputValue}
+                            onChange={(e) => setInputValue(e.target.value)}
+                            onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
+                          />
+                          <button
+                            type="button"
+                            className="chat-send-btn"
+                            onClick={() => handleSendMessage()}
+                            disabled={!inputValue.trim() || sending}
+                          >
+                            <FiSend size={15} /> Gửi
+                          </button>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="chat-empty-state" style={{ margin: 'auto' }}>
+                        {session.isSellerMode
+                          ? 'Chưa có khách hàng nào nhắn tin cho gian hàng của bạn.'
+                          : 'Chọn một gian hàng bên trái để bắt đầu trò chuyện.'}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
-          {/* NỘI DUNG TAB 2: KHIẾU NẠI & BÁO LỖI */}
+          {/* TAB 2: KHIẾU NẠI & BÁO LỖI */}
           {activeTab === 'complaint' && (
             <div className="chat-complaint-pane">
               {ticketNotice && (
@@ -321,15 +584,15 @@ export const LiveChatWidget = () => {
 
               <form onSubmit={handleTicketSubmit} className="complaint-form">
                 <div className="complaint-title-group">
-                  <h5>Gửi Yêu Cầu Hỗ Trợ Kỹ Thuật & Khiếu Nại</h5>
-                  <p>Cam kết giải quyết trong 24h từ Kho Tổng & Bộ phận Vận hành</p>
+                  <h5>Gửi Yêu Cầu Hỗ Trợ Kỹ Thuật &amp; Khiếu Nại</h5>
+                  <p>Cam kết giải quyết trong 24h từ Bộ phận Vận hành</p>
                 </div>
 
                 <div className="complaint-field">
                   <label>Mã Đơn Hàng (nếu khiếu nại về đơn mua)</label>
                   <input
                     type="text"
-                    placeholder="ví dụ: ORD-173000..."
+                    placeholder="ví dụ: DH-..."
                     value={complaintForm.orderId}
                     onChange={(e) => setComplaintForm({ ...complaintForm, orderId: e.target.value })}
                   />
@@ -379,18 +642,17 @@ export const LiveChatWidget = () => {
                   <textarea
                     rows={3}
                     required
-                    placeholder="Vui lòng mô tả chi tiết lỗi phát sinh, hình ảnh/video bằng chứng (nếu có) để kỹ thuật viên xử lý nhanh nhất..."
+                    placeholder="Vui lòng mô tả chi tiết lỗi phát sinh..."
                     value={complaintForm.description}
                     onChange={(e) => setComplaintForm({ ...complaintForm, description: e.target.value })}
                   ></textarea>
                 </div>
 
                 <button type="submit" className="btn-submit-complaint">
-                  GỬI PHIẾU KHIẾU NẠI & NHẬN MÃ TICKET →
+                  GỬI PHIẾU KHIẾU NẠI &amp; NHẬN MÃ TICKET →
                 </button>
               </form>
 
-              {/* Danh sách ticket đã gửi */}
               {submittedTickets.length > 0 && (
                 <div className="ticket-history-section">
                   <h6>Phiếu hỗ trợ gần đây ({submittedTickets.length}):</h6>
@@ -422,4 +684,3 @@ export const LiveChatWidget = () => {
 };
 
 export default LiveChatWidget;
-

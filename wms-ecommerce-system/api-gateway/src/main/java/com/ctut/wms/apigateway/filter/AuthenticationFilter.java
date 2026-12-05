@@ -186,6 +186,8 @@ public class AuthenticationFilter implements GlobalFilter, Ordered {
                 return true;
             if (path.startsWith("/vouchers"))
                 return true;
+            if (path.startsWith("/interactions/chat"))
+                return false;
             if (path.startsWith("/interactions"))
                 return true;
             if (path.startsWith("/binh-luan"))
@@ -282,7 +284,7 @@ public class AuthenticationFilter implements GlobalFilter, Ordered {
                 || path.startsWith("/export-notes")
                 || path.startsWith("/import-notes")
                 || path.startsWith("/stock-cards")
-                || path.startsWith("/suppliers")
+                || (path.startsWith("/suppliers") && method != HttpMethod.GET)
                 || path.startsWith("/transfers")
                 || path.startsWith("/shippers")
                 || path.startsWith("/shipping-providers");

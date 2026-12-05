@@ -88,12 +88,8 @@ const Login = () => {
             </div>
           </div>
 
-          <h1>Cổng Quản Trị Hệ Thống</h1>
-          <p className="login-subtitle">Bảng điều khiển giám sát & vận hành Sàn TMĐT & Kho Vận Trung Tâm</p>
-          
-          <div className="module-badge">
-            <FiShield size={14} className="badge-icon" /> Phân hệ Quản trị viên Toàn quyền (ADMIN ONLY)
-          </div>
+          <h1>Đăng Nhập Quản Trị</h1>
+          <p className="login-subtitle">Quản lý sàn thương mại và kho vận CTUT Gear</p>
         </div>
 
         {/* Quick fill chip tài khoản mẫu */}

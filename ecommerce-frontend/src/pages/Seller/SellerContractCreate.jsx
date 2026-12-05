@@ -4,9 +4,32 @@ import { useNavigate, useOutletContext, Link } from 'react-router-dom';
 import { marketplaceService } from '../../services/marketplaceService';
 import { 
   FiArrowLeft, FiPackage, FiShoppingBag, FiCheck, FiSend, 
-  FiAlertCircle, FiSearch, FiTruck, FiShield, FiFileText, FiPlus, FiMinus, FiTrash2
+  FiAlertCircle, FiSearch, FiTruck, FiShield, FiFileText, FiPlus, FiMinus, FiTrash2,
+  FiFilter, FiRotateCcw, FiTrendingUp
 } from 'react-icons/fi';
 import './SellerContractCreate.css';
+
+// Tính mức phụ phí xuất kho 1% - 5% tùy thời điểm (đồng bộ công thức với SupplyContractService)
+const getTimeMarkupPercent = (productId) => {
+  const hourSlot = Math.floor(Date.now() / (1000 * 60 * 60));
+  const idPart = Number(productId || 0);
+  return ((hourSlot + idPart) % 5) + 1;
+};
+
+// Suy luận loại sản phẩm khi danh mục trong DB chưa được gán
+const resolveProductType = (rawCategory, productName) => {
+  if (rawCategory && String(rawCategory).trim() && rawCategory !== 'Thiết bị công nghệ') {
+    return String(rawCategory).trim();
+  }
+  const name = (productName || '').toLowerCase();
+  if (name.includes('laptop')) return 'Laptop';
+  if (name.includes('bàn phím') || name.includes('keyboard')) return 'Bàn phím';
+  if (name.includes('chuột') || name.includes('mouse')) return 'Chuột';
+  if (name.includes('màn hình') || name.includes('monitor')) return 'Màn hình';
+  if (name.includes('tai nghe') || name.includes('headset')) return 'Tai nghe';
+  if (name.includes('ssd') || name.includes('ram') || name.includes('card') || name.includes('vga')) return 'Linh kiện PC';
+  return 'Thiết bị công nghệ';
+};
 
 const SellerContractCreate = () => {
   const { storeId, currentStore, currentSeller } = useOutletContext();
@@ -23,6 +46,7 @@ const SellerContractCreate = () => {
   // Bộ lọc
   const [productSearch, setProductSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
+  const [supplierFilter, setSupplierFilter] = useState('ALL');
 
   // Danh sách hàng được chọn: { [sanPhamId]: quantity }
   const [selectedItems, setSelectedItems] = useState({});
@@ -47,26 +71,54 @@ const SellerContractCreate = () => {
     initData();
   }, []);
 
-  // 2. Tải danh sách sản phẩm thực tế trong Kho Tổng
+  // 2. Tải danh sách sản phẩm thực tế trong Kho Tổng + thông tin NCC & giá nhập gốc
   const loadWarehouseInventory = async (whId) => {
     setLoadingProducts(true);
     try {
-      const inventoryList = await marketplaceService.getWarehouseInventory(whId);
+      const [inventoryList, masterCatalog, suppliersList] = await Promise.all([
+        marketplaceService.getWarehouseInventory(whId),
+        marketplaceService.getMasterProducts(),
+        marketplaceService.getSuppliers(),
+      ]);
+
+      const productMap = new Map((masterCatalog || []).map((mp) => [Number(mp.id), mp]));
+      const supplierMap = new Map((suppliersList || []).map((s) => [Number(s.id), s.tenNhaCungCap]));
+
       const mapped = (inventoryList || []).map((p) => {
-        const qty = p.soLuongKhaDung !== undefined 
-          ? p.soLuongKhaDung 
+        const spId = Number(p.sanPhamId || p.id);
+        const master = productMap.get(spId);
+        const qty = p.soLuongKhaDung !== undefined
+          ? p.soLuongKhaDung
           : (p.soLuongTonKho !== undefined ? p.soLuongTonKho : (p.soLuongThucTe || 0));
+        const tenHangHoa = p.tenSanPham || p.tenHangHoa || master?.tenSanPham || 'Sản phẩm kho tổng';
+        const giaBan = Number(p.giaBan || p.giaBanHienTai || master?.giaBan || 0);
+        const baseGiaNhap = Number(master?.giaNhap || p.giaNhap || 0);
+        const hasRealCost = baseGiaNhap > 0;
+        const markupPercent = hasRealCost ? getTimeMarkupPercent(spId) : 0;
+        const donGiaHopDong = hasRealCost
+          ? Math.round(baseGiaNhap * (1 + markupPercent / 100))
+          : (giaBan > 0 ? Math.round(giaBan * 0.9) : 0);
+
+        const nccId = master?.nhaCungCapId ?? p.nhaCungCapId ?? null;
+        const tenNhaCungCap = (nccId && supplierMap.get(Number(nccId)))
+          || (nccId ? `Nhà cung cấp #${nccId}` : 'Kho Tổng CTUT');
+        const loaiSanPham = resolveProductType(p.danhMuc || master?.tenDanhMuc, tenHangHoa);
+
         return {
-          id: p.sanPhamId || p.id,
-          sanPhamId: p.sanPhamId || p.id,
-          sku: p.sku || `SP00${p.sanPhamId || p.id}`,
-          tenHangHoa: p.tenSanPham || p.tenHangHoa || 'Sản phẩm kho tổng',
-          donViTinh: p.donViTinh || 'Cái',
-          giaBan: p.giaBan || p.giaBanHienTai || 0,
-          giaNhap: p.giaNhap || (p.giaBan ? Math.round(p.giaBan * 0.9) : 0),
+          id: spId,
+          sanPhamId: spId,
+          sku: p.sku || master?.sku || `SP00${spId}`,
+          tenHangHoa,
+          donViTinh: p.donViTinh || master?.donViTinh || 'Cái',
+          giaBan,
+          giaNhapGoc: hasRealCost ? baseGiaNhap : donGiaHopDong,
+          giaHopDong: donGiaHopDong,
+          markupPercent,
           soLuongTonKho: qty,
-          danhMuc: p.danhMuc || 'Thiết bị công nghệ',
-          hinhAnh: p.hinhAnh || '',
+          danhMuc: loaiSanPham,
+          nhaCungCapId: nccId,
+          tenNhaCungCap,
+          hinhAnh: p.hinhAnh || master?.hinhAnh || '',
         };
       });
       setMasterProducts(mapped);
@@ -78,7 +130,7 @@ const SellerContractCreate = () => {
     }
   };
 
-  // Danh sách danh mục duy nhất
+  // Danh sách loại sản phẩm & nhà cung cấp duy nhất
   const categories = useMemo(() => {
     const set = new Set();
     masterProducts.forEach((p) => {
@@ -87,16 +139,34 @@ const SellerContractCreate = () => {
     return ['ALL', ...Array.from(set)];
   }, [masterProducts]);
 
+  const suppliers = useMemo(() => {
+    const set = new Set();
+    masterProducts.forEach((p) => {
+      if (p.tenNhaCungCap) set.add(p.tenNhaCungCap);
+    });
+    return ['ALL', ...Array.from(set)];
+  }, [masterProducts]);
+
   // Lọc sản phẩm
   const filteredProducts = useMemo(() => {
+    const q = productSearch.toLowerCase().trim();
     return masterProducts.filter((p) => {
-      const matchSearch = !productSearch.trim() || 
-        (p.tenHangHoa || '').toLowerCase().includes(productSearch.toLowerCase().trim()) ||
-        (p.sku || '').toLowerCase().includes(productSearch.toLowerCase().trim());
+      const matchSearch = !q ||
+        (p.tenHangHoa || '').toLowerCase().includes(q) ||
+        (p.sku || '').toLowerCase().includes(q) ||
+        (p.tenNhaCungCap || '').toLowerCase().includes(q);
       const matchCategory = categoryFilter === 'ALL' || p.danhMuc === categoryFilter;
-      return matchSearch && matchCategory;
+      const matchSupplier = supplierFilter === 'ALL' || p.tenNhaCungCap === supplierFilter;
+      return matchSearch && matchCategory && matchSupplier;
     });
-  }, [masterProducts, productSearch, categoryFilter]);
+  }, [masterProducts, productSearch, categoryFilter, supplierFilter]);
+
+  const hasActiveFilters = productSearch.trim() !== '' || categoryFilter !== 'ALL' || supplierFilter !== 'ALL';
+  const resetFilters = () => {
+    setProductSearch('');
+    setCategoryFilter('ALL');
+    setSupplierFilter('ALL');
+  };
 
   // Thay đổi số lượng nhập
   const handleQtyChange = (prodId, val, maxStock) => {
@@ -125,7 +195,7 @@ const SellerContractCreate = () => {
     return Object.keys(selectedItems).map((id) => {
       const prod = masterProducts.find((p) => Number(p.id) === Number(id));
       const qty = selectedItems[id];
-      const wholesalePrice = prod?.giaNhap || (prod?.giaBan ? Math.round(prod.giaBan * 0.9) : 1000000);
+      const wholesalePrice = prod?.giaHopDong ?? prod?.giaNhapGoc ?? (prod?.giaBan ? Math.round(prod.giaBan * 0.9) : 1000000);
       return {
         sanPhamId: Number(id),
         sku: prod?.sku || `SP00${id}`,
@@ -133,9 +203,11 @@ const SellerContractCreate = () => {
         donViTinh: prod?.donViTinh || 'Cái',
         soLuong: qty,
         donGiaSi: wholesalePrice,
+        markupPercent: prod?.markupPercent || 0,
         thanhTien: wholesalePrice * qty,
         hinhAnh: prod?.hinhAnh || '',
         danhMuc: prod?.danhMuc || '',
+        tenNhaCungCap: prod?.tenNhaCungCap || '',
         maxStock: prod?.soLuongTonKho || 0,
       };
     });
@@ -177,7 +249,7 @@ const SellerContractCreate = () => {
       navigate('/seller/contracts', {
         state: {
           justCreated: true,
-          message: `🎉 Đã tạo thành công yêu cầu hợp đồng nhập hàng ${code}! Yêu cầu đang được gửi tới Admin thẩm định duyệt vòng 1.`
+          message: `🎉 Đã tạo thành công hợp đồng nhập hàng ${code}! Hệ thống đã tự động duyệt để bạn ký số ngay và chuyển Kho Tổng.`
         }
       });
     } catch (err) {
@@ -234,15 +306,62 @@ const SellerContractCreate = () => {
           <div className="products-selection-panel">
             {/* Filter Bar */}
             <div className="panel-filter-bar">
-              <div className="search-box">
-                <FiSearch className="search-icon" size={17} />
-                <input
-                  type="text"
-                  placeholder="Tìm theo tên sản phẩm, mã SKU..."
-                  value={productSearch}
-                  onChange={(e) => setProductSearch(e.target.value)}
-                />
+              <div className="filter-top-row">
+                <div className="search-box">
+                  <FiSearch className="search-icon" size={17} />
+                  <input
+                    type="text"
+                    placeholder="Tìm theo tên sản phẩm, mã SKU, nhà cung cấp..."
+                    value={productSearch}
+                    onChange={(e) => setProductSearch(e.target.value)}
+                  />
+                </div>
+
+                <div className="filter-selects-row">
+                  <div className="filter-select-wrap">
+                    <FiFilter size={14} className="filter-select-icon" />
+                    <select
+                      aria-label="Lọc theo loại sản phẩm"
+                      value={categoryFilter}
+                      onChange={(e) => setCategoryFilter(e.target.value)}
+                    >
+                      <option value="ALL">Tất cả loại ({masterProducts.length})</option>
+                      {categories
+                        .filter((c) => c !== 'ALL')
+                        .map((cat) => (
+                          <option key={cat} value={cat}>
+                            {cat}
+                          </option>
+                        ))}
+                    </select>
+                  </div>
+
+                  <div className="filter-select-wrap">
+                    <FiTruck size={14} className="filter-select-icon" />
+                    <select
+                      aria-label="Lọc theo nhà cung cấp"
+                      value={supplierFilter}
+                      onChange={(e) => setSupplierFilter(e.target.value)}
+                    >
+                      <option value="ALL">Tất cả nhà cung cấp</option>
+                      {suppliers
+                        .filter((s) => s !== 'ALL')
+                        .map((sup) => (
+                          <option key={sup} value={sup}>
+                            {sup}
+                          </option>
+                        ))}
+                    </select>
+                  </div>
+
+                  {hasActiveFilters && (
+                    <button type="button" className="btn-reset-filters" onClick={resetFilters}>
+                      <FiRotateCcw size={13} /> Đặt lại
+                    </button>
+                  )}
+                </div>
               </div>
+
               <div className="category-tabs">
                 {categories.map((cat) => (
                   <button
@@ -251,7 +370,7 @@ const SellerContractCreate = () => {
                     className={`cat-pill ${categoryFilter === cat ? 'active' : ''}`}
                     onClick={() => setCategoryFilter(cat)}
                   >
-                    {cat === 'ALL' ? 'Tất cả danh mục' : cat}
+                    {cat === 'ALL' ? 'Tất cả loại' : cat}
                   </button>
                 ))}
               </div>
@@ -260,10 +379,13 @@ const SellerContractCreate = () => {
             {/* Warehouse source badge */}
             <div className="source-warehouse-banner">
               <FiTruck size={18} color="#2563eb" />
-              <div>
+              <div className="source-banner-text">
                 <strong>Nguồn cung ứng:</strong> {centralWarehouse?.tenKho || 'Kho Tổng Trung Tâm (KHO_TONG)'} • 
                 <span className="address-text"> {centralWarehouse?.diaChi || 'Cần Thơ'}</span>
               </div>
+              <span className="markup-info-pill" title="Giá xuất kho tăng 1% - 5% tùy thời điểm để Kho Tổng duy trì lợi tức vận hành">
+                <FiTrendingUp size={13} /> Giá nhập gồm phụ phí xuất kho +1% – 5%
+              </span>
             </div>
 
             {/* Products Table/Grid */}
@@ -276,16 +398,24 @@ const SellerContractCreate = () => {
               <div className="empty-products-state">
                 <FiPackage size={42} color="#94a3b8" />
                 <h4>Không tìm thấy sản phẩm phù hợp</h4>
-                <p>Vui lòng thử tìm kiếm với từ khóa khác hoặc liên hệ Kho Tổng để nhập thêm hàng.</p>
+                <p>Vui lòng thử đổi từ khóa, loại sản phẩm hoặc nhà cung cấp khác.</p>
+                {hasActiveFilters && (
+                  <button type="button" className="btn-reset-filters" onClick={resetFilters} style={{ marginTop: '12px' }}>
+                    <FiRotateCcw size={13} /> Xem tất cả sản phẩm
+                  </button>
+                )}
               </div>
             ) : (
               <div className="products-table-wrap">
+                <div className="table-meta-bar">
+                  <span>Hiển thị <strong>{filteredProducts.length}</strong> / {masterProducts.length} sản phẩm trong Kho Tổng</span>
+                </div>
                 <table className="products-table">
                   <thead>
                     <tr>
                       <th>Sản phẩm</th>
-                      <th>Danh mục</th>
-                      <th>Đơn giá sỉ (B2B)</th>
+                      <th>Loại / Nhà cung cấp</th>
+                      <th>Giá nhập hợp đồng (B2B)</th>
                       <th>Khả dụng Kho Tổng</th>
                       <th style={{ width: '180px', textAlign: 'center' }}>Số lượng yêu cầu</th>
                     </tr>
@@ -313,12 +443,25 @@ const SellerContractCreate = () => {
                             </div>
                           </td>
                           <td>
-                            <span className="category-pill">{p.danhMuc}</span>
+                            <div className="type-supplier-col">
+                              <span className="category-pill">{p.danhMuc}</span>
+                              <span className="supplier-pill">{p.tenNhaCungCap}</span>
+                            </div>
                           </td>
                           <td>
-                            <strong className="wholesale-price">
-                              {(p.giaNhap || Math.round(p.giaBan * 0.9)).toLocaleString('vi-VN')} đ
-                            </strong>
+                            <div className="price-cell-wrap">
+                              <strong className="wholesale-price">
+                                {(p.giaHopDong || 0).toLocaleString('vi-VN')} đ
+                              </strong>
+                              {p.markupPercent > 0 && (
+                                <span className="markup-badge">+{p.markupPercent}% xuất kho</span>
+                              )}
+                            </div>
+                            {p.giaNhapGoc > 0 && p.markupPercent > 0 && (
+                              <small className="retail-ref">
+                                Giá gốc kho: {p.giaNhapGoc.toLocaleString('vi-VN')} đ
+                              </small>
+                            )}
                             {p.giaBan > 0 && (
                               <small className="retail-ref">
                                 Giá bán lẻ: {p.giaBan.toLocaleString('vi-VN')} đ
@@ -582,7 +725,7 @@ const SellerContractCreate = () => {
             <div className="doc-terms-section">
               <h4>ĐIỀU 2: PHƯƠNG THỨC XỬ LÝ & BẢO ĐẢM</h4>
               <ol>
-                <li><strong>Quy trình phê duyệt:</strong> Sau khi gửi yêu cầu, Ban Quản Trị Hệ Thống (Admin) sẽ tiến hành thẩm định tồn kho và phê duyệt Vòng 1. Sau đó, Chủ Cửa Hàng tiến hành Ký số điện tử bằng mã xác thực.</li>
+                <li><strong>Quy trình phê duyệt tự động:</strong> Sau khi lập yêu cầu, hệ thống tự động duyệt và lưu lịch sử kiểm soát cho Admin để Chủ Cửa Hàng ký số điện tử ngay, sau đó chuyển lệnh xuất kho sang Kho Tổng cho Thủ kho duyệt xuất hàng.</li>
                 <li><strong>Điều chuyển kho:</strong> Khi hoàn tất thủ tục ký số và duyệt chuyển kho, Kho Tổng sẽ xuất phiếu điều chuyển, trừ tồn kho trung tâm và giao hàng đến điểm kho của Shop.</li>
                 <li><strong>Ghi nhận thẻ kho:</strong> Sau khi Shop bấm xác nhận nhận đủ hàng, hệ thống sẽ tự động cập nhật số lượng tồn khả dụng vào kho của Shop và ghi lịch sử thẻ kho minh bạch.</li>
               </ol>
@@ -595,7 +738,7 @@ const SellerContractCreate = () => {
                 <small>Ban Quản Trị Hệ Thống</small>
                 <div className="sig-box-placeholder pending">
                   <FiShield size={24} color="#94a3b8" />
-                  <span>Sẽ ký duyệt sau khi tiếp nhận</span>
+                  <span>Tự động duyệt theo cấu hình Admin</span>
                 </div>
               </div>
               <div className="sig-preview-col">
@@ -632,7 +775,7 @@ const SellerContractCreate = () => {
                 </>
               ) : (
                 <>
-                  <FiSend size={16} /> Xác Nhận Gửi Yêu Cầu Hợp Đồng Đến Admin
+                  <FiSend size={16} /> Xác Nhận Lập Hợp Đồng & Chờ Ký Số
                 </>
               )}
             </button>

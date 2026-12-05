@@ -149,27 +149,15 @@ const PaymentManagement = () => {
     <div className="payment-mgmt-page">
       <div className="pm-header-row">
         <div>
-          <h2>Đối Soát Nạp Ví CTUT Pay &amp; Thanh Toán Crypto</h2>
-          <p>
-            Xác minh chuyển khoản ngân hàng (VietQR) để cộng tiền thật vào ví khách hàng và đối soát giao dịch Web3.
-          </p>
+          <h2>Nạp Ví &amp; Crypto</h2>
+          <p>Xác nhận lệnh nạp ví CTUT Pay và giao dịch thanh toán Crypto.</p>
         </div>
         <button className="pm-refresh-btn" onClick={loadData} disabled={loading}>
-          <FiRefreshCw /> {loading ? 'Đang tải...' : 'Làm mới dữ liệu'}
+          <FiRefreshCw /> {loading ? 'Đang tải...' : 'Làm mới'}
         </button>
       </div>
 
       {banner.text && <div className={`pm-banner ${banner.type}`}>{banner.text}</div>}
-
-      <div className="pm-webhook-guide">
-        <strong>⚡ Tự động đối soát 1–3 giây qua SePay / Casso + Ngrok:</strong>
-        <span>
-          Chạy <code>ngrok http 8080</code> rồi cấu hình Webhook URL trên SePay/Casso về{' '}
-          <code>https://&lt;domain-ngrok&gt;/payments/bank-webhook</code> (Header SePay:{' '}
-          <code>Authorization: Apikey &lt;BANK_WEBHOOK_SECRET&gt;</code> hoặc Casso:{' '}
-          <code>secure-token: &lt;BANK_WEBHOOK_SECRET&gt;</code>). Khi chưa nối Webhook, Admin vẫn có thể bấm duyệt thủ công bên dưới.
-        </span>
-      </div>
 
       <div className="pm-summary-cards">
         <div className="pm-stat-card">

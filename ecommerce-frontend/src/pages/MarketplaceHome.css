@@ -416,20 +416,24 @@
 
 .shopee-product-card {
   background: #ffffff;
-  border: 1px solid rgba(0, 0, 0, 0.06);
-  border-radius: 2px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 4px;
   display: flex;
   flex-direction: column;
   position: relative;
-  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.22s ease,
+    background-color 0.22s ease;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 }
 
 .shopee-product-card:hover {
-  transform: translateY(-2px);
+  transform: translateY(-6px) scale(1.015);
   border-color: #ee4d2d;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08);
-  z-index: 2;
+  background: #fffdfb;
+  box-shadow: 0 16px 32px rgba(238, 77, 45, 0.22), 0 0 0 2px #ee4d2d;
+  z-index: 5;
 }
 
 .shopee-card-link {
@@ -449,11 +453,49 @@
   overflow: visible;
 }
 
-.shopee-img-wrap img {
+.shopee-img-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-top-left-radius: 3px;
+  border-top-right-radius: 3px;
+}
+
+.shopee-img-inner img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), filter 0.22s ease;
+}
+
+.shopee-product-card:hover .shopee-img-inner img {
+  transform: scale(1.07);
+  filter: brightness(1.03);
+}
+
+.shopee-hover-view-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(90deg, #ee4d2d, #ff6533);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+  padding: 7px 8px;
+  letter-spacing: 0.2px;
+  opacity: 0;
+  transform: translateY(100%);
+  transition: opacity 0.22s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.shopee-product-card:hover .shopee-hover-view-bar {
+  opacity: 1;
+  transform: translateY(0);
 }
 
 /* Nhãn "Yêu thích" đặc trưng Shopee bên góc trái */
@@ -511,6 +553,12 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
   min-height: 36px;
+  transition: color 0.18s ease;
+}
+
+.shopee-product-card:hover .shopee-product-name {
+  color: #ee4d2d;
+  font-weight: 500;
 }
 
 /* Nhãn phụ dưới tên sản phẩm */
@@ -526,9 +574,21 @@
   font-size: 10px;
   color: #ee4d2d;
   border: 1px solid #ee4d2d;
-  padding: 1px 4px;
-  border-radius: 1px;
+  padding: 1px 5px;
+  border-radius: 2px;
   line-height: 1.2;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+.shopee-tag-brand {
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  background: #fff5f2;
+}
+
+.shopee-product-card:hover .shopee-tag-outline {
+  background: #ee4d2d;
+  color: #ffffff;
 }
 
 .shopee-tag-deal {
@@ -653,31 +713,6 @@
   object-fit: cover;
   border: 1px solid #ffcabf;
   flex-shrink: 0;
-}
-
-/* Nút thêm giỏ hàng phía đáy thẻ */
-.shopee-btn-cart {
-  width: 100%;
-  border: none;
-  border-top: 1px solid #f2f2f2;
-  background: #ffffff;
-  color: #ee4d2d;
-  padding: 9px 10px;
-  font-size: 12.5px;
-  font-weight: 600;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.shopee-product-card:hover .shopee-btn-cart,
-.shopee-btn-cart:hover {
-  background: #ee4d2d;
-  color: #ffffff;
-  border-top-color: #ee4d2d;
 }
 
 /* ==========================================================================
@@ -835,6 +870,272 @@
     gap: 8px;
   }
   .stores-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 🎟️ KHUNG VOUCHER HÔM NAY TRÊN TRANG CHỦ */
+.daily-voucher-box {
+  background: #ffffff;
+  border: 1px solid #fed7aa;
+  border-radius: 10px;
+  padding: 18px 20px;
+  margin-bottom: 18px;
+  box-shadow: 0 2px 10px rgba(238, 77, 45, 0.06);
+}
+
+.daily-voucher-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.daily-voucher-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.daily-voucher-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #ee4d2d 0%, #ff7337 100%);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.daily-voucher-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.daily-voucher-title-row h3 {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.daily-day-pill {
+  background: #fff5f1;
+  color: #ee4d2d;
+  border: 1px solid #fdba74;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.daily-voucher-sub {
+  margin: 3px 0 0 0;
+  font-size: 12.5px;
+  color: #64748b;
+}
+
+.btn-all-vouchers {
+  font-size: 13px;
+  font-weight: 700;
+  color: #ee4d2d;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.daily-voucher-header-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.daily-countdown-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: #fff5f1;
+  border: 1px solid #fed7aa;
+  padding: 5px 10px;
+  border-radius: 8px;
+}
+
+.countdown-icon {
+  color: #ee4d2d;
+}
+
+.countdown-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #9a3412;
+}
+
+.countdown-digits {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.cd-box {
+  min-width: 24px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: #0f172a;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 800;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cd-sep {
+  font-weight: 800;
+  color: #ee4d2d;
+  font-size: 12px;
+}
+
+.btn-all-vouchers:hover {
+  text-decoration: underline;
+}
+
+.daily-voucher-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.daily-voucher-card {
+  background: linear-gradient(180deg, #fffaf7 0%, #ffffff 100%);
+  border: 1.5px dashed #fb923c;
+  border-radius: 10px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.daily-voucher-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 14px rgba(238, 77, 45, 0.12);
+}
+
+.daily-voucher-card.is-claimed {
+  border-color: #86efac;
+  background: #f0fdf4;
+}
+
+.dv-top-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+.dv-discount-badge {
+  background: #ee4d2d;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 6px;
+}
+
+.dv-qty-left {
+  font-size: 11px;
+  color: #64748b;
+  font-weight: 600;
+}
+
+.dv-code-line {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #0f172a;
+  font-size: 12.5px;
+}
+
+.dv-code-line strong {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.2px;
+}
+
+.dv-rules {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  color: #475569;
+}
+
+.dv-bottom-row {
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px dashed #fed7aa;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+.dv-expiry {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: #b45309;
+  font-weight: 600;
+}
+
+.dv-claim-btn {
+  border: none;
+  background: #ee4d2d;
+  color: #ffffff;
+  padding: 5px 10px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  transition: background 0.15s;
+}
+
+.dv-claim-btn:hover:not(:disabled) {
+  background: #d73211;
+}
+
+.dv-claim-btn.claimed {
+  background: #10b981;
+  cursor: default;
+}
+
+@media (max-width: 1180px) {
+  .daily-voucher-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .daily-voucher-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  .daily-voucher-grid {
     grid-template-columns: 1fr;
   }
 }

@@ -172,8 +172,8 @@
 
 .product-name { font-size: 13px; font-weight: 600; color: #2d3436; }
 
-.product-stats-col { text-align: right; }
-.product-revenue { font-size: 13px; font-weight: 700; color: #d63031; }
+.product-stats-col { text-align: right; flex-shrink: 0; white-space: nowrap; margin-left: 12px; }
+.product-revenue { font-size: 13px; font-weight: 700; color: #d63031; white-space: nowrap; }
 .product-orders { font-size: 11px; color: #636e72; margin-top: 2px; }
 
 .progress-track { width: 100%; height: 6px; background-color: #f1f2f6; border-radius: 3px; overflow: hidden; }
@@ -260,3 +260,8 @@
 .strategy-text p { margin: 0; font-size: 13px; color: #2d3436; }
 .btn-outline-red { padding: 8px 16px; background: white; border: 1px solid #b31217; color: #b31217; border-radius: 6px; font-weight: 600; cursor: pointer; transition: 0.2s; }
 .btn-outline-red:hover { background: #fff0f0; }
+
+.btn-export:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}

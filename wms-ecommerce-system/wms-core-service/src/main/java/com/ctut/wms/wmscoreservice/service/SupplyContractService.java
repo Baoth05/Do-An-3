@@ -97,9 +97,11 @@ public class SupplyContractService {
             throw new RuntimeException("Lỗi: Vui lòng chọn ít nhất 1 sản phẩm!");
         }
 
+        LocalDateTime now = LocalDateTime.now();
         SupplyContract c = new SupplyContract();
         c.setMaHopDong(generateCode(store));
-        c.setTrangThai(CHO_ADMIN_DUYET);
+        // Hệ thống tự động duyệt vòng 1 ở Admin, chuyển thẳng sang chờ Shop ký số
+        c.setTrangThai(CHO_SHOP_KY);
 
         // 🌟 SỬA: Gán trực tiếp Object thay vì gán ID và chuỗi String
         c.setStore(store);
@@ -108,7 +110,10 @@ public class SupplyContractService {
         c.setNguoiYeuCauId(CurrentUser.id());
         c.setNguoiYeuCau(firstNonBlank(req.getNguoiYeuCau(), CurrentUser.account(), "Chủ Shop"));
         c.setChucVuYeuCau(firstNonBlank(req.getChucVuYeuCau(), "Chủ Cửa Hàng / Đại Diện Gian Hàng"));
-        c.setNgayTao(LocalDateTime.now());
+        c.setNgayTao(now);
+        c.setDuyet1Nguoi("Hệ thống (Duyệt tự động)");
+        c.setDuyet1Ngay(now);
+        c.setDuyet1GhiChu("Hệ thống tự động duyệt yêu cầu hợp đồng cho phép chủ cửa hàng ký số.");
 
         Map<Long, Integer> qtyByProduct = new LinkedHashMap<>();
         for (ItemRequest it : req.getDanhSachHang()) {
@@ -191,11 +196,15 @@ public class SupplyContractService {
         }
 
         LocalDateTime now = LocalDateTime.now();
-        c.setTrangThai(DA_KY_CHO_DUYET_KHO);
+        // Hệ thống tự động duyệt vòng 2 ở Admin và dừng ở Kho Tổng để Thủ kho duyệt xuất hàng
+        c.setTrangThai(CHUYEN_QUA_KHO);
         c.setKyNguoi(req.getSignerName().trim());
         c.setKyChucVu(firstNonBlank(req.getSignerRole(), "Chủ Cửa Hàng / Đại Diện Pháp Luật"));
         c.setKyNgay(now);
         c.setKyMaChuKySo(signatureHash(c, now));
+        c.setDuyet2Nguoi("Hệ thống (Duyệt tự động)");
+        c.setDuyet2Ngay(now);
+        c.setDuyet2GhiChu("Hệ thống tự động duyệt chuyển lệnh xuất kho sang Kho Tổng chờ Thủ kho duyệt xuất hàng.");
         return toResponse(c);
     }
 
@@ -389,9 +398,17 @@ public class SupplyContractService {
                 .orElseThrow(() -> new RuntimeException("Lỗi: Hệ thống chưa có Kho Tổng!"));
     }
 
+    private int currentMarkupPercent(Long productId) {
+        long hourSlot = System.currentTimeMillis() / (1000L * 60L * 60L);
+        long idPart = productId != null ? productId : 0L;
+        return (int) (Math.floorMod(hourSlot + idPart, 5L) + 1L); // 1% - 5% tùy thời điểm
+    }
+
     private BigDecimal wholesalePrice(Product p) {
         if (p.getGiaNhap() != null && p.getGiaNhap() > 0) {
-            return BigDecimal.valueOf(p.getGiaNhap()).setScale(0, RoundingMode.HALF_UP);
+            int markupPct = currentMarkupPercent(p.getId());
+            double adjusted = p.getGiaNhap() * (1.0 + markupPct / 100.0);
+            return BigDecimal.valueOf(adjusted).setScale(0, RoundingMode.HALF_UP);
         }
         if (p.getGiaBan() != null && p.getGiaBan() > 0) {
             return BigDecimal.valueOf(p.getGiaBan() * 0.9).setScale(0, RoundingMode.HALF_UP);

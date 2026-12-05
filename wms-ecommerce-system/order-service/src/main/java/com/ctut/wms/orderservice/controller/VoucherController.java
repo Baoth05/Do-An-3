@@ -11,6 +11,7 @@ import com.ctut.wms.orderservice.client.WmsClient;
 import com.ctut.wms.orderservice.entity.Voucher;
 import com.ctut.wms.orderservice.repository.VoucherRepository;
 import com.ctut.wms.orderservice.security.CurrentUser;
+import com.ctut.wms.orderservice.service.VoucherService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -25,6 +26,7 @@ import java.util.List;
 public class VoucherController {
 
     private final VoucherRepository voucherRepository;
+    private final VoucherService voucherService;
     private final WmsClient wmsClient;
 
     // Lấy danh sách tất cả Voucher
@@ -33,10 +35,16 @@ public class VoucherController {
         return ResponseEntity.ok(voucherRepository.findAll());
     }
 
-    // Lấy danh sách Voucher toàn sàn (do Admin tạo)
+    // Lấy 5 Voucher tự động phát hành trong ngày hôm nay (biến động từ Thứ 2 -> Chủ Nhật)
+    @GetMapping("/daily")
+    public ResponseEntity<List<Voucher>> getDailyVouchers() {
+        return ResponseEntity.ok(voucherService.getTodayDailyVouchers());
+    }
+
+    // Lấy danh sách Voucher toàn sàn còn hiệu lực (bao gồm 5 voucher ngày hôm nay)
     @GetMapping("/global")
     public ResponseEntity<List<Voucher>> getGlobalVouchers() {
-        return ResponseEntity.ok(voucherRepository.findByCuaHangIdIsNull());
+        return ResponseEntity.ok(voucherService.getActiveGlobalVouchers());
     }
 
     // Lấy danh sách Voucher riêng của từng Cửa hàng (Shop tạo)

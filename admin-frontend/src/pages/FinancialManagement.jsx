@@ -109,15 +109,12 @@ const FinancialManagement = () => {
   const shopRetailGmv = summary.retailGmv ?? 0;
 
   return (
-    <div>
+    <div className="finance-page">
       {/* Tiêu đề & Công cụ điều khiển */}
       <div className="page-header">
         <div className="page-title">
-          <h1>Quản Lý Tài Chính & Dòng Tiền (Phân Tách 2 Luồng)</h1>
-          <p>
-            Tách biệt <strong>Doanh thu trực tiếp Sàn/Kho Tổng (xuất B2B giá sỉ)</strong> và{' '}
-            <strong>Tổng GMV các Shop (xuất bán lẻ cho khách cuối)</strong> để tránh trùng lặp dữ liệu.
-          </p>
+          <h1>Quản Lý Tài Chính</h1>
+          <p>Theo dõi doanh thu kho tổng, chi phí nhập hàng và doanh thu bán lẻ của các gian hàng.</p>
         </div>
         <div className="header-actions">
           <span className="report-label">KỲ BÁO CÁO</span>
@@ -127,70 +124,70 @@ const FinancialManagement = () => {
             <option value="PREVIOUS">Tháng trước</option>
           </select>
           <button className="export-btn" onClick={handleExportCsv}>
-            <FiDownload size={16} /> Xuất dữ liệu (CSV)
+            <FiDownload size={16} /> Xuất CSV
           </button>
         </div>
       </div>
 
-      {/* 4 Thẻ thống kê tách bạch 2 luồng tiền */}
+      {/* 4 Thẻ thống kê */}
       <div className="stats-grid">
         <div className="stat-card">
           <div className="stat-card-header">
             <div className="stat-title">
-              DOANH THU SÀN / KHO TỔNG
-              <span className="sub">Xuất cung ứng B2B giá sỉ (Luồng 1)</span>
+              DOANH THU KHO TỔNG
+              <span className="sub">Cung ứng cho gian hàng</span>
             </div>
             <div className="icon-box green"><FiArrowDownRight size={18} /></div>
           </div>
           <div className="stat-value in">+ {formatCurrency(directB2bIncome)}</div>
-          <div className="stat-desc green-text">↗ Chỉ tính phiếu xuất cung ứng B2B đã hoàn thành</div>
+          <div className="stat-desc green-text">↗ Phiếu xuất cung ứng đã hoàn thành</div>
           <div className="stat-desc" style={{ marginTop: '5px' }}>
-            <FiCheckCircle size={12} /> {summary.b2bExportCount ?? summary.exportCount ?? 0} phiếu xuất B2B cho các Shop
+            <FiCheckCircle size={12} /> {summary.b2bExportCount ?? summary.exportCount ?? 0} phiếu xuất
           </div>
         </div>
 
         <div className="stat-card">
           <div className="stat-card-header">
             <div className="stat-title">
-              CHI PHÍ NHẬP KHO TỔNG
-              <span className="sub">Cash Outflow (Nhập NCC)</span>
+              CHI PHÍ NHẬP KHO
+              <span className="sub">Nhập hàng từ nhà cung cấp</span>
             </div>
             <div className="icon-box red"><FiArrowUpRight size={18} /></div>
           </div>
           <div className="stat-value out">- {formatCurrency(summary.expense)}</div>
-          <div className="stat-desc" style={{ color: '#d63031' }}>↳ Chi nhập hàng thương mại từ Nhà cung cấp</div>
+          <div className="stat-desc" style={{ color: '#d63031' }}>↳ Tổng tiền nhập hàng vào kho</div>
           <div className="stat-desc" style={{ marginTop: '5px' }}>
-            <FiBox size={12} /> {summary.importCount ?? 0} phiếu nhập đã nhập kho
+            <FiBox size={12} /> {summary.importCount ?? 0} phiếu nhập
           </div>
         </div>
 
         <div className="stat-card">
           <div className="stat-card-header">
             <div className="stat-title">
-              LỢI NHUẬN RÒNG KHO TỔNG
-              <span className="sub">Doanh thu B2B − Chi phí NCC</span>
+              LỢI NHUẬN KHO TỔNG
+              <span className="sub">Doanh thu − Chi phí nhập</span>
             </div>
             <div className="icon-box orange"><FiDollarSign size={18} /></div>
           </div>
           <div className="stat-value profit">{formatCurrency(summary.profit)}</div>
-          <div className="stat-desc" style={{ color: '#d63031' }}>% Tỷ suất lợi nhuận B2B: {summary.profitMargin ?? 0}%</div>
+          <div className="stat-desc" style={{ color: '#d63031' }}>Tỷ suất lợi nhuận: {summary.profitMargin ?? 0}%</div>
           <div className="stat-desc" style={{ marginTop: '5px' }}>
-            <FiCheckCircle size={12} /> Không gộp doanh thu bán lẻ của Chủ shop
+            <FiCheckCircle size={12} /> Chỉ tính phần thu chi kho tổng
           </div>
         </div>
 
         <div className="stat-card">
           <div className="stat-card-header">
             <div className="stat-title">
-              TỔNG GMV CÁC SHOP
-              <span className="sub">Xuất bán lẻ khách cuối (Luồng 2 - Đối soát)</span>
+              TỔNG GMV GIAN HÀNG
+              <span className="sub">Doanh thu bán lẻ các shop</span>
             </div>
             <div className="icon-box blue"><FiShoppingBag size={18} /></div>
           </div>
           <div className="stat-value gmv">{formatCurrency(shopRetailGmv)}</div>
-          <div className="stat-desc" style={{ color: '#0984e3' }}>⇄ Doanh thu thuộc về Chủ shop (làm cơ sở đối soát)</div>
+          <div className="stat-desc" style={{ color: '#0984e3' }}>⇄ Số liệu đối soát gian hàng</div>
           <div className="stat-desc" style={{ marginTop: '5px' }}>
-            <FiCheckCircle size={12} /> {summary.retailExportCount ?? 0} phiếu xuất bán lẻ đã hoàn thành
+            <FiCheckCircle size={12} /> {summary.retailExportCount ?? 0} đơn bán lẻ hoàn thành
           </div>
         </div>
       </div>
@@ -244,7 +241,7 @@ const FinancialManagement = () => {
         <div className="table-header-flex">
           <div>
             <h3>Nhật Ký Giao Dịch Gần Đây</h3>
-            <p>Phân biệt rõ chứng từ B2B Kho Tổng, chi nhập NCC và đơn bán lẻ GMV của Shop</p>
+            <p>Các giao dịch thu, chi kho tổng và đối soát gian hàng</p>
           </div>
           <div className="table-controls">
             <select

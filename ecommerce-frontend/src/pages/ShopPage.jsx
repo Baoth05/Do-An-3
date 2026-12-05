@@ -1,11 +1,10 @@
 // src/pages/ShopPage.jsx
-import { useState, useEffect, useContext } from 'react';
-import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 import { marketplaceService } from '../services/marketplaceService';
-import { authService } from '../services/authService';
-import { CartContext, buildAddToCartNotice } from '../context/CartContext';
+import { getProductBrand } from '../utils/productHelpers';
 import { 
-  FiCheck, FiShoppingCart, FiStar, FiMapPin, FiTag, 
+  FiCheck, FiStar, FiMapPin, FiTag, 
   FiBox, FiMessageSquare, FiCopy, FiArrowRight,
   FiPhone, FiMail, FiClock, FiGlobe, FiShield, FiTruck, FiImage
 } from 'react-icons/fi';
@@ -15,7 +14,6 @@ import './ShopPage.css';
 const ShopPage = () => {
   const { storeId } = useParams();
   const navigate = useNavigate();
-  const location = useLocation();
   const [store, setStore] = useState(null);
   const [products, setProducts] = useState([]);
   const [vouchers, setVouchers] = useState([]);
@@ -23,23 +21,6 @@ const ShopPage = () => {
   const [copiedVoucher, setCopiedVoucher] = useState('');
   const [addedNotice, setAddedNotice] = useState(null);
   const [loading, setLoading] = useState(true);
-
-  const { addToCart, findCartItem } = useContext(CartContext);
-
-  const handleAddToCart = (product) => {
-    const existingItem = findCartItem(product.sanPhamId, product.khoHangId);
-    if (!authService.isCustomerAuthenticated() || !addToCart(product, 1)) {
-      navigate('/login', {
-        state: {
-          from: location,
-          message: 'Vui lòng đăng nhập tài khoản khách hàng để thêm sản phẩm vào giỏ hàng và mua sắm!',
-        },
-      });
-      return;
-    }
-    setAddedNotice(buildAddToCartNotice(existingItem, product.tenSanPham, 1, product.soLuongThucTe));
-    setTimeout(() => setAddedNotice(null), 3000);
-  };
 
   const fetchStoreData = async () => {
     setLoading(true);
@@ -270,14 +251,19 @@ const ShopPage = () => {
           <div className="products-grid">
             {products.map((p) => {
               const price = p.giaBanHienTai || p.giaBan || 0;
+              const brandName = getProductBrand(p);
               return (
                 <div key={`${p.sanPhamId}-${p.khoHangId}`} className="product-card">
                   <Link to={`/products/${p.sanPhamId}`} className="product-card-link">
                     <div className="product-img-wrap">
                       <img src={p.hinhAnh || 'https://images.unsplash.com/photo-1587829741301-dc798b83add3?w=500'} alt={p.tenSanPham} />
+                      <span className="shop-hover-view-bar">Xem chi tiết →</span>
                     </div>
                     <div className="product-content">
-                      <div className="product-sku">Mã: {p.sku}</div>
+                      <div className="product-meta-top">
+                        <span className="product-sku">Mã: {p.sku}</span>
+                        <span className="shop-product-brand" title={`Hãng sản xuất: ${brandName}`}>{brandName}</span>
+                      </div>
                       <h4 className="product-name">{p.tenSanPham}</h4>
                       <div className="product-pricing">
                         <span className="sale-price">{Number(price).toLocaleString('vi-VN')} đ</span>
@@ -285,15 +271,6 @@ const ShopPage = () => {
                       </div>
                     </div>
                   </Link>
-
-                  <div className="product-card-footer">
-                    <button 
-                      className="btn-add-cart"
-                      onClick={() => handleAddToCart(p)}
-                    >
-                      <FiShoppingCart /> Thêm Vào Giỏ
-                    </button>
-                  </div>
                 </div>
               );
             })}

@@ -23,6 +23,9 @@ public class SupplierRequest {
     private String soDienThoai;
     private String email;
     private String diaChi;
+    private String maSoThue;
+    private String ghiChu;
+    private String trangThai;
 
     // 🌟 QUAN TRỌNG: Danh sách sản phẩm ký hợp đồng
     private List<ProductRequest> danhSachSanPham;

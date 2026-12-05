@@ -144,13 +144,8 @@ const SupplyContractManagement = () => {
       {/* Header */}
       <div className="page-header-flex">
         <div className="title-group">
-          <h1>
-            Phê Duyệt Hợp Đồng Cung Ứng & Lệnh Xuất Kho (B2B2C)
-            <span className="tag-badge-project">QUY TRÌNH 7 BƯỚC</span>
-          </h1>
-          <p className="subtitle">
-            Quản lý và phê duyệt yêu cầu nhập hàng từ các cửa hàng thành viên: Duyệt yêu cầu (Vòng 1) → Shop ký số → Duyệt chuyển kho (Vòng 2) → Kho tổng lên đơn xuất kho.
-          </p>
+          <h1>Hợp Đồng Cung Ứng</h1>
+          <p className="subtitle">Theo dõi và xử lý hợp đồng nhập hàng từ kho tổng về các gian hàng.</p>
         </div>
       </div>
 

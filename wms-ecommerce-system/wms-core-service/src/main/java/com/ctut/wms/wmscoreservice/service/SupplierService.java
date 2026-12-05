@@ -18,9 +18,11 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
-import java.util.Optional; // Thêm thư viện này để dùng Optional
-import java.util.stream.Collectors;
+import java.util.Optional;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -40,7 +42,9 @@ public class SupplierService {
         supplier.setSoDienThoai(request.getSoDienThoai());
         supplier.setEmail(request.getEmail());
         supplier.setDiaChi(request.getDiaChi());
-        supplier.setTrangThai("HOAT_DONG");
+        supplier.setMaSoThue(request.getMaSoThue());
+        supplier.setGhiChu(request.getGhiChu());
+        supplier.setTrangThai(request.getTrangThai() != null ? request.getTrangThai() : "HOAT_DONG");
 
         // Gắn danh sách sản phẩm hợp đồng vào Nhà cung cấp này
         if (request.getDanhSachSanPham() != null) {
@@ -84,8 +88,15 @@ public class SupplierService {
         Supplier supplier = supplierRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy Nhà cung cấp!"));
 
-        // Nhờ cơ chế orphanRemoval = true, khi xóa Supplier,
-        // các Product thuộc về Supplier này cũng sẽ tự động bị xóa theo.
+        List<Product> existingProducts = new ArrayList<>(supplier.getDanhSachSanPham());
+        supplier.getDanhSachSanPham().clear();
+        for (Product p : existingProducts) {
+            if (p.getId() != null && productRepository.isProductReferenced(p.getId())) {
+                p.setNhaCungCap(null);
+            } else {
+                productRepository.delete(p);
+            }
+        }
         supplierRepository.delete(supplier);
     }
 
@@ -96,7 +107,6 @@ public class SupplierService {
                 .orElseThrow(() -> new RuntimeException("Lỗi: Không tìm thấy Nhà cung cấp!"));
 
         // 2. Cập nhật thông tin cơ bản
-
         supplier.setChucVuNguoiLienHe(request.getChucVuNguoiLienHe());
         supplier.setMaNhaCungCap(request.getMaNhaCungCap());
         supplier.setTenNhaCungCap(request.getTenNhaCungCap());
@@ -104,57 +114,83 @@ public class SupplierService {
         supplier.setSoDienThoai(request.getSoDienThoai());
         supplier.setEmail(request.getEmail());
         supplier.setDiaChi(request.getDiaChi());
+        supplier.setMaSoThue(request.getMaSoThue());
+        supplier.setGhiChu(request.getGhiChu());
+        if (request.getTrangThai() != null && !request.getTrangThai().isBlank()) {
+            supplier.setTrangThai(request.getTrangThai());
+        }
 
         // 3. Xử lý danh sách sản phẩm hợp đồng
         if (request.getDanhSachSanPham() != null) {
-
-            // Xóa các sản phẩm cũ không còn nằm trong danh sách cập nhật mới
-            List<Long> requestedIds = request.getDanhSachSanPham().stream()
-                    .map(ProductRequest::getId)
-                    .filter(prodId -> prodId != null) // Đổi tên biến tránh nhầm lẫn 'id'
-                    .collect(Collectors.toList());
-
-            supplier.getDanhSachSanPham().removeIf(p -> p.getId() != null && !requestedIds.contains(p.getId()));
+            Set<Long> keptProductIds = new HashSet<>();
 
             for (ProductRequest prodReq : request.getDanhSachSanPham()) {
+                String normalizedSku = prodReq.getSku() != null ? prodReq.getSku().trim() : null;
+
+                // Khớp theo ID trước; nếu client không gửi ID thì fallback khớp theo SKU thuộc cùng NCC
+                Product existingProd = null;
                 if (prodReq.getId() != null) {
-                    // Nếu có ID -> Đây là sản phẩm cũ, cập nhật lại thông tin
-                    Product existingProd = supplier.getDanhSachSanPham().stream()
-                            .filter(p -> p.getId().equals(prodReq.getId()))
+                    existingProd = supplier.getDanhSachSanPham().stream()
+                            .filter(p -> p.getId() != null && p.getId().equals(prodReq.getId()))
                             .findFirst()
                             .orElse(null);
+                }
+                if (existingProd == null && normalizedSku != null && !normalizedSku.isEmpty()) {
+                    existingProd = supplier.getDanhSachSanPham().stream()
+                            .filter(p -> p.getSku() != null && p.getSku().trim().equalsIgnoreCase(normalizedSku))
+                            .findFirst()
+                            .orElse(null);
+                }
 
-                    if (existingProd != null) {
-
-                        // 🌟 BẢO VỆ DỮ LIỆU: Đảm bảo khi sửa SKU không bị trùng với mã của sản phẩm khác
-                        Optional<Product> existBySku = productRepository.findBySku(prodReq.getSku());
-                        if (existBySku.isPresent() && !existBySku.get().getId().equals(prodReq.getId())) {
-                            throw new RuntimeException("Lỗi: Mã SKU '" + prodReq.getSku() + "' đã bị trùng với một sản phẩm khác!");
+                if (existingProd != null) {
+                    if (normalizedSku != null) {
+                        Optional<Product> existBySku = productRepository.findBySku(normalizedSku);
+                        if (existBySku.isPresent() && !existBySku.get().getId().equals(existingProd.getId())) {
+                            throw new RuntimeException("Lỗi: Mã SKU '" + normalizedSku + "' đã bị trùng với một sản phẩm khác!");
                         }
-
-                        existingProd.setSku(prodReq.getSku());
-                        existingProd.setTenSanPham(prodReq.getTenSanPham());
-                        existingProd.setGiaBan(prodReq.getGiaBan());
-                        existingProd.setGiaNhap(prodReq.getGiaNhap());
+                        existingProd.setSku(normalizedSku);
+                    }
+                    existingProd.setTenSanPham(prodReq.getTenSanPham());
+                    if (prodReq.getDonViTinh() != null && !prodReq.getDonViTinh().isBlank()) {
+                        existingProd.setDonViTinh(prodReq.getDonViTinh().trim());
+                    }
+                    existingProd.setGiaBan(prodReq.getGiaBan());
+                    existingProd.setGiaNhap(prodReq.getGiaNhap());
+                    if (existingProd.getId() != null) {
+                        keptProductIds.add(existingProd.getId());
                     }
                 } else {
-                    // Nếu không có ID -> Đây là sản phẩm mới hợp tác, tạo mới
-
-                    // 🌟 BẢO VỆ DỮ LIỆU: Kiểm tra SKU trước khi thêm mới vào hợp đồng
-                    if (productRepository.findBySku(prodReq.getSku()).isPresent()) {
-                        throw new RuntimeException("Lỗi: Mã SKU '" + prodReq.getSku() + "' đã tồn tại trong hệ thống!");
+                    if (normalizedSku != null && productRepository.findBySku(normalizedSku).isPresent()) {
+                        throw new RuntimeException("Lỗi: Mã SKU '" + normalizedSku + "' đã tồn tại trong hệ thống!");
                     }
 
                     Product newProduct = new Product();
-
-                    newProduct.setDonViTinh(prodReq.getDonViTinh() != null ? prodReq.getDonViTinh() : "CAI");
-                    newProduct.setSku(prodReq.getSku());
+                    newProduct.setDonViTinh(prodReq.getDonViTinh() != null && !prodReq.getDonViTinh().isBlank() ? prodReq.getDonViTinh().trim() : "CAI");
+                    newProduct.setSku(normalizedSku);
                     newProduct.setTenSanPham(prodReq.getTenSanPham());
                     newProduct.setGiaBan(prodReq.getGiaBan());
                     newProduct.setGiaNhap(prodReq.getGiaNhap());
                     newProduct.setNhaCungCap(supplier);
 
                     supplier.getDanhSachSanPham().add(newProduct);
+                }
+            }
+
+            // Gỡ các sản phẩm không còn nằm trong danh sách hợp đồng:
+            // Nếu sản phẩm đã phát sinh hợp đồng/tồn kho/phiếu nhập-xuất thì chỉ ngắt liên kết NCC để bảo toàn khóa ngoại.
+            List<Product> removedProducts = new ArrayList<>();
+            for (Product p : supplier.getDanhSachSanPham()) {
+                if (p.getId() != null && !keptProductIds.contains(p.getId())) {
+                    removedProducts.add(p);
+                }
+            }
+            for (Product removed : removedProducts) {
+                supplier.getDanhSachSanPham().remove(removed);
+                if (productRepository.isProductReferenced(removed.getId())) {
+                    removed.setNhaCungCap(null);
+                    productRepository.save(removed);
+                } else {
+                    productRepository.delete(removed);
                 }
             }
         }

@@ -100,23 +100,17 @@ class SupplyContractServiceTest {
     }
 
     @Test
-    @DisplayName("Luồng đủ 7 bước: Admin duyệt -> Shop ký -> Chuyển kho -> Thủ kho duyệt -> NV xuất -> Shop nhận hàng")
+    @DisplayName("Luồng duyệt tự động Admin: Tạo yêu cầu (tự duyệt) -> Shop ký -> Dừng ở Kho (Thủ kho duyệt -> NV xuất -> Shop nhận hàng)")
     void fullFlowMovesStock() {
         ContractResponse c = request(5);
-        assertThat(c.getTrangThai()).isEqualTo("CHO_ADMIN_DUYET");
+        assertThat(c.getTrangThai()).isEqualTo("CHO_SHOP_KY");
         assertThat(c.getTongTien()).isEqualByComparingTo(BigDecimal.valueOf(4_500_000)); // 5 x 900.000
         Long id = c.getId();
 
-        TestFixtures.as("ADMIN", 1L);
-        assertThat(service.approveRequest(id, null).getTrangThai()).isEqualTo("CHO_SHOP_KY");
-
         TestFixtures.as("STORE_OWNER", OWNER);
         ContractResponse signed = service.sign(id, signature("123456"));
-        assertThat(signed.getTrangThai()).isEqualTo("DA_KY_CHO_DUYET_KHO");
+        assertThat(signed.getTrangThai()).isEqualTo("CHUYEN_QUA_KHO");
         assertThat(signed.getChuKyShop().getMaChuKySo()).startsWith("DS-SHA256-");
-
-        TestFixtures.as("ADMIN", 1L);
-        assertThat(service.approveTransfer(id, null).getTrangThai()).isEqualTo("CHUYEN_QUA_KHO");
 
         TestFixtures.as("WAREHOUSE_MANAGER", 3L);
         assertThat(service.warehouseManagerApprove(id, null).getTrangThai()).isEqualTo("THU_KHO_DA_DUYET");
@@ -159,21 +153,11 @@ class SupplyContractServiceTest {
     }
 
     @Test
-    @DisplayName("Chủ shop không tự duyệt hợp đồng")
-    void sellerCannotApprove() {
-        Long id = request(1).getId();
-        assertThatThrownBy(() -> service.approveRequest(id, null)).isInstanceOf(ForbiddenException.class);
-    }
-
-    @Test
-    @DisplayName("Không ký khi Admin chưa duyệt vòng 1; ký sai PIN bị từ chối")
+    @DisplayName("Chủ shop không tự gọi API duyệt thủ công; ký sai PIN bị từ chối")
     void signRules() {
         Long id = request(1).getId();
-        assertThatThrownBy(() -> service.sign(id, signature("123456"))).hasMessageContaining("CHO_ADMIN_DUYET");
-
-        TestFixtures.as("ADMIN", 1L);
-        service.approveRequest(id, null);
         TestFixtures.as("STORE_OWNER", OWNER);
+        assertThatThrownBy(() -> service.approveRequest(id, null)).isInstanceOf(ForbiddenException.class);
         assertThatThrownBy(() -> service.sign(id, signature("000000"))).hasMessageContaining("PIN");
     }
 
@@ -181,12 +165,8 @@ class SupplyContractServiceTest {
     @DisplayName("Kho Tổng không đủ hàng lúc xuất: không trừ tồn, báo lỗi")
     void dispatchFailsWhenCentralStockShort() {
         Long id = request(5).getId();
-        TestFixtures.as("ADMIN", 1L);
-        service.approveRequest(id, null);
         TestFixtures.as("STORE_OWNER", OWNER);
         service.sign(id, signature("123456"));
-        TestFixtures.as("ADMIN", 1L);
-        service.approveTransfer(id, null);
         TestFixtures.as("WAREHOUSE_MANAGER", 3L);
         service.warehouseManagerApprove(id, null);
 
@@ -197,14 +177,12 @@ class SupplyContractServiceTest {
     }
 
     @Test
-    @DisplayName("Chủ shop chỉ rút được yêu cầu trước khi ký; đã giao hàng thì không ai từ chối được")
+    @DisplayName("Chủ shop chỉ rút được yêu cầu trước khi ký; đã ký chuyển kho thì không rút được")
     void rejectRules() {
         Long id = request(1).getId();
         assertThat(service.reject(id, "Đổi ý").getTrangThai()).isEqualTo("TU_CHOI");
 
         Long id2 = request(1).getId();
-        TestFixtures.as("ADMIN", 1L);
-        service.approveRequest(id2, null);
         TestFixtures.as("STORE_OWNER", OWNER);
         service.sign(id2, signature("123456"));
         assertThatThrownBy(() -> service.reject(id2, "x")).hasMessageContaining("Không thể từ chối");
@@ -214,12 +192,8 @@ class SupplyContractServiceTest {
     @DisplayName("Nhân viên kho không duyệt thay Thủ kho và không thể lên đơn xuất trước khi Thủ kho duyệt")
     void staffCannotApproveOrDispatchBeforeManager() {
         Long id = request(2).getId();
-        TestFixtures.as("ADMIN", 1L);
-        service.approveRequest(id, null);
         TestFixtures.as("STORE_OWNER", OWNER);
         service.sign(id, signature("123456"));
-        TestFixtures.as("ADMIN", 1L);
-        service.approveTransfer(id, null);
 
         TestFixtures.as("WAREHOUSE_STAFF", 2L);
         assertThatThrownBy(() -> service.warehouseManagerApprove(id, null)).isInstanceOf(ForbiddenException.class);
@@ -227,11 +201,29 @@ class SupplyContractServiceTest {
     }
 
     @Test
+    @DisplayName("Giá nhập hợp đồng mới từ giá nhập kho tổng tăng thêm 1% đến 5% tùy thời điểm")
+    void contractPriceHasOneToFivePercentWarehouseMarkup() {
+        Product laptop = fx.product(22L, 1_500_000d, 1_000_000d);
+        fx.stock(laptop, central, 10, 10);
+
+        TestFixtures.as("STORE_OWNER", OWNER);
+        ItemRequest item = new ItemRequest();
+        item.setSanPhamId(laptop.getId());
+        item.setSoLuong(2);
+        CreateRequest req = new CreateRequest();
+        req.setStoreId(store.getId());
+        req.setDanhSachHang(List.of(item));
+
+        ContractResponse created = service.create(req);
+        BigDecimal donGiaSi = created.getDanhSachHang().get(0).getDonGiaSi();
+        assertThat(donGiaSi).isBetween(BigDecimal.valueOf(1_010_000), BigDecimal.valueOf(1_050_000));
+        assertThat(created.getTongTien()).isEqualByComparingTo(donGiaSi.multiply(BigDecimal.valueOf(2)));
+    }
+
+    @Test
     @DisplayName("Nhân viên kho không ký thay cửa hàng và không xác nhận nhận hàng")
     void warehouseCannotActForStore() {
         Long id = request(1).getId();
-        TestFixtures.as("ADMIN", 1L);
-        service.approveRequest(id, null);
         TestFixtures.as("WAREHOUSE_STAFF", 2L);
         assertThatThrownBy(() -> service.sign(id, signature("123456"))).isInstanceOf(ForbiddenException.class);
     }

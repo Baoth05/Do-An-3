@@ -19,36 +19,7 @@ import {
 } from 'react-icons/fi';
 import './CustomerProfile.css';
 
-const DEFAULT_STORES_CHAT = [
-  {
-    id: 1,
-    name: 'Apple Store Chính Hãng CTUT',
-    avatar: 'https://images.unsplash.com/photo-1542751371-adc38448a05e?w=120',
-    status: 'Trực tuyến 24/7',
-    introMsg: '👋 Chào bạn! Cảm ơn bạn đã quan tâm đến Apple Store CTUT. Chúng mình có thể tư vấn dòng iPhone, iPad, Mac hay phụ kiện chính hãng nào cho bạn?'
-  },
-  {
-    id: 2,
-    name: 'CTUT Gaming & Gear Hub',
-    avatar: 'https://images.unsplash.com/photo-1587202372775-e229f172b9d7?w=120',
-    status: 'Phản hồi trong 5 phút',
-    introMsg: '🎮 Xin chào game thủ! Bạn cần tư vấn cấu hình VGA RTX, linh kiện PC Master Catalog hay phụ kiện Gaming Gear?'
-  },
-  {
-    id: 3,
-    name: 'ASUS ROG Official Store',
-    avatar: 'https://images.unsplash.com/photo-1603302576837-37561b2e2302?w=120',
-    status: 'Trực tuyến',
-    introMsg: '⚡ Chào bạn! ASUS ROG Store CTUT cam kết bảo hành 1 đổi 1 trong 30 ngày tại Kho Tổng. Bạn muốn kiểm tra tồn kho mã laptop hay mainboard nào?'
-  },
-  {
-    id: 0,
-    name: '🤖 Trợ Lý AI Toàn Sàn (Hỗ Trợ Khẩn)',
-    avatar: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=120',
-    status: 'AI Tự Động 24/7',
-    introMsg: 'Xin chào! Mình là Trợ lý AI toàn sàn CTUT Gear, hỗ trợ tra cứu đơn hàng, giải quyết khiếu nại bưu tá và chính sách bảo hành.'
-  }
-];
+const DEFAULT_STORES_CHAT = [];
 
 const QUICK_CHAT_PROMPTS = [
   'Shop ơi sản phẩm này còn hàng sẵn trong kho không?',
@@ -186,21 +157,18 @@ const CustomerProfile = () => {
   const [savedVouchers, setSavedVouchers] = useState([]);
 
   // 5. Shopee-like Store Chat
-  const [chatStores, setChatStores] = useState(DEFAULT_STORES_CHAT);
+  const [chatStores, setChatStores] = useState([]);
   const [selectedChatStore, setSelectedChatStore] = useState(() => {
     if (location.state?.targetStoreId) {
       const targetId = Number(location.state.targetStoreId);
-      const found = DEFAULT_STORES_CHAT.find((s) => s.id === targetId);
-      if (found) return found;
       return {
         id: targetId,
-        name: location.state.storeName || `Gian hàng đối tác #${targetId}`,
+        name: location.state.storeName || `Gian hàng #${targetId}`,
         avatar: 'https://images.unsplash.com/photo-1542751371-adc38448a05e?w=120',
         status: 'Trực tuyến',
-        introMsg: `👋 Chào bạn! Cảm ơn bạn đã nhắn tin cho ${location.state.storeName || 'shop'}. Shop có thể hỗ trợ gì cho bạn?`
       };
     }
-    return DEFAULT_STORES_CHAT[0];
+    return null;
   });
   const [chatMessages, setChatMessages] = useState({});
   const [inputMessage, setInputMessage] = useState('');
@@ -443,18 +411,24 @@ const CustomerProfile = () => {
         .then((storeList) => {
           const map = {};
           (storeList || []).forEach((s) => {
-            map[Number(s.id)] = s.tenKhoCuaHang || s.tenCuaHang || `Gian hàng #${s.id}`;
+            map[Number(s.id)] = s.tenKho || s.tenKhoCuaHang || s.tenCuaHang || `Gian hàng #${s.id}`;
           });
           setStoresById(map);
           if (Array.isArray(storeList) && storeList.length > 0) {
             const realChatStores = storeList.map((s) => ({
               id: Number(s.id),
-              name: s.tenKhoCuaHang || s.tenCuaHang || `Gian hàng #${s.id}`,
+              name: s.tenKho || s.tenKhoCuaHang || s.tenCuaHang || `Gian hàng #${s.id}`,
               avatar: s.anhDaiDienShop || 'https://images.unsplash.com/photo-1542751371-adc38448a05e?w=120',
               status: 'Trực tuyến',
-              introMsg: `👋 Chào bạn! Cảm ơn bạn đã ghé thăm ${s.tenKhoCuaHang || 'gian hàng'}. Shop có thể hỗ trợ gì cho bạn?`,
+              introMsg: `👋 Chào bạn! Cảm ơn bạn đã ghé thăm ${s.tenKho || s.tenKhoCuaHang || 'gian hàng'}. Shop có thể hỗ trợ gì cho bạn?`,
             }));
-            setChatStores([...realChatStores, DEFAULT_STORES_CHAT[DEFAULT_STORES_CHAT.length - 1]]);
+            setChatStores(realChatStores);
+            setSelectedChatStore((prev) => {
+              if (prev && realChatStores.some((rs) => rs.id === prev.id)) {
+                return realChatStores.find((rs) => rs.id === prev.id);
+              }
+              return realChatStores[0];
+            });
           }
         })
         .catch(() => {});
@@ -584,32 +558,51 @@ const CustomerProfile = () => {
     setTimeout(() => setToastMsg(''), 2500);
   };
 
-  // Load chat messages from localStorage
+  // Load chat messages from backend per account (+ local cache fallback)
   useEffect(() => {
     if (!customer) return;
+    let cancelled = false;
+    const cacheKey = `customer_chat_history_${customer.taiKhoan}`;
+
     try {
-      const savedChat = localStorage.getItem(`customer_chat_history_${customer.taiKhoan}`);
+      const savedChat = localStorage.getItem(cacheKey);
       if (savedChat) {
         setChatMessages(JSON.parse(savedChat));
-      } else {
-        // Khởi tạo tin nhắn chào mừng cho từng shop
-        const initial = {};
-        DEFAULT_STORES_CHAT.forEach((s) => {
-          initial[s.id] = [
-            {
-              id: Date.now() + s.id,
-              sender: 'store',
-              senderName: s.name,
-              text: s.introMsg,
-              time: 'Vừa xong'
-            }
-          ];
-        });
-        setChatMessages(initial);
       }
     } catch (e) {
       console.warn(e);
     }
+
+    marketplaceService.getMyChatMessages().then((list) => {
+      if (cancelled || !Array.isArray(list)) return;
+      if (list.length > 0) {
+        const grouped = {};
+        list.forEach((m) => {
+          const sid = m.cuaHangId;
+          if (!grouped[sid]) grouped[sid] = [];
+          grouped[sid].push({
+            id: m.id,
+            sender: m.vaiTroNguoiGui === 'CUSTOMER' ? 'user' : 'store',
+            senderName: m.tenNguoiGui || (m.vaiTroNguoiGui === 'CUSTOMER' ? customer.hoTen : m.tenCuaHang),
+            text: m.noiDung,
+            time: m.ngayGui
+              ? new Date(m.ngayGui).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
+              : 'Vừa xong',
+          });
+        });
+        setChatMessages((prev) => {
+          const merged = { ...prev, ...grouped };
+          try {
+            localStorage.setItem(cacheKey, JSON.stringify(merged));
+          } catch { /* ignore */ }
+          return merged;
+        });
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
   }, [customer]);
 
   const showToast = (msg) => {
@@ -955,61 +948,42 @@ const CustomerProfile = () => {
     }
   };
 
-  // Gửi tin nhắn chat tới Shop
-  const handleSendChatMessage = (textToSend) => {
-    const text = textToSend || inputMessage;
-    if (!text.trim() || !selectedChatStore) return;
+  // Gửi tin nhắn chat thật tới Chủ cửa hàng (lưu CSDL theo tài khoản)
+  const handleSendChatMessage = async (textToSend) => {
+    const text = (textToSend || inputMessage || '').trim();
+    if (!text || !selectedChatStore || !customer) return;
 
     const currentStoreId = selectedChatStore.id;
     const storeMsgs = chatMessages[currentStoreId] || [];
-
-    const userMsg = {
-      id: Date.now(),
-      sender: 'user',
-      senderName: customer?.hoTen || customer?.taiKhoan || 'Bạn',
-      text: text.trim(),
-      time: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
-    };
-
-    const updated = {
-      ...chatMessages,
-      [currentStoreId]: [...storeMsgs, userMsg]
-    };
-
-    setChatMessages(updated);
     if (!textToSend) setInputMessage('');
-    localStorage.setItem(`customer_chat_history_${customer.taiKhoan}`, JSON.stringify(updated));
 
-    // Shop tự động trả lời
-    setIsStoreTyping(true);
-    setTimeout(() => {
-      let reply = `Dạ ${selectedChatStore.name} xin chào bạn! Cảm ơn bạn đã nhắn tin. Chúng mình đã nhận câu hỏi: "${text.trim()}". Sản phẩm hiện đang có sẵn trong kho, bạn có thể bấm đặt hàng ngay để được giao hỏa tốc 2H nhé!`;
+    try {
+      const saved = await marketplaceService.sendCustomerChatMessage({
+        cuaHangId: Number(currentStoreId),
+        tenCuaHang: selectedChatStore.name,
+        tenNguoiGui: customer?.hoTen || customer?.taiKhoan || 'Bạn',
+        noiDung: text,
+      });
 
-      const q = text.toLowerCase();
-      if (q.includes('còn hàng')) {
-        reply = `Dạ sản phẩm này bên kho của ${selectedChatStore.name} còn hàng sẵn bạn nha! Hàng mới 100% nguyên seal chuẩn Master Catalog ạ.`;
-      } else if (q.includes('bảo hành')) {
-        reply = `Dạ chính sách của shop là 1 ĐỔI 1 trực tiếp tại Kho Tổng trong 30 ngày đầu tiên nếu phát sinh lỗi phần cứng, và bảo hành hãng từ 12 đến 36 tháng bạn nhé!`;
-      } else if (q.includes('voucher') || q.includes('giảm giá')) {
-        reply = `Dạ các mã ưu đãi đang còn hiệu lực của shop được hiển thị ở mục "Voucher của Shop" trên trang gian hàng. Bạn bấm Lưu để thêm vào ví và áp dụng khi thanh toán nhé!`;
-      }
-
-      const storeReplyMsg = {
-        id: Date.now() + 1,
-        sender: 'store',
-        senderName: selectedChatStore.name,
-        text: reply,
-        time: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
+      const userMsg = {
+        id: saved?.id || Date.now(),
+        sender: 'user',
+        senderName: saved?.tenNguoiGui || customer?.hoTen || customer?.taiKhoan || 'Bạn',
+        text: saved?.noiDung || text,
+        time: saved?.ngayGui
+          ? new Date(saved.ngayGui).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
+          : new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
       };
 
-      const finalUpdated = {
-        ...updated,
-        [currentStoreId]: [...updated[currentStoreId], storeReplyMsg]
+      const updated = {
+        ...chatMessages,
+        [currentStoreId]: [...storeMsgs, userMsg],
       };
-      setChatMessages(finalUpdated);
-      setIsStoreTyping(false);
-      localStorage.setItem(`customer_chat_history_${customer.taiKhoan}`, JSON.stringify(finalUpdated));
-    }, 1000);
+      setChatMessages(updated);
+      localStorage.setItem(`customer_chat_history_${customer.taiKhoan}`, JSON.stringify(updated));
+    } catch (err) {
+      showToast(err?.message || 'Không gửi được tin nhắn cho shop!');
+    }
   };
 
   const filteredOrders = orders.filter((o) => {
@@ -1894,18 +1868,24 @@ const CustomerProfile = () => {
                       </div>
 
                       <div className="convo-messages-body">
-                        {(chatMessages[selectedChatStore.id] || []).map((msg) => (
-                          <div
-                            key={msg.id}
-                            className={`convo-msg-row ${msg.sender === 'user' ? 'outgoing' : 'incoming'}`}
-                          >
-                            <div className="convo-msg-bubble">
-                              <span className="msg-sender-name">{msg.senderName}</span>
-                              <p>{msg.text}</p>
-                              <span className="msg-time">{msg.time}</span>
-                            </div>
+                        {(chatMessages[selectedChatStore.id] || []).length === 0 ? (
+                          <div style={{ textAlign: 'center', color: '#64748b', fontSize: '13px', padding: '36px 20px' }}>
+                            👋 Bắt đầu trò chuyện với <strong>{selectedChatStore.name}</strong>. Tin nhắn được lưu riêng cho tài khoản <strong>@{customer?.taiKhoan}</strong>.
                           </div>
-                        ))}
+                        ) : (
+                          (chatMessages[selectedChatStore.id] || []).map((msg) => (
+                            <div
+                              key={msg.id}
+                              className={`convo-msg-row ${msg.sender === 'user' ? 'outgoing' : 'incoming'}`}
+                            >
+                              <div className="convo-msg-bubble">
+                                <span className="msg-sender-name">{msg.senderName}</span>
+                                <p>{msg.text}</p>
+                                <span className="msg-time">{msg.time}</span>
+                              </div>
+                            </div>
+                          ))
+                        )}
 
                         {isStoreTyping && (
                           <div className="convo-msg-row incoming">
