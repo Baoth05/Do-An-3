@@ -51,9 +51,9 @@ admin-frontend/
 │   │   ├── AddStaffForm.jsx    # Form thêm tài khoản nhân viên mới (Cấp vai trò)
 │   │   ├── AddStaffForm.css    # Kiểu dáng biểu mẫu nhân viên
 │   │   ├── EditStaffForm.jsx   # Form chỉnh sửa thông tin & đổi vai trò nhân sự
-│   │   ├── StrategicReport.jsx & .css # Báo cáo chiến lược & biểu đồ doanh thu
-│   │   ├── FinancialManagement.jsx & .css # Quản trị dòng tiền & tài chính
-│   │   ├── SupplyContractManagement.jsx # Duyệt hợp đồng cung ứng B2B 2 vòng
+│   │   ├── StrategicReport.jsx & .css # Báo cáo chiến lược, Top 5 sản phẩm xuất kho & xuất báo cáo PDF (pdfmake)
+│   │   ├── FinancialManagement.jsx & .css # Quản trị dòng tiền B2B/NCC/GMV tinh gọn ngôn từ
+│   │   ├── SupplyContractManagement.jsx # Theo dõi & quản lý hợp đồng cung ứng B2B
 │   │   └── PaymentManagement.jsx & .css # Đối soát nạp ví CTUT Pay, hướng dẫn VietQR Webhook & duyệt Crypto (`/payments`)
 │   ├── services/               # Kết nối API Backend
 │   │   ├── api.js              # Cấu hình Axios trỏ về API Gateway (Port 8080)
@@ -87,14 +87,18 @@ admin-frontend/
 ### 3.3. Quản Lý Nhân Sự & Phân Quyền (`StaffManagement.jsx`)
 - **Nguồn dữ liệu**: Lọc các tài khoản nội bộ có vai trò `ADMIN`, `THUKHO`, `NVKHO`.
 - **Huy hiệu phân quyền (Badge)**: Hiển thị biểu tượng và màu sắc riêng biệt cho từng vai trò:
-  - 🛡️ **Quản trị viên (`ADMIN`)**: Toàn quyền cấu hình và báo cáo.
-  - 📦 **Thủ kho trưởng (`THUKHO`)**: Quản lý xuất/nhập/tồn tại kho.
-  - 📦 **Nhân viên kho (`NVKHO`)**: Vận hành kiểm đếm và đóng gói.
+  - 🛡️ **Quản trị viên (`ADMIN`)**: Toàn quyền tất cả phân hệ (người dùng, tài chính, thanh toán, báo cáo PDF, kho & hợp đồng).
+  - 📦 **Thủ kho trưởng (`THUKHO`)**: Toàn quyền trong phạm vi kho (quản lý xuất/nhập/tồn, duyệt & xuất hợp đồng cung ứng).
+  - 📦 **Nhân viên kho (`NVKHO`)**: Vận hành kiểm đếm, đóng gói & xác nhận xuất/nhập kho thực tế.
 - **Thêm nhân viên mới (`AddStaffForm.jsx`)**: Biểu mẫu tạo tài khoản nội bộ, kiểm tra ràng buộc độ dài số điện thoại (VARCHAR 15), mã hóa mật khẩu qua BCrypt và lưu vào Database.
 - **Sửa thông tin nhân viên (`EditStaffForm.jsx`)**: Cập nhật họ tên, số điện thoại, email và cấp lại vai trò nhân viên.
 - **Khóa tài khoản nhân viên**: Tạm dừng quyền đăng nhập khi nhân sự nghỉ phép hoặc chuyển công tác.
 
-### 3.4. Đối Soát Thanh Toán & Nạp Ví CTUT Pay (`PaymentManagement.jsx` — `/payments`)
+### 3.4. Báo Cáo Chiến Lược & Tài Chính (`StrategicReport.jsx`, `FinancialManagement.jsx`)
+- Tinh gọn giao diện & ngôn từ chuẩn xác theo luồng xuất kho (`sản phẩm xuất kho`, `phiếu xuất cung ứng`), không dùng văn bản giới thiệu rườm rà.
+- Tích hợp `pdfmake` trên `StrategicReport.jsx` cho phép xuất file báo cáo văn bản PDF (`bao-cao-chien-luoc-YYYY-MM-DD.pdf`) gồm tổng quan doanh thu B2B/GMV, Top 5 sản phẩm xuất kho, phân bổ trạng thái phiếu xuất và nhận xét vận hành.
+
+### 3.5. Đối Soát Thanh Toán & Nạp Ví CTUT Pay (`PaymentManagement.jsx` — `/payments`)
 - **Duyệt nạp ví CTUT Pay (`GET /payments/wallet/topups`):** Theo dõi toàn bộ lệnh nạp `NAP_TIEN` (`BANK_QR`, `MOMO`); duyệt cộng số dư thật (`/payments/wallet/topup/{id}/confirm`) hoặc từ chối (`/reject`) khi đối soát thủ công.
 - **Hướng dẫn kết nối VietQR + Webhook tự động:** Hiển thị endpoint `POST /payments/bank-webhook` (SePay / Casso V2 / MacroDroid + Ngrok) giúp tự động cộng ví sau 1–3 giây mà không cần Admin duyệt tay.
 - **Đối soát Crypto on-chain (`/payments/crypto`):** Kiểm tra `txHash` trên blockchain explorer rồi xác nhận (`/confirm`) hoặc từ chối (`/reject` để tự động rollback đơn hàng).

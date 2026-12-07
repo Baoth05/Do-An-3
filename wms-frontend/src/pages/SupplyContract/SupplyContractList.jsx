@@ -11,6 +11,7 @@ const SupplyContractList = () => {
   const { user } = useContext(AuthContext);
   const userRole = (user?.role || '').toUpperCase();
   const canWarehouseManagerApprove = ['ADMIN', 'WAREHOUSE_MANAGER', 'THUKHO', 'MANAGER'].includes(userRole);
+  const canWarehouseStaffDispatch = ['ADMIN', 'WAREHOUSE_MANAGER', 'THUKHO', 'MANAGER', 'WAREHOUSE_STAFF', 'NVKHO', 'STAFF'].includes(userRole);
 
   const [contracts, setContracts] = useState([]);
   const [filterTab, setFilterTab] = useState('ALL');
@@ -278,15 +279,21 @@ const SupplyContractList = () => {
                         )
                       )}
 
-                      {/* Bước 2: Nhân viên lên đơn và xuất kho */}
+                      {/* Bước 2: Chỉ Nhân viên kho lên đơn và xuất kho (Thủ kho không tự xuất) */}
                       {c.trangThai === 'THU_KHO_DA_DUYET' && (
-                        <button
-                          type="button"
-                          className="btn-wms-action dispatch-staff"
-                          onClick={() => setDispatchModalContract(c)}
-                        >
-                          <FiTruck size={14} /> NV Lên Đơn & Xuất Kho
-                        </button>
+                        canWarehouseStaffDispatch ? (
+                          <button
+                            type="button"
+                            className="btn-wms-action dispatch-staff"
+                            onClick={() => setDispatchModalContract(c)}
+                          >
+                            <FiTruck size={14} /> NV Lên Đơn & Xuất Kho
+                          </button>
+                        ) : (
+                          <span className="state-info-text text-wait">
+                            ⏳ Chờ nhân viên kho lên đơn &amp; xuất kho
+                          </span>
+                        )
                       )}
 
                       {c.trangThai === 'DANG_GIAO_HANG' && (

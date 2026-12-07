@@ -63,8 +63,8 @@ Hệ sinh thái CTUT Gear vận hành theo mô hình chuỗi cung ứng **B2B2C 
 | Vai Trò Người Dùng | Mã Quyền (Role) | Cổng Quản Trị Hệ Thống (`admin-frontend` :5174) | Cổng Kho Bãi WMS (`wms-frontend` :5173) | Kênh Người Bán Shop (`ecommerce/seller` :5173) | Cổng Khách Hàng TMĐT (`ecommerce` :5173) | Quyền Hạn Backend Microservices |
 |---|---|:---:|:---:|:---:|:---:|---|
 | **QUẢN TRỊ VIÊN (ADMIN)** | `ADMIN` | ✅ **Toàn Quyền** | ✅ **Toàn Quyền** | ✅ **Toàn Quyền (Xem mọi kho)** | ✅ **Toàn Quyền** | Toàn quyền gọi tất cả API trên toàn bộ các Microservices. Duyệt hợp đồng cung ứng 2 vòng. |
-| **THỦ KHO TỔNG** | `WAREHOUSE_MANAGER`, `THUKHO` | ❌ Bị chặn (403) | ✅ **Toàn quyền WMS** | ❌ Bị chặn (403) | ❌ Bị chặn mua sắm | Thao tác nhập/xuất kho tổng, xuất hàng theo hợp đồng cung ứng, tạo PO, quản lý danh mục & nhà cung cấp. |
-| **NHÂN VIÊN KHO** | `WAREHOUSE_STAFF`, `NVKHO` | ❌ Bị chặn (403) | ✅ **Thao tác kho** | ❌ Bị chặn (403) | ❌ Bị chặn mua sắm | Thao tác ghi nhận nhập/xuất kho, kiểm đếm vị trí kệ hàng, in phiếu kho A4. |
+| **THỦ KHO TỔNG** | `WAREHOUSE_MANAGER`, `THUKHO` | ❌ Bị chặn (403) | ✅ **Toàn quyền trong kho** | ❌ Bị chặn (403) | ❌ Bị chặn mua sắm | Toàn quyền trong phạm vi kho: nhập/xuất kho tổng, duyệt & xuất hợp đồng cung ứng, quản lý danh mục & nhà cung cấp. |
+| **NHÂN VIÊN KHO** | `WAREHOUSE_STAFF`, `NVKHO` | ❌ Bị chặn (403) | ✅ **Thao tác kho** | ❌ Bị chặn (403) | ❌ Bị chặn mua sắm | Thao tác kiểm đếm & xác nhận xuất/nhập kho thực tế tại `/actual-exports` và `/actual-imports`, in phiếu kho A4. |
 | **CHỦ CỬA HÀNG** | `STORE_OWNER`, `SELLER` | ❌ Bị chặn (403) | ❌ Bị chặn (403) | ✅ **Toàn quyền Shop của mình** | ✅ **Được mua sắm** | Đăng bán hàng (`/publish`), ký hợp đồng cung ứng B2B, quản lý đơn hàng shop, phát hành voucher shop. |
 | **KHÁCH HÀNG** | `CUSTOMER` | ❌ Bị chặn (403) | ❌ Bị chặn (403) | ⚡ **Chuyển đổi 1 chạm sang Seller** | ✅ **Xem & Mua sắm** | Xem hàng, giỏ hàng đa shop, checkout tách đơn, theo dõi đơn, lưu voucher, Ví tiền thật CTUT Pay (nạp VietQR/Webhook, chuyển P2P), chat shop. |
 
@@ -100,36 +100,35 @@ Hệ thống `ecommerce-frontend` giải quyết triệt để xung đột phiê
 
 ---
 
-## 4. QUY TRÌNH HỢP ĐỒNG CUNG ỨNG & NHẬP KHO B2B2C (5 BƯỚC CHUẨN)
+## 4. QUY TRÌNH HỢP ĐỒNG CUNG ỨNG & NHẬP KHO B2B2C (7 BƯỚC • TỰ ĐỘNG DUYỆT ADMIN)
 
-Quy trình nhập hàng từ Kho Tổng về Kho Riêng của Shop được thực hiện theo đúng nghiệp vụ chuỗi cung ứng thực tế, kiểm soát chặt chẽ qua 5 trạng thái:
+Quy trình nhập hàng từ Kho Tổng về Kho Riêng của Shop hỗ trợ lọc theo Loại sản phẩm & Nhà cung cấp, áp dụng phụ phí xuất kho `+1%–5%` tùy thời điểm trên giá nhập gốc và tự động duyệt bước Admin:
 
 ```
-[BƯỚC 1: SHOP SOẠN & GỬI YÊU CẦU]
-  Chủ Shop chọn hàng thật từ CSDL Kho Tổng (KHO-457)
-  -> Trạng thái: CHO_ADMIN_DUYET_YEU_CAU (Chờ Admin Duyệt Bước 1)
+[BƯỚC 1: SHOP LẬP YÊU CẦU NHẬP HÀNG]
+  Chủ Shop lọc theo loại/NCC, chọn hàng từ CSDL Kho Tổng (giá sỉ +1%..5%)
+  -> Hệ thống tự duyệt V1 -> Trạng thái: CHO_SHOP_KY (Chờ Shop Ký Số)
                      │
                      ▼
-[BƯỚC 2: ADMIN DUYỆT VĂN BẢN VÒNG 1]
-  Admin thẩm định danh mục, số lượng và pháp lý hợp đồng
-  -> Trạng thái: CHO_SHOP_KY (Admin đã chấp thuận, chuyển Shop Ký Số)
+[BƯỚC 2-3: SHOP THỰC HIỆN KÝ SỐ ĐIỆN TỬ]
+  Chủ Shop mở trang chi tiết, xác nhận điều khoản & nhập mã PIN (123456)
+  -> Sinh chữ ký DS-SHA256-..., tự duyệt V2 chuyển thẳng Kho Tổng
+  -> Trạng thái: CHUYEN_QUA_KHO (Chờ Thủ Kho Duyệt Xuất)
                      │
                      ▼
-[BƯỚC 3: SHOP THỰC HIỆN KÝ SỐ ĐIỆN TỬ]
-  Chủ Shop mở Modal Ký Số, xác nhận điều khoản & nhập mã PIN (123456)
-  -> Khắc dấu điện tử CERTIFIED, lưu dấu vết chữ ký số
-  -> Trạng thái: CHO_ADMIN_DUYET_LAN_2 (Chờ Admin Phê Duyệt Lệnh Xuất Kho)
+[BƯỚC 4-5: THỦ KHO DUYỆT XUỐNG CHO NHÂN VIÊN] (wms-frontend /supply-contracts)
+  Thủ kho duyệt lệnh xuất -> Trạng thái: THU_KHO_DA_DUYET
+  -> Đơn tự động hiển thị tại "Xử Lý Xuất Kho Thực Tế" (/actual-exports)
                      │
                      ▼
-[BƯỚC 4: ADMIN DUYỆT VÒNG 2 & PHÁT LỆNH XUẤT KHO]
-  Admin ký số phê duyệt vòng 2 và gửi lệnh sang Thủ Kho Tổng
-  -> Trạng thái: CHUYEN_KHO_XUAT (Đã chuyển Kho Tổng xuất kho)
+[BƯỚC 6: NHÂN VIÊN KHO (HOẶC THỦ KHO) LÊN ĐƠN & XUẤT KHO]
+  Chọn ĐVVC tại /actual-exports (hoặc /supply-contracts), trừ tồn Kho Tổng & ghi Thẻ kho
+  -> Trạng thái: DANG_GIAO_HANG
                      │
                      ▼
-[BƯỚC 5: KHO TỔNG LÊN ĐƠN XUẤT & HOÀN TẤT NHẬP KHO SHOP]
-  Thủ Kho Tổng lập phiếu xuất kho vật lý và giao bưu tá vận chuyển
-  -> Tự động cộng tồn kho vào Kho Riêng của Shop trong CSDL
-  -> Trạng thái: HOAN_THANH (Hợp đồng hoàn tất, hàng sẵn sàng bán trên Sàn)
+[BƯỚC 7: CHỦ SHOP XÁC NHẬN ĐÃ NHẬN HÀNG]
+  -> Cộng tồn kho vào Kho Riêng của Shop trong CSDL + Ghi thẻ kho
+  -> Trạng thái: HOAN_THANH (Hàng sẵn sàng mở bán trên Sàn)
 ```
 
 ### Chi Tiết Nguồn Dữ Liệu Thực Tế:
@@ -179,7 +178,10 @@ ecommerce-frontend/
 │   ├── services/                   # Kết nối API Backend qua Gateway
 │   │   ├── api.js                  # Axios interceptor gắn token tự động (`customer_token` vs `seller_token`)
 │   │   ├── authService.js          # Xác thực độc lập Khách Hàng vs Người Bán, syncSellerFromCustomer
-│   │   └── marketplaceService.js   # Toàn bộ API nghiệp vụ: Kho tổng, Hợp đồng, Đăng bán, Đơn hàng, Voucher
+│   │   └── marketplaceService.js   # Toàn bộ API nghiệp vụ: Kho tổng, Hợp đồng, Đăng bán, Đơn hàng, Voucher, Chat Shop
+│   ├── utils/
+│   │   ├── imageHelpers.js         # Chuẩn hóa gallery hình ảnh sản phẩm/gian hàng
+│   │   └── productHelpers.js       # Trích xuất tên hãng sản xuất (getProductBrand) trên thẻ sản phẩm
 │   ├── App.jsx                     # Cấu hình Routing tách biệt phân hệ Mua sắm vs Kênh Người Bán
 │   └── main.jsx                    # Điểm khởi động ứng dụng React Vite
 ├── package.json
@@ -196,23 +198,18 @@ ecommerce-frontend/
   - Cho phép áp dụng Voucher độc quyền của riêng từng shop kết hợp với Voucher giảm giá toàn sàn.
   - Khi thanh toán tại [`Checkout.jsx`](file:///d:/Projects/Do-an/Do_An/Do-An-3/ecommerce-frontend/src/pages/Checkout.jsx), hệ thống tự động tách thành các đơn con tương ứng cho từng shop để các chủ shop độc lập chuẩn bị hàng và bàn giao cho bưu tá.
 
-### 6.2. Hệ Thống Voucher Hai Tầng (Global & Store Vouchers)
-- **Voucher Toàn Sàn:** Khởi tạo tự động qua `VoucherDataInitializer.java` (`CTUT50K`, `FREESHIP`, `TECHPRO10`...).
-- **Voucher Gian Hàng:** Do từng chủ shop tự cấu hình tại `SellerVouchers.jsx` (`SHOP1OFF10`, `ROGSALE50`...).
+### 6.2. Hệ Thống Voucher Hai Tầng & 5 Voucher Hàng Ngày (`GET /vouchers/daily`)
+- **Voucher Hàng Ngày Tự Động:** Backend `VoucherService` tự sinh **5 voucher toàn sàn mỗi ngày** (biến động từ Thứ 2 → Chủ Nhật, mức giảm tối đa từ `500đ` đến `20.000đ`), hết hạn cuối ngày kèm **đồng hồ đếm ngược** trên `MarketplaceHome.jsx`.
+- **Voucher Toàn Sàn & Gian Hàng:** Admin cấu hình mã sàn; chủ shop tự tạo & ngừng phát hành voucher tại `SellerVouchers.jsx`.
 - **Kho Voucher Cá Nhân ([`VouchersPage.jsx`](file:///d:/Projects/Do-an/Do_An/Do-An-3/ecommerce-frontend/src/pages/VouchersPage.jsx)):** Thu thập mã 1 chạm, tự động lưu vào ví voucher cá nhân để dùng nhanh tại giỏ hàng.
 
-### 6.3. Thanh Trượt Quảng Cáo Thông Minh ([`PromoSlider.jsx`](file:///d:/Projects/Do-an/Do_An/Do-An-3/ecommerce-frontend/src/components/PromoSlider.jsx))
-- Tự động luân chuyển banner mỗi 4.5 giây, tạm dừng khi rê chuột.
-- 3 thuật toán ưu tiên nổi bật:
-  - `NEW_ARRIVAL`: Siêu phẩm công nghệ mới lên kệ sàn hôm nay.
-  - `BEST_SELLER`: Sản phẩm bán chạy nhất toàn sàn.
-  - `HOT_DEAL`: Flash Sale giảm sâu từ 15% trở lên.
+### 6.3. Thanh Trượt Quảng Cáo & Hiển Thị Thẻ Sản Phẩm
+- `PromoSlider.jsx` tự động luân chuyển banner mỗi 4.5 giây với 3 nhóm `NEW_ARRIVAL`, `BEST_SELLER`, `HOT_DEAL`.
+- Thẻ sản phẩm trên `MarketplaceHome.jsx` và `ShopPage.jsx` hiển thị **tên hãng sản xuất** (`getProductBrand`), hiệu ứng hover nổi bật kèm thanh `Xem chi tiết →`, và chỉ cho phép thêm vào giỏ sau khi vào trang `ProductDetail.jsx`.
 
-### 6.4. Trò Chuyện Trực Tiếp Với Gian Hàng Kiểu Shopee (Shopee-like Chat)
-- Tích hợp tại Tab "Tin Nhắn & Chat Shop" trong [`CustomerProfile.jsx`](file:///d:/Projects/Do-an/Do_An/Do-An-3/ecommerce-frontend/src/pages/CustomerProfile.jsx).
-- Danh sách hội thoại đa gian hàng kèm Trợ Lý AI Toàn Sàn.
-- Gợi ý câu hỏi nhanh 1 chạm (tồn kho, bảo hành 1 đổi 1, mã giảm giá).
-- Shop tự động phản hồi thông minh theo ngữ cảnh câu hỏi.
+### 6.4. Trò Chuyện Trực Tiếp Với Chủ Cửa Hàng (`tin_nhan_chat`)
+- Đồng bộ 2 chiều Khách hàng ↔ Chủ cửa hàng qua cả [`LiveChatWidget.jsx`](file:///d:/Projects/Do-an/Do_An/Do-An-3/ecommerce-frontend/src/components/LiveChatWidget.jsx) (giao diện 2 cột kiểu Shopee, tự nhận diện phiên Người bán qua `authService.isSellerAuthenticated()`) và tab **Trò Chuyện Với Cửa Hàng** trong [`CustomerProfile.jsx`](file:///d:/Projects/Do-an/Do_An/Do-An-3/ecommerce-frontend/src/pages/CustomerProfile.jsx).
+- Toàn bộ lịch sử tin nhắn được lưu thực tế tại `interaction-service` (`inter_db.tin_nhan_chat`) tách riêng theo từng tài khoản khách hàng.
 
 ### 6.5. Trang Cá Nhân Đa Năng & Ví Tiền Thật CTUT Pay (`/profile`)
 - **Hồ Sơ Cá Nhân & Sổ Địa Chỉ:** Quản lý thông tin giao nhận, đồng bộ tức thì với phiên đăng nhập.
@@ -234,8 +231,8 @@ Tất cả các tài khoản dưới đây đã được khởi tạo và đồn
 | `baomap05` | `123456` | `CUSTOMER` | `/login` | Khách Hàng thành viên (Trương Hoàng Bảo). |
 | `khachhang` | `123456` | `CUSTOMER` | `/login` | Khách Hàng VIP kiểm thử tính năng mua sắm & voucher. |
 | `admin` | `admin` | `ADMIN` | `/seller/login` hoặc Admin :5174 | Quản trị viên hệ thống toàn quyền, duyệt hợp đồng cung ứng 2 vòng. |
-| `thukho` | `123456` | `WAREHOUSE_MANAGER` | WMS :5173 | Thủ Kho Tổng Trung Tâm, xuất kho theo hợp đồng cung ứng. |
-| `nvkho` | `123456` | `WAREHOUSE_STAFF` | WMS :5173 | Nhân viên vận hành kho bãi. |
+| `thukho` | `123456` | `WAREHOUSE_MANAGER` | WMS :5175 | Thủ Kho Tổng Trung Tâm, toàn quyền trong phạm vi kho (duyệt & xuất kho). |
+| `nvkho` | `123456` | `WAREHOUSE_STAFF` | WMS :5175 | Nhân viên vận hành kho bãi (kiểm đếm, xuất/nhập thực tế). |
 
 ---
 
@@ -260,14 +257,8 @@ npm run dev
    - Bấm vào menu cá nhân góc phải, chọn **🏪 Vào Kênh Người Bán** (hoặc mở `/seller/login` bấm **"Chuyển Ngay Sang Kênh Người Bán Với @hungbakkka"**).
    - Hệ thống chuyển vào Dashboard Kênh Người Bán `/seller` thành công.
 2. **Kiểm thử Ký Hợp Đồng Cung Ứng:**
-   - Tại menu Kênh Người Bán, chọn **Hợp Đồng Cung Ứng** -> Bấm **Gửi Yêu Cầu Nhập Hàng**.
-   - Kho Tổng duy nhất `KHO-457` (SLO) được chọn tự động.
-   - 10 sản phẩm thực tế từ CSDL Kho Tổng hiển thị đầy đủ, chọn số lượng và bấm **Tiếp Tục**.
-   - Kiểm tra văn bản hợp đồng pháp lý và bấm **Gửi Yêu Cầu Đến Admin**.
-3. **Kiểm thử Quy Trình Duyệt 5 Bước:**
-   - Sử dụng thanh "Mô Phỏng Phân Quyền Thao Tác" trên đầu trang:
-     - Chọn quyền **Admin**: Bấm nút **✓ Duyệt Yêu Cầu (Vòng 1)**.
-     - Chọn quyền **Chủ Shop**: Bấm nút **✍️ Ký Số Điện Tử**, nhập PIN `123456` và bấm **Ký Số**.
-     - Chọn quyền **Admin**: Bấm nút **✓ Duyệt Lệnh Xuất (Vòng 2)**.
-     - Chọn quyền **Thủ Kho**: Bấm nút **📦 Kho Lên Đơn & Giao Hàng**.
-   - Hợp đồng chuyển sang trạng thái **HOÀN THÀNH**, hàng hóa được cộng ngay vào mục **Hàng Hóa & Đăng Bán** của shop.
+   - Tại menu Kênh Người Bán (`/seller/contracts/create`), lọc theo loại/NCC, chọn sản phẩm (giá sỉ tự cộng phụ phí `+1%–5%` theo thời điểm) và gửi yêu cầu (hệ thống tự duyệt V1 sang `CHO_SHOP_KY`).
+3. **Ký Số & Xuất Kho Trên WMS:**
+   - Chủ shop bấm **✍️ Ký Số Điện Tử**, nhập PIN `123456` → hệ thống tự duyệt V2 chuyển thẳng xuống Kho Tổng (`CHUYEN_QUA_KHO`).
+   - Tại `wms-frontend` (`http://localhost:5175`), Thủ kho duyệt lệnh ở **Duyệt Cung Ứng Gian Hàng** (`THU_KHO_DA_DUYET`), sau đó đơn tự động hiển thị ở **Xử Lý Xuất Kho Thực Tế** (`/actual-exports`) để Nhân viên kho (hoặc Thủ kho) lên đơn & xuất kho (`DANG_GIAO_HANG`).
+   - Chủ shop xác nhận đã nhận hàng → chuyển **HOÀN THÀNH**, hàng vào kho shop sẵn sàng mở bán.

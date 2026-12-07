@@ -155,11 +155,9 @@ sequenceDiagram
 
 ```mermaid
 flowchart LR
-    S1["[1] Shop lập HĐ\nCHO_ADMIN_DUYET\n(tính giá sỉ)"] --> S2["[2] Admin duyệt V1\nCHO_SHOP_KY"]
-    S2 --> S3["[3] Chủ shop ký số PIN\nDA_KY_CHO_DUYET_KHO\n(SHA-256 signature)"]
-    S3 --> S4["[4] Admin duyệt qua kho\nCHUYEN_QUA_KHO"]
-    S4 --> S5["[5] Thủ kho duyệt xuống\nTHU_KHO_DA_DUYET\n(chặn NVKHO)"]
-    S5 --> S6["[6] NV kho xuất Kho Tổng\nDANG_GIAO_HANG\n(trừ tồn + Phiếu xuất + Thẻ kho)"]
+    S1["[1] Shop lập HĐ\nCHO_SHOP_KY\n(giá sỉ +1..5%, tự duyệt V1)"] --> S3["[3] Chủ shop ký số PIN\nCHUYEN_QUA_KHO\n(SHA-256, tự duyệt V2)"]
+    S3 --> S5["[5] Thủ kho duyệt xuống\nTHU_KHO_DA_DUYET\n(chặn NVKHO duyệt thay)"]
+    S5 --> S6["[6] Xuất tại /actual-exports\nDANG_GIAO_HANG\n(NV kho hoặc Thủ kho xuất Kho Tổng)"]
     S6 --> S7["[7] Chủ shop nhận hàng\nHOAN_THANH\n(cộng tồn shop + Thẻ kho)"]
 ```
 
@@ -188,12 +186,12 @@ flowchart LR
     end
 
     subgraph UC_SHOP["Phân hệ Mua sắm, Đơn hàng & Tương tác (order + interaction)"]
-        UC7(["UC-07 Xem sàn, trang shop, yêu thích & đã xem"])
+        UC7(["UC-07 Xem sàn, trang shop, xem chi tiết mới thêm giỏ"])
         UC8(["UC-08 Quản lý giỏ hàng đa shop (bắt buộc login)"])
-        UC9(["UC-09 Đặt hàng tách đơn & Áp Voucher 2 tầng"])
+        UC9(["UC-09 Đặt hàng tách đơn & Áp Voucher 2 tầng / 5 mã ngày"])
         UC10(["UC-10 Theo dõi & Hủy đơn chưa xuất kho"])
-        UC11(["UC-11 Bình luận hỏi đáp & Đánh giá đã mua"])
-        UC12(["UC-12 Hủy đơn online quá hạn tự động 30p"])
+        UC11(["UC-11 Bình luận, Đánh giá đã mua & Chat trực tiếp Chủ shop"])
+        UC12(["UC-12 Hủy đơn online quá hạn & Sinh 5 voucher hàng ngày"])
     end
 
     subgraph UC_PAY["Phân hệ Ví CTUT Pay & Thanh toán (payment-service)"]
@@ -245,8 +243,8 @@ flowchart LR
 | **UC-08** | Giỏ hàng đa shop (yêu cầu đăng nhập) | Khách hàng | `CartContext` từ chối thêm giỏ nếu chưa có `customer_token` và điều hướng `/login`; gom nhóm theo từng `cuaHangId` | (State + `localStorage` client theo `taiKhoan`) |
 | **UC-09** | Đặt hàng tách đơn & Voucher 2 tầng | Khách hàng | `OrderService.checkoutMultiShop`: tra giá & tồn thật từ WMS, kiểm tra/trừ lượt voucher sàn & shop (`@Version`), tách `DH-*` theo từng shop, sau commit tạo `ExportNote` giữ chỗ | `don_hang`, `chi_tiet_don_hang`, `voucher`, `phieu_xuat_kho`, `chi_tiet_phieu_xuat`, `ton_kho` |
 | **UC-10** | Theo dõi & Hủy đơn | Khách/Shop/Admin | Khách không tự hủy được đơn đã thanh toán; hủy thành công khi `ExportNote` chưa xuất kho thực tế (gọi WMS nhả tồn khả dụng + hoàn lượt voucher) | `don_hang`, `voucher`, `phieu_xuat_kho`, `ton_kho` |
-| **UC-11** | Bình luận & Đánh giá đã mua | Khách hàng, Chủ shop | Hỏi đáp phân cấp (`parent_id`); đánh giá 1–5 sao tự kiểm tra `orders/purchased` để gắn nhãn `da_mua_hang` | `binh_luan`, `danh_gia`, `don_hang` |
-| **UC-12** | Tự động hủy đơn quá hạn | Scheduler (5 phút/lần) | Hủy đơn online `PENDING` & `UNPAID` quá `30` phút (`CANCELLED_PAYMENT_FAILED`), nhả tồn giữ chỗ & hoàn voucher | `don_hang`, `voucher`, `phieu_xuat_kho`, `ton_kho` |
+| **UC-11** | Bình luận, Đánh giá & Chat Shop | Khách hàng, Chủ shop | Hỏi đáp phân cấp (`parent_id`); đánh giá 1–5 sao kiểm tra `orders/purchased` (`da_mua_hang`); chat 2 chiều Khách ↔ Chủ shop lưu DB theo từng tài khoản (`tin_nhan_chat`) | `binh_luan`, `danh_gia`, `tin_nhan_chat`, `don_hang` |
+| **UC-12** | Scheduler tự động | Scheduler | Hủy đơn online `PENDING` & `UNPAID` quá `30` phút (`CANCELLED_PAYMENT_FAILED`), nhả tồn & hoàn voucher; sinh 5 voucher toàn sàn mỗi ngày `00:00:05` theo Thứ 2 → Chủ Nhật | `don_hang`, `voucher`, `phieu_xuat_kho`, `ton_kho` |
 | **UC-13** | Xem Ví CTUT Pay & Sổ cái | Khách hàng, Chủ shop | `GET /payments/wallet` tự tạo ví `0 đ` nếu chưa có; trả số dư thật + lịch sử nạp/chuyển/nhận/trả đơn | `vi_dien_tu`, `giao_dich_vi` |
 | **UC-14** | Nạp tiền thật (`BANK_QR` / `MOMO`) & Polling | Khách hàng, Chủ shop | Sinh giao dịch `NAPxxxxxxxx` trạng thái `PENDING` kèm VietQR (`img.vietqr.io`) hoặc link MoMo; giao diện polling mỗi 2s; số dư tăng tự động qua Bank Webhook / MoMo IPN hoặc Admin duyệt | `vi_dien_tu`, `giao_dich_vi`, `giao_dich_momo` |
 | **UC-15** | Tra cứu & Chuyển tiền P2P | Khách hàng, Chủ shop | Tra cứu họ tên người nhận (`/wallet/recipient`), kiểm tra số dư & khóa `@Version`, ghi cặp `CK-xxx-OUT` (`CHUYEN_DI`) / `CK-xxx-IN` (`NHAN_TIEN`) | `vi_dien_tu`, `giao_dich_vi`, `nguoi_dung` |
@@ -254,16 +252,16 @@ flowchart LR
 | **UC-17** | Admin duyệt nạp ví & đối soát Crypto | Admin | Tại `/payments` (`admin-frontend`): duyệt/từ chối lệnh nạp ví `BANK_QR` (dự phòng khi chưa có Webhook) và xác nhận/từ chối giao dịch Crypto | `vi_dien_tu`, `giao_dich_vi`, `giao_dich_crypto`, `don_hang` |
 | **UC-18** | Webhook Ngân hàng & MoMo IPN | SePay / Casso / MacroDroid / MoMo | `POST /payments/bank-webhook` xác thực `BANK_WEBHOOK_SECRET`, parse SePay / Casso V2 / thông báo VCB-MoMo tự cộng ví hoặc chốt đơn `VIETQR`; `POST /payments/momo-ipn` xác thực HMAC-SHA256 | `giao_dich_momo`, `giao_dich_vi`, `vi_dien_tu`, `don_hang` |
 | **UC-19** | Quản lý hồ sơ gian hàng mở rộng | Chủ shop | Chỉnh ảnh đại diện, ảnh bìa, giờ mở cửa, liên kết MXH, chính sách bảo hành/giao hàng, bộ ảnh gian hàng | `kho_va_cua_hang` |
-| **UC-20..21** | Hợp đồng cung ứng 7 bước | Chủ shop, Admin, Thủ kho, NV kho | Shop lập & ký số (`DS-SHA256-...`) → Admin duyệt 2 vòng → Thủ kho duyệt xuống → NV kho xuất Kho Tổng → Shop nhận vào kho shop | `hop_dong_cung_ung`, `chi_tiet_hop_dong_cung_ung`, `phieu_xuat_kho`, `ton_kho`, `the_kho` |
+| **UC-20..21** | Hợp đồng cung ứng B2B | Chủ shop, Thủ kho, NV kho, Admin | Shop lập yêu cầu (lọc loại/NCC, giá sỉ +1%–5% theo thời điểm, tự duyệt V1 sang `CHO_SHOP_KY`) → Shop ký PIN (tự duyệt V2 sang `CHUYEN_QUA_KHO`) → Thủ kho duyệt xuống (`THU_KHO_DA_DUYET`, hiện tại `/actual-exports`) → NV kho/Thủ kho xuất Kho Tổng → Shop nhận vào kho shop | `hop_dong_cung_ung`, `chi_tiet_hop_dong_cung_ung`, `phieu_xuat_kho`, `ton_kho`, `the_kho` |
 | **UC-22** | Chỉnh sửa nhiều ảnh & Mở bán | Chủ shop | Trang `/seller/products/:id/edit` cập nhật `gia_ban_hien_tai`, `dang_ban`, `hinh_anh_rieng`, `danh_sach_hinh_anh`, `mo_ta_san_pham`, `thong_so_ky_thuat` | `ton_kho` |
 | **UC-23** | Quản lý Voucher shop / sàn | Chủ shop, Admin | Chủ shop tạo & ngừng phát hành voucher cho đúng `cua_hang_id` của mình; Admin tạo voucher toàn sàn (`cua_hang_id IS NULL`) | `voucher` |
 | **UC-24** | Xử lý đơn shop & Bàn giao ĐVVC | Chủ shop | Tiếp nhận đơn (`CONFIRMED`); chỉ chuyển `DELIVERING` (sinh `ma_van_don`) và `COMPLETED` khi WMS đã xuất kho thực tế `HOÀN THÀNH` | `don_hang`, `phieu_xuat_kho` |
 | **UC-25..29** | Nghiệp vụ Kho Tổng WMS | Thủ kho, NV kho | Nhập hàng NCC chỉ về `KHO_TONG`; duyệt xuất kho & xuất thực tế (tăng `so_luong_da_ban` khi xuất bán lẻ); ghi sổ `the_kho` cho mọi biến động | `danh_muc`, `san_pham`, `nha_cung_cap`, `don_vi_van_chuyen`, `kho_va_cua_hang`, `phieu_nhap_kho`, `chi_tiet_phieu_nhap`, `phieu_xuat_kho`, `chi_tiet_phieu_xuat`, `ton_kho`, `the_kho` |
-| **UC-30** | Báo cáo Tài chính tách luồng | Admin | Tách `b2bIncome` (xuất cung ứng giá sỉ), `expense` (nhập NCC) và `retailGmv` (doanh thu bán lẻ các shop) | `phieu_nhap_kho`, `phieu_xuat_kho`, `chi_tiet_phieu_xuat` |
+| **UC-30** | Báo cáo Tài chính & Chiến lược | Admin | Tách `b2bIncome` (xuất cung ứng giá sỉ), `expense` (nhập NCC) và `retailGmv` (bán lẻ các shop); Top 5 sản phẩm xuất kho & xuất báo cáo PDF (`pdfmake`) | `phieu_nhap_kho`, `phieu_xuat_kho`, `chi_tiet_phieu_xuat` |
 
 ---
 
-## PHẦN 3: TỪ ĐIỂN DỮ LIỆU (25 BẢNG THỰC THỂ + 1 BẢNG TRUNG GIAN = 26 BẢNG)
+## PHẦN 3: TỪ ĐIỂN DỮ LIỆU (26 BẢNG THỰC THỂ + 1 BẢNG TRUNG GIAN = 27 BẢNG)
 
 > **Quy ước:**  
 > - `PK`: Primary Key (tự tăng `IDENTITY` trừ bảng `thong_tin_nguoi_dung` dùng `@MapsId`).  
@@ -679,6 +677,21 @@ flowchart LR
 | `trang_thai` | `trangThai` | `VARCHAR(255)` | | Mặc định `"ĐÃ DUYỆT"` |
 | `ngay_tao`, `ngay_cap_nhat` | `ngayTao`, `ngayCapNhat` | `TIMESTAMP` | | Kế thừa `BaseEntity` |
 
+#### 27. Bảng `tin_nhan_chat` (Entity: `ChatMessage extends BaseEntity`)
+| Cột SQL | Thuộc tính Java | Kiểu dữ liệu | Ràng buộc | Mặc định / Mô tả |
+|---|---|---|---|---|
+| `id` | `id` | `BIGINT` (`Long`) | `PK` | Khóa chính tin nhắn chat |
+| `cua_hang_id` | `cuaHangId` | `BIGINT` | `NOT NULL, LFK, IDX` | ID gian hàng (`idx_chat_store`) |
+| `ten_cua_hang` | `tenCuaHang` | `VARCHAR(255)` | | Tên gian hàng snapshot |
+| `tai_khoan_khach` | `taiKhoanKhach` | `VARCHAR(120)` | `NOT NULL, LFK, IDX` | Tài khoản khách hàng (`idx_chat_customer_store`) |
+| `ten_khach_hang` | `tenKhachHang` | `VARCHAR(255)` | | Tên hiển thị khách hàng |
+| `nguoi_gui_tai_khoan` | `nguoiGuiTaiKhoan` | `VARCHAR(120)` | `NOT NULL` | Tài khoản người trực tiếp gửi |
+| `ten_nguoi_gui` | `tenNguoiGui` | `VARCHAR(255)` | | Tên hiển thị người gửi |
+| `vai_tro_nguoi_gui` | `vaiTroNguoiGui` | `VARCHAR(20)` | `NOT NULL` | `CUSTOMER` \| `SELLER` |
+| `noi_dung` | `noiDung` | `TEXT` | `NOT NULL` | Nội dung tin nhắn |
+| `ngay_gui` | `ngayGui` | `TIMESTAMP` | `NOT NULL` | Thời điểm gửi tin nhắn |
+| `ngay_tao`, `ngay_cap_nhat` | `ngayTao`, `ngayCapNhat` | `TIMESTAMP` | | Kế thừa `BaseEntity` |
+
 ---
 
 ## PHẦN 4: SƠ ĐỒ THỰC THỂ KẾT HỢP (ERD DIAGRAM)
@@ -1029,6 +1042,20 @@ erDiagram
         text noi_dung
         boolean da_mua_hang
         varchar trang_thai
+        timestamp ngay_tao
+        timestamp ngay_cap_nhat
+    }
+    tin_nhan_chat {
+        bigint id PK
+        bigint cua_hang_id
+        varchar ten_cua_hang
+        varchar tai_khoan_khach
+        varchar ten_khach_hang
+        varchar nguoi_gui_tai_khoan
+        varchar ten_nguoi_gui
+        varchar vai_tro_nguoi_gui
+        text noi_dung
+        timestamp ngay_gui
         timestamp ngay_tao
         timestamp ngay_cap_nhat
     }
@@ -1449,6 +1476,18 @@ classDiagram
         -Boolean daMuaHang
         -String trangThai
     }
+    class ChatMessage {
+        -Long id
+        -Long cuaHangId
+        -String tenCuaHang
+        -String taiKhoanKhach
+        -String tenKhachHang
+        -String nguoiGuiTaiKhoan
+        -String tenNguoiGui
+        -String vaiTroNguoiGui
+        -String noiDung
+        -LocalDateTime ngayGui
+    }
 
     PaymentBaseEntity <|-- Wallet
     PaymentBaseEntity <|-- WalletTransaction
@@ -1456,6 +1495,7 @@ classDiagram
     Wallet "1" ..> "*" WalletTransaction : nguoiDungId ledger
     InterBaseEntity <|-- BinhLuan
     InterBaseEntity <|-- DanhGia
+    InterBaseEntity <|-- ChatMessage
     BinhLuan "0..1" o-- "*" BinhLuan : replies
 ```
 
@@ -1563,8 +1603,26 @@ classDiagram
         +getChartData() List~Map~
         +getStrategicReport() Map
     }
+    class VoucherService {
+        +ensureDailyVouchers(LocalDate) List~Voucher~
+        +getDailyVouchers() List~Voucher~
+    }
+    class ChatMessageController {
+        +getMyMessages(Long) ResponseEntity
+        +sendCustomerMessage(ChatMessageRequest) ResponseEntity
+        +getStoreMessages(Long) ResponseEntity
+        +replyAsStore(Long, ChatMessageRequest) ResponseEntity
+    }
+    class ChatMessageService {
+        +getCustomerMessages(Long) List~ChatMessage~
+        +sendCustomerMessage(ChatMessageRequest) ChatMessage
+        +getStoreMessages(Long) List~ChatMessage~
+        +replyStoreMessage(Long, ChatMessageRequest) ChatMessage
+    }
 
     AuthController --> AuthService
+    ChatMessageController --> ChatMessageService
+    ChatMessageService --> InventoryService : WmsStoreClient verify store owner
     PaymentController --> PaymentService
     PaymentController --> WalletService : routes bank-webhook
     WalletController --> WalletService

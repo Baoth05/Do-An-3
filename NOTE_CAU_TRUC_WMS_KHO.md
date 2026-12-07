@@ -4,7 +4,7 @@
 > **Phân hệ:** Quản lý Kho bãi vật lý & Master Data  
 > **Cổng dịch vụ Backend (wms-core-service):** `8081`  
 > **Cổng API Gateway:** `8080`  
-> **Cổng chạy Giao diện (wms-frontend):** `http://localhost:5173` (hoặc cổng Vite cấp phát)  
+> **Cổng chạy Giao diện (wms-frontend):** `http://localhost:5175` (cố định trong `vite.config.js`)  
 > **Cơ sở dữ liệu:** PostgreSQL - `wms_core_db`
 
 ---
@@ -52,12 +52,20 @@ wms-frontend/
 │   │   │   └── InventoryStock.jsx   # Quản lý tồn kho kệ & thẻ kho vật lý
 │   │   ├── ImportNote/
 │   │   │   ├── ImportNoteList.jsx   # Danh sách chứng từ nhập kho
-│   │   │   ├── ImportNoteCreate.jsx # Lập phiếu nhập kho từ nhà cung cấp
+│   │   │   ├── ImportNoteCreate.jsx # Lập phiếu nhập kho từ nhà cung cấp (khóa về Kho Tổng)
+│   │   │   ├── ImportApprovalList.jsx # Thủ kho duyệt yêu cầu nhập kho
+│   │   │   ├── ActualImportNote.jsx # Nhân viên kho xác nhận nhập kho thực tế
 │   │   │   └── ImportNoteDetail.jsx # Chi tiết phiếu nhập & in ấn chứng từ A4
 │   │   ├── ExportNote/
 │   │   │   ├── ExportNoteList.jsx   # Danh sách chứng từ xuất kho
 │   │   │   ├── ExportNoteCreate.jsx # Lập phiếu xuất kho giao bưu tá
+│   │   │   ├── ExportApprovalList.jsx # Thủ kho duyệt yêu cầu xuất kho
+│   │   │   ├── ActualExportNote.jsx # Xử lý xuất kho thực tế: phiếu CHỜ XUẤT KHO + đơn cung ứng THU_KHO_DA_DUYET
 │   │   │   └── ExportNoteDetail.jsx # Chi tiết phiếu xuất & in ấn chứng từ A4
+│   │   ├── SupplyContract/
+│   │   │   └── SupplyContractList.jsx & .css # Duyệt cung ứng gian hàng (Thủ kho duyệt & xuất kho)
+│   │   ├── PurchaseOrder/
+│   │   │   └── PurchaseOrderCreate.jsx # Lập đơn đặt hàng PO tới nhà cung cấp
 │   │   ├── Transfer/
 │   │   │   ├── TransferList.jsx     # Lịch sử điều chuyển kho nội bộ
 │   │   │   └── TransferCreate.jsx   # Lập lệnh điều chuyển hàng giữa các kho
@@ -72,7 +80,8 @@ wms-frontend/
 │   │   │   └── WarehouseForm.jsx    # Thêm mới & Cập nhật kho bãi
 │   │   ├── Supplier/
 │   │   │   ├── SupplierManagement.jsx  # Quản lý nhà cung cấp B2B
-│   │   │   └── SupplierForm.jsx     # Thêm mới & Sửa nhà cung cấp
+│   │   │   ├── SupplierCreate.jsx   # Thêm mới nhà cung cấp & danh mục sản phẩm hợp tác
+│   │   │   └── SupplierEdit.jsx     # Sửa NCC (giữ nguyên ID sản phẩm, bảo toàn khóa ngoại khi gỡ SP đã dùng)
 │   │   └── Shipping/
 │   │       ├── ShippingManagement.jsx  # Quản lý đơn vị vận chuyển (3PL)
 │   │       └── ShippingForm.jsx     # Thêm mới & Sửa đơn vị vận chuyển
@@ -103,8 +112,13 @@ wms-frontend/
 | | Phiếu Nhập Kho | `/import-notes` | `pages/ImportNote/ImportNoteList.jsx` | Danh sách phiếu nhập thực tế |
 | | Lập Phiếu Nhập | `/import-notes/create` | `pages/ImportNote/ImportNoteCreate.jsx` | Chọn NCC, chọn hàng hóa, cộng tồn kho tự động |
 | | Chi Tiết Phiếu Nhập | `/import-notes/:id` | `pages/ImportNote/ImportNoteDetail.jsx` | Xem chứng từ, in ấn mẫu A4 |
+| | Duyệt Nhập Kho | `/import-approve` | `pages/ImportNote/ImportApprovalList.jsx` | Thủ kho duyệt yêu cầu nhập hàng |
+| | Xử Lý Nhập Kho Thực Tế | `/actual-imports` | `pages/ImportNote/ActualImportNote.jsx` | Xác nhận nhập kho thực tế (`DA_NHAP_KHO`) |
 | | Phiếu Xuất Kho | `/export-notes` | `pages/ExportNote/ExportNoteList.jsx` | Danh sách phiếu xuất thực tế |
 | | Lập Phiếu Xuất | `/export-notes/create` | `pages/ExportNote/ExportNoteCreate.jsx` | Xuất kho, trừ tồn kho khả dụng tự động |
+| | Duyệt Xuất Kho | `/export-approve` | `pages/ExportNote/ExportApprovalList.jsx` | Thủ kho duyệt phiếu xuất (`CHỜ XUẤT KHO`) |
+| | Xử Lý Xuất Kho Thực Tế | `/actual-exports` | `pages/ExportNote/ActualExportNote.jsx` | Chỉ lọc phiếu `CHỜ XUẤT KHO` và đơn cung ứng `THU_KHO_DA_DUYET` để xác nhận xuất / bàn giao ĐVVC (`getShippers()`) |
+| | Duyệt Cung Ứng Gian Hàng | `/supply-contracts` | `pages/SupplyContract/SupplyContractList.jsx` | Thủ kho duyệt lệnh xuất (`THU_KHO_DA_DUYET`) & lên đơn xuất kho |
 | | Chi Tiết Phiếu Xuất | `/export-notes/:id` | `pages/ExportNote/ExportNoteDetail.jsx` | Xem chứng từ xuất bưu tá, in ấn mẫu A4 |
 | | Điều Chuyển Kho | `/transfers` | `pages/Transfer/TransferList.jsx` | Lịch sử chuyển hàng giữa 2 kho |
 | | Lập Lệnh Chuyển Kho| `/transfers/create` | `pages/Transfer/TransferCreate.jsx` | Trừ kho nguồn, cộng kho đích |
@@ -152,8 +166,11 @@ Tất cả các API được gọi qua **API Gateway (Port 8080)** với tiền 
 | `POST` | `/wms/transfers` | `InventoryTransferController` | Thực hiện điều chuyển hàng giữa 2 kho |
 | `GET` | `/wms/suppliers` | `SupplierController` | Lấy danh sách nhà cung cấp |
 | `POST` | `/wms/suppliers` | `SupplierController` | Thêm mới nhà cung cấp |
-| `PUT` | `/wms/suppliers/{id}` | `SupplierController` | Cập nhật nhà cung cấp |
+| `PUT` | `/wms/suppliers/{id}` | `SupplierController` | Cập nhật NCC (khớp theo `id`/SKU; SP đã có tham chiếu sẽ ngắt liên kết `nha_cung_cap_id = NULL` thay vì xóa cứng) |
 | `DELETE` | `/wms/suppliers/{id}` | `SupplierController` | Xóa nhà cung cấp |
+| `GET` | `/wms/supply-contracts` | `SupplyContractController` | Danh sách hợp đồng cung ứng Kho Tổng → Gian hàng |
+| `PUT` | `/wms/supply-contracts/{id}/warehouse-approve` | `SupplyContractController` | Thủ kho duyệt lệnh xuất (`THU_KHO_DA_DUYET`) |
+| `PUT` | `/wms/supply-contracts/{id}/dispatch` | `SupplyContractController` | Lên đơn & xuất Kho Tổng (`DANG_GIAO_HANG`, quyền Kho / Admin) |
 | `GET` | `/wms/shippers` | `ShippingProviderController` | Lấy danh sách đơn vị vận chuyển |
 | `POST` | `/wms/shippers` | `ShippingProviderController` | Thêm mới đơn vị vận chuyển |
 | `PUT` | `/wms/shippers/{id}` | `ShippingProviderController` | Cập nhật đơn vị vận chuyển |

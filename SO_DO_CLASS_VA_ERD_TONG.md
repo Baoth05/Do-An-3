@@ -1,21 +1,21 @@
 # SƠ ĐỒ CLASS DIAGRAM TỔNG & ERD TỔNG TOÀN HỆ THỐNG
 
 > **Hệ thống:** CTUT Gear — Quản trị Kho vận 2 tầng kết hợp Sàn TMĐT đa gian hàng (`DA-TMDT-04`)  
-> **Kiến trúc:** 5 Microservices + 5 Database PostgreSQL độc lập (25 Entity + 1 bảng trung gian = 26 bảng)  
+> **Kiến trúc:** 5 Microservices + 5 Database PostgreSQL độc lập (26 Entity + 1 bảng trung gian = 27 bảng)  
 > **Định dạng:** Mermaid Diagrams (render trực tiếp trên GitHub, VS Code, hoặc xuất ảnh PNG/SVG tại `https://mermaid.live`)  
-> **Cập nhật theo mã nguồn:** 01/12/2026
+> **Cập nhật theo mã nguồn:** 07/12/2026
 
 ---
 
 ## MỤC LỤC
-1. [Class Diagram Tổng Thể — Tầng Thực Thể (25 Entity / 5 Microservices)](#1-class-diagram-tổng-thể--tầng-thực-thể-25-entity--5-microservices)
+1. [Class Diagram Tổng Thể — Tầng Thực Thể (26 Entity / 5 Microservices)](#1-class-diagram-tổng-thể--tầng-thực-thể-26-entity--5-microservices)
 2. [Class Diagram Tổng Thể — Tầng Gateway, Controller, Service & Client](#2-class-diagram-tổng-thể--tầng-gateway-controller-service--client)
-3. [ERD Tổng Thể Toàn Hệ Thống (5 PostgreSQL DB — 26 Bảng)](#3-erd-tổng-thể-toàn-hệ-thống-5-postgresql-db--26-bảng)
+3. [ERD Tổng Thể Toàn Hệ Thống (5 PostgreSQL DB — 27 Bảng)](#3-erd-tổng-thể-toàn-hệ-thống-5-postgresql-db--27-bảng)
 4. [Bảng Chú Giải Liên Kết Liên Dịch Vụ (Logical Foreign Keys)](#4-bảng-chú-giải-liên-kết-liên-dịch-vụ-logical-foreign-keys)
 
 ---
 
-## 1. CLASS DIAGRAM TỔNG THỂ — TẦNG THỰC THỂ (25 ENTITY / 5 MICROSERVICES)
+## 1. CLASS DIAGRAM TỔNG THỂ — TẦNG THỰC THỂ (26 ENTITY / 5 MICROSERVICES)
 
 ```mermaid
 classDiagram
@@ -322,6 +322,18 @@ classDiagram
         -Boolean daMuaHang
         -String trangThai
     }
+    class ChatMessage {
+        -Long id
+        -Long cuaHangId
+        -String tenCuaHang
+        -String taiKhoanKhach
+        -String tenKhachHang
+        -String nguoiGuiTaiKhoan
+        -String tenNguoiGui
+        -String vaiTroNguoiGui
+        -String noiDung
+        -LocalDateTime ngayGui
+    }
 
     %% ================= RELATIONSHIPS =================
     User "1" -- "1" UserInfo : has profile
@@ -357,6 +369,7 @@ classDiagram
 
     InterBaseEntity <|-- BinhLuan
     InterBaseEntity <|-- DanhGia
+    InterBaseEntity <|-- ChatMessage
     BinhLuan "0..1" o-- "*" BinhLuan : replies
 
     %% Cross-service Logical Links
@@ -497,6 +510,16 @@ classDiagram
         +getChartData() List~Map~
         +getStrategicReport() Map
     }
+    class VoucherService {
+        +ensureDailyVouchers(LocalDate) List~Voucher~
+        +getDailyVouchers() List~Voucher~
+    }
+    class ChatMessageService {
+        +getCustomerMessages(Long) List~ChatMessage~
+        +sendCustomerMessage(ChatMessageRequest) ChatMessage
+        +getStoreMessages(Long) List~ChatMessage~
+        +replyStoreMessage(Long, ChatMessageRequest) ChatMessage
+    }
     class DanhGiaService {
         +createReview(ReviewRequest) DanhGia
         +getByProduct(String) List~DanhGia~
@@ -528,7 +551,7 @@ classDiagram
 
 ---
 
-## 3. ERD TỔNG THỂ TOÀN HỆ THỐNG (5 POSTGRESQL DB — 26 BẢNG)
+## 3. ERD TỔNG THỂ TOÀN HỆ THỐNG (5 POSTGRESQL DB — 27 BẢNG)
 
 ```mermaid
 erDiagram
@@ -860,6 +883,20 @@ erDiagram
         text noi_dung
         boolean da_mua_hang
         varchar trang_thai
+        timestamp ngay_tao
+        timestamp ngay_cap_nhat
+    }
+    tin_nhan_chat {
+        bigint id PK
+        bigint cua_hang_id "LFK -> kho_va_cua_hang.id"
+        varchar ten_cua_hang
+        varchar tai_khoan_khach "LFK -> nguoi_dung.tai_khoan"
+        varchar ten_khach_hang
+        varchar nguoi_gui_tai_khoan
+        varchar ten_nguoi_gui
+        varchar vai_tro_nguoi_gui
+        text noi_dung
+        timestamp ngay_gui
         timestamp ngay_tao
         timestamp ngay_cap_nhat
     }

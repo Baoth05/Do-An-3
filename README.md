@@ -104,8 +104,9 @@ Mỗi service có bộ unit test (JUnit 5 + Mockito, **không cần CSDL**) cho 
 |---|---|
 | `api-gateway` | Ma trận phân quyền RBAC, chống giả mạo header `X-User-*`, token giả/cửa sau, đường dẫn bất thường |
 | `identity-service` | Chống tự đăng ký/tự nâng quyền ADMIN, chỉ chính chủ sửa tài khoản, đổi mật khẩu cần mật khẩu cũ |
-| `order-service` | Giá lấy từ WMS, voucher 2 tầng & phân bổ giảm giá, hủy đơn nhả tồn/hoàn voucher, máy trạng thái & đồng bộ xuất kho WMS trước `DELIVERING`/`COMPLETED`, rollback thanh toán |
-| `wms-core-service` | Giữ chỗ tồn kho khi lập phiếu xuất, không nhập kho 2 lần, điều chỉnh kiểm kê nội bộ (`/inventory/add`), tách doanh thu B2B Kho Tổng & GMV Shop, hợp đồng cung ứng 7 bước (Admin → Shop ký → Chuyển kho → Thủ kho duyệt → NV xuất → Shop nhận) |
+| `order-service` | Giá lấy từ WMS, voucher 2 tầng & 5 voucher tự động hàng ngày (`VoucherService`), phân bổ giảm giá, hủy đơn nhả tồn/hoàn voucher, máy trạng thái & đồng bộ xuất kho WMS trước `DELIVERING`/`COMPLETED`, rollback thanh toán |
+| `wms-core-service` | Giữ chỗ tồn kho khi lập phiếu xuất, không nhập kho 2 lần, cập nhật NCC bảo toàn khóa ngoại, điều chỉnh kiểm kê (`/inventory/add`), tách doanh thu B2B Kho Tổng & GMV Shop, hợp đồng cung ứng (giá sỉ +1%–5%, tự duyệt V1/V2 → Thủ kho duyệt → xuất tại `/actual-exports` → Shop nhận) |
+| `interaction-service` | Chat trực tiếp Khách hàng ↔ Chủ cửa hàng lưu CSDL theo tài khoản (`ChatMessageService`), bình luận & đánh giá |
 | `payment-service` | Số tiền do server tính, IPN MoMo bắt buộc chữ ký, Ví CTUT Pay (nạp VietQR `NAP...`, P2P nguyên tử, trả đơn), Bank Webhook (SePay / Casso V2 / MacroDroid), Crypto chờ Admin xác minh |
 
 ```bash
@@ -133,7 +134,7 @@ Do-An-3/
 │   ├── wms-core-service/        # Kho, tồn kho, phiếu nhập/xuất, hợp đồng cung ứng, tài chính
 │   ├── order-service/           # Đặt hàng, tách đơn, voucher, giao vận
 │   ├── payment-service/         # Ví CTUT Pay, VietQR + Bank Webhook, MoMo, Crypto
-│   ├── interaction-service/     # Bình luận, đánh giá
+│   ├── interaction-service/     # Bình luận, đánh giá & Chat trực tiếp với Chủ cửa hàng (`tin_nhan_chat`)
 │   └── Dockerfile               # Dockerfile dùng chung cho các service
 ├── ecommerce-frontend/          # Sàn TMĐT + Kênh Người Bán (/seller)
 ├── admin-frontend/              # Trang quản trị

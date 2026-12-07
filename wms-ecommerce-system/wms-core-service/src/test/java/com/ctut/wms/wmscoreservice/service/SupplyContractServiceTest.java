@@ -189,7 +189,7 @@ class SupplyContractServiceTest {
     }
 
     @Test
-    @DisplayName("Nhân viên kho không duyệt thay Thủ kho và không thể lên đơn xuất trước khi Thủ kho duyệt")
+    @DisplayName("Nhân viên kho không duyệt thay Thủ kho; Thủ kho có đủ quyền trong kho để duyệt và xuất")
     void staffCannotApproveOrDispatchBeforeManager() {
         Long id = request(2).getId();
         TestFixtures.as("STORE_OWNER", OWNER);
@@ -198,6 +198,10 @@ class SupplyContractServiceTest {
         TestFixtures.as("WAREHOUSE_STAFF", 2L);
         assertThatThrownBy(() -> service.warehouseManagerApprove(id, null)).isInstanceOf(ForbiddenException.class);
         assertThatThrownBy(() -> service.dispatch(id, null)).hasMessageContaining("CHUYEN_QUA_KHO");
+
+        TestFixtures.as("WAREHOUSE_MANAGER", 3L);
+        service.warehouseManagerApprove(id, null);
+        assertThat(service.dispatch(id, "GHTK").getTrangThai()).isEqualTo("DANG_GIAO_HANG");
     }
 
     @Test

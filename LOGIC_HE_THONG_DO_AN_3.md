@@ -133,9 +133,9 @@
 
 | Nhóm | Mã vai trò | Sàn TMĐT (:5173) | Kênh Người Bán (/seller) | WMS (:5175) | Admin (:5174) | Quyền nghiệp vụ chính |
 |---|---|:---:|:---:|:---:|:---:|---|
-| Quản trị viên | `ADMIN` | ✅ | ✅ (xem mọi gian hàng) | ✅ | ✅ | Toàn quyền; duyệt hợp đồng vòng 1 & chuyển qua kho (vòng 2); khóa tài khoản; xem tài chính (tách B2B & GMV); duyệt nạp ví CTUT Pay & xác nhận/từ chối giao dịch Crypto |
-| Thủ kho | `WAREHOUSE_MANAGER`, `THUKHO` | ❌ | ❌ | ✅ | ❌ | Danh mục, NCC, phiếu nhập/xuất; duyệt xuống cho nhân viên xuất hàng theo hợp đồng (bước 5) & duyệt phiếu xuất |
-| Nhân viên kho | `WAREHOUSE_STAFF`, `NVKHO` | ❌ | ❌ | ✅ | ❌ | Thao tác kho; lên đơn và xuất kho hợp đồng sau khi Thủ kho đã duyệt (bước 6) |
+| Quản trị viên | `ADMIN` | ✅ | ✅ (xem mọi gian hàng) | ✅ | ✅ | Toàn quyền tất cả phân hệ; quản trị người dùng, khóa/duyệt tài khoản; tài chính (tách B2B & GMV), báo cáo chiến lược (xuất PDF); duyệt nạp ví CTUT Pay & đối soát Crypto |
+| Thủ kho | `WAREHOUSE_MANAGER`, `THUKHO` | ❌ | ❌ | ✅ | ❌ | Toàn quyền **trong phạm vi kho**: danh mục, NCC, phiếu nhập/xuất, duyệt yêu cầu cung ứng xuống cho NV (`THU_KHO_DA_DUYET`) và có thể trực tiếp xuất kho cung ứng/phiếu xuất; vẫn bị chặn khỏi nghiệp vụ Admin/Tài chính/Shop/Mua hàng |
+| Nhân viên kho | `WAREHOUSE_STAFF`, `NVKHO` | ❌ | ❌ | ✅ | ❌ | Thao tác kho; kiểm đếm & xác nhận xuất kho thực tế (`/actual-exports`) đối với cả phiếu xuất `CHỜ XUẤT KHO` và đơn cung ứng `THU_KHO_DA_DUYET` |
 | Chủ cửa hàng | `STORE_OWNER`, `SELLER` | ✅ Mua hàng | ✅ Chỉ gian hàng của mình | ❌ | ❌ | Lập & ký hợp đồng, xác nhận nhận hàng, định giá, đăng bán (nhiều ảnh/mô tả), xử lý đơn của shop (`DELIVERING`/`COMPLETED` sau khi WMS đã xuất kho `HOÀN THÀNH`), tạo voucher shop |
 | Khách hàng | `CUSTOMER` | ✅ | ⚡ Fast-Switch (nâng cấp thành chủ shop) | ❌ | ❌ | Bắt buộc đăng nhập để thêm giỏ & đặt hàng; quản lý hồ sơ/sổ địa chỉ (`/profile`, `/profile/edit`), Ví CTUT Pay (nạp/chuyển/thanh toán), hủy đơn chưa giao, bình luận/đánh giá |
 
@@ -145,7 +145,8 @@
    - Hồ sơ, đổi mật khẩu: chính chủ hoặc Admin; đổi mật khẩu phải nhập đúng mật khẩu cũ (trừ Admin đặt lại).
    - Đơn hàng: người mua, chủ gian hàng của đơn, hoặc Admin.
    - Gian hàng, tồn kho shop, voucher shop, hợp đồng: chủ shop có `quan_ly_id` trùng `X-User-Id`.
-   - Hợp đồng cung ứng: bước 5 (Thủ kho duyệt xuống) chặn `WAREHOUSE_STAFF`/`NVKHO` (chỉ `WAREHOUSE_MANAGER`/`THUKHO` hoặc `ADMIN`); bước 6 (lên đơn & xuất kho) bắt buộc trạng thái `THU_KHO_DA_DUYET`.
+   - Hợp đồng cung ứng: bước 5 (Thủ kho duyệt xuống) chặn `WAREHOUSE_STAFF`/`NVKHO` (chỉ `WAREHOUSE_MANAGER`/`THUKHO` hoặc `ADMIN`); bước 6 (lên đơn & xuất kho) bắt buộc trạng thái `THU_KHO_DA_DUYET` và cho phép nhân sự kho (`THUKHO`, `NVKHO`) hoặc `ADMIN` thực hiện.
+   - Tin nhắn chat (`/interactions/chat/**`): bắt buộc có JWT hợp lệ tại Gateway (không mở public như GET bình luận/đánh giá).
    - Đổi vai trò người dùng: chỉ Admin. Tự đăng ký chỉ được chọn `CUSTOMER` hoặc `STORE_OWNER`.
 
 ### 3.3. Bảo mật giữa Gateway và Microservices
@@ -182,18 +183,21 @@
 Bảng `hop_dong_cung_ung` + `chi_tiet_hop_dong_cung_ung`, API `/supply-contracts`. Hợp đồng được thao tác từ Kênh Người Bán (`ecommerce-frontend`), trang "Hợp đồng cung ứng" của `admin-frontend` và phân hệ WMS (`wms-frontend` `/supply-contracts`) — dữ liệu dùng chung trên backend.
 
 ```
-[1] Shop gửi yêu cầu                                         -> CHO_ADMIN_DUYET
-    • Chọn sản phẩm có trong Kho Tổng + số lượng (không vượt tồn khả dụng Kho Tổng)
+[1] Shop gửi yêu cầu                                         -> CHO_SHOP_KY (tự động duyệt V1)
+    • Chọn sản phẩm có trong Kho Tổng (lọc theo Loại & Nhà cung cấp) + số lượng (≤ tồn khả dụng)
     • Server tự sinh mã HDCU-<năm>/<mã shop>-<ngẫu nhiên>, tự tính GIÁ SỈ:
-      giá nhập sản phẩm, nếu chưa có thì 90% giá niêm yết
-[2] Admin duyệt vòng 1 (phê duyệt yêu cầu)                  -> CHO_SHOP_KY
-[3] Chủ shop ký số (họ tên + đồng ý điều khoản + mã PIN)     -> DA_KY_CHO_DUYET_KHO
+      giá nhập Kho Tổng × (1 + phụ phí 1%–5% tùy khung giờ & sản phẩm), nếu chưa có giá nhập thì 90% giá niêm yết
+    • Hệ thống tự động duyệt vòng 1 Admin ("Hệ thống (Duyệt tự động)") chuyển thẳng sang CHO_SHOP_KY
+[2] (Dự phòng API thủ công /approve-request)                 -> CHO_SHOP_KY
+[3] Chủ shop ký số (họ tên + đồng ý điều khoản + mã PIN)     -> CHUYEN_QUA_KHO (tự động duyệt V2)
     • Mã chữ ký: "DS-SHA256-" + SHA-256(mã HĐ, shop, kho, tổng tiền, người ký,
       thời điểm ký, từng dòng hàng)
-[4] Admin duyệt qua kho (chuyển xuống Thủ kho xem xét)       -> CHUYEN_QUA_KHO
-[5] Thủ kho duyệt xuống để nhân viên kho lên đơn & xuất      -> THU_KHO_DA_DUYET
+    • Hệ thống tự động duyệt vòng 2 Admin ("Hệ thống (Duyệt tự động)"), chuyển thẳng xuống Kho Tổng (wms-frontend)
+[4] (Dự phòng API thủ công /approve-transfer)                -> CHUYEN_QUA_KHO
+[5] Thủ kho duyệt xuống để xuất hàng (wms-frontend)          -> THU_KHO_DA_DUYET
     • Chỉ Thủ kho (WAREHOUSE_MANAGER / THUKHO) hoặc Admin; chặn NVKHO
-[6] Nhân viên kho lên đơn và xuất kho Kho Tổng (NV / hệ thống)-> DANG_GIAO_HANG
+    • Đơn đạt THU_KHO_DA_DUYET tự động hiện tại màn hình "Xử Lý Xuất Kho Thực Tế" (/actual-exports)
+[6] Nhân viên kho (hoặc Thủ kho) lên đơn & xuất Kho Tổng     -> DANG_GIAO_HANG
     • Chỉ thực hiện được khi trạng thái đã là THU_KHO_DA_DUYET
     • TRỪ tồn thực tế & khả dụng của Kho Tổng
     • Lập phiếu xuất cung ứng (XUAT_CUNG_UNG_CUA_HANG, trạng thái HOÀN THÀNH, đơn giá = giá sỉ)
@@ -204,8 +208,8 @@ Bảng `hop_dong_cung_ung` + `chi_tiet_hop_dong_cung_ung`, API `/supply-contract
     • Ghi thẻ kho "NHẬP TỪ KHO TỔNG" tại kho shop
 
 Từ chối (TU_CHOI), chỉ trước bước [6]:
-    • Admin: ở bất kỳ bước 1–4      • Kho Tổng (Thủ kho / NV kho): ở bước 4–5 (từ chối / không đủ hàng)
-    • Chủ shop: tự rút yêu cầu ở bước 1–2
+    • Admin: ở bất kỳ bước 1–5      • Kho Tổng (Thủ kho / NV kho): ở bước 4–5 (từ chối / không đủ hàng)
+    • Chủ shop: tự rút yêu cầu ở bước 1–3
 ```
 
 Mọi bước 6–7 chạy trong **một transaction**: nếu bất kỳ dòng hàng nào không đủ tồn, toàn bộ bước bị hoàn tác.
@@ -232,10 +236,12 @@ Mọi bước 6–7 chạy trong **một transaction**: nếu bất kỳ dòng h
 
 ### 6.1. Trải nghiệm mua sắm & Hồ sơ khách hàng
 - Trang chủ Sàn (`MarketplaceHome.jsx`), trang riêng từng shop (`ShopPage.jsx`), trang chi tiết sản phẩm chuẩn sàn (`ProductDetail.jsx`), giỏ hàng đa shop (`MultiShopCart.jsx`) tự nhóm sản phẩm theo gian hàng.
+- **Thẻ sản phẩm Sàn & Gian hàng:** không hiển thị nút "Thêm vào giỏ hàng" ngoài danh sách (bắt buộc bấm vào xem chi tiết tại `ProductDetail.jsx` rồi mới thêm giỏ); thay nhãn "Chính hãng" bằng **tên hãng sản xuất** (`getProductBrand` trong `productHelpers.js`); nâng cấp hiệu ứng hover nổi bật kèm thanh `Xem chi tiết →`.
+- **Khung Voucher hàng ngày & Đếm ngược trên Trang chủ:** hiển thị 5 voucher tự động của ngày hiện tại kèm đồng hồ đếm ngược tới `23:59:59` để khách nhận nhanh vào ví voucher.
 - **Bắt buộc đăng nhập khi mua sắm:** `CartContext.addToCart` và trang `Checkout.jsx` yêu cầu phiên đăng nhập khách hàng (`customer_token`); khách chưa đăng nhập sẽ được chuyển hướng tới `/login` kèm đường dẫn quay lại.
 - **Trung tâm tài khoản khách hàng (`/profile` — `CustomerProfile.jsx` & `/profile/edit` — `CustomerProfileEdit.jsx`):**
   - Tab **Hồ Sơ & Sổ Địa Chỉ**: hiển thị thông tin tài khoản đồng bộ từ `GET /auth/profile/{taiKhoan}`, thanh mức độ hoàn thiện hồ sơ và Sổ địa chỉ nhận hàng; nút chỉnh sửa chuyển sang trang riêng `/profile/edit` (`PUT /auth/users/{id}` cho phép tải ảnh đại diện `anhDaiDien`, cập nhật `hoTen`, `email`, `soDienThoai`, `gioiTinh`, `ngaySinh`, `diaChi`).
-  - Các tab mở rộng: **Ví CTUT Pay (Tiền Thật)**, **Đơn Mua Của Tôi**, **Yêu Thích & Đã Xem**, **Thông Báo** (tổng hợp từ đơn hàng, giao dịch ví, voucher), **Kho Voucher**, **Trò Chuyện Với Cửa Hàng**, **Bảo Mật & Đổi Mật Khẩu**, **Khiếu Nại & Hỗ Trợ**, **Kênh Người Bán**.
+  - Các tab mở rộng: **Ví CTUT Pay (Tiền Thật)**, **Đơn Mua Của Tôi**, **Yêu Thích & Đã Xem**, **Thông Báo** (tổng hợp từ đơn hàng, giao dịch ví, voucher), **Kho Voucher**, **Trò Chuyện Với Cửa Hàng** (giao diện 2 cột Shopee Chat lưu DB theo từng tài khoản, đồng bộ với `LiveChatWidget.jsx`), **Bảo Mật & Đổi Mật Khẩu**, **Khiếu Nại & Hỗ Trợ**, **Kênh Người Bán**.
 
 ### 6.2. Voucher 2 tầng (bảng `voucher`)
 | | Voucher toàn sàn | Voucher gian hàng |
@@ -251,7 +257,8 @@ Quy tắc áp dụng (server kiểm tra, không tin client):
 - Tiền giảm = min(% giảm × tiền hàng, mức giảm tối đa, tiền hàng).
 - **Khóa lạc quan `@Version`**: khi 2 khách cùng dùng lượt cuối, giao dịch đến sau nhận HTTP 409 với thông báo "Voucher hoặc sản phẩm vừa được người khác sử dụng hết lượt…".
 - **Hoàn lượt khi hủy đơn:** voucher shop hoàn ngay; voucher toàn sàn chỉ hoàn khi **tất cả** đơn con của phiên checkout đều bị hủy.
-- Tạo voucher: phần trăm giảm 1–100, mã không trùng, không thể ghi đè voucher có sẵn.
+- **Tạo voucher:** phần trăm giảm 1–100, mã không trùng, không thể ghi đè voucher có sẵn.
+- **Voucher tự động hàng ngày (`VoucherService.ensureDailyVouchers`):** chạy khi khởi động ứng dụng (`ApplicationReadyEvent`) và định kỳ lúc `00:00:05` mỗi ngày (`@Scheduled(cron = "5 0 0 * * *")`), tự động sinh **5 voucher toàn sàn** (`GET /vouchers/daily`) biến động theo **Thứ 2 → Chủ Nhật** với mức giảm tối đa từ `500đ` đến `20.000đ` và hạn sử dụng tới cuối ngày.
 
 ---
 
@@ -376,6 +383,10 @@ interaction-service (:8083, `inter_db`) tách riêng khỏi luồng mua bán đ�
 ### 10.2. Bình luận hỏi đáp (`binh_luan`)
 Cây bình luận cha–con (`parent_id`) để chủ shop trả lời câu hỏi của khách dưới từng sản phẩm. Người bình luận lấy từ token.
 
+### 10.3. Chat trực tuyến với Chủ Cửa Hàng (`tin_nhan_chat`)
+- Lưu lịch sử trò chuyện giữa Khách hàng ↔ Chủ cửa hàng vào PostgreSQL (`inter_db.tin_nhan_chat`, entity `ChatMessage`) tách riêng theo từng cặp (`tai_khoan_khach`, `cua_hang_id`) để mỗi tài khoản giữ bộ nhớ hội thoại độc lập.
+- Hỗ trợ đồng bộ trên cả Widget chat nổi 2 cột kiểu Shopee (`LiveChatWidget.jsx`, tự nhận diện phiên Khách hàng hoặc Kênh Người Bán qua `authService.isSellerAuthenticated()`) và tab **Trò Chuyện Với Cửa Hàng** trong `CustomerProfile.jsx`.
+
 ---
 
 ## 11. NGHIỆP VỤ KHO: PHIẾU NHẬP, PHIẾU XUẤT & THẺ KHO
@@ -397,6 +408,8 @@ CHỜ DUYỆT ──/approve──> CHỜ XUẤT KHO ──/confirm──> HOÀN
 - **Xác nhận xuất thực tế:** trừ `so_luong_thuc_te`; nếu là phiếu của đơn bán hàng thì cộng `so_luong_da_ban`; ghi thẻ kho.
 - API `/status` không thể dùng để nhảy cóc qua bước duyệt; phiếu đã xuất thì không hủy được.
 - Đơn giá dòng phiếu (`don_gia`) = giá trên đơn hàng / giá sỉ hợp đồng / giá niêm yết.
+- Màn hình **Xử Lý Xuất Kho Thực Tế** (`ActualExportNote.jsx` `/actual-exports`) chỉ nạp các phiếu xuất có đúng trạng thái `CHỜ XUẤT KHO` (loại bỏ phiếu `ĐÃ HỦY`/`TỪ CHỐI`) đồng thời hiển thị các hợp đồng cung ứng đã được Thủ kho duyệt (`THU_KHO_DA_DUYET`) để kiểm đếm, chọn ĐVVC (`getShippers()`) và xuất kho.
+- **Cập nhật Nhà cung cấp (`SupplierService.updateSupplier`):** khớp sản phẩm theo `id` (fallback theo `sku`); nếu sản phẩm bị gỡ khỏi danh sách nhưng đã phát sinh tham chiếu (`ton_kho`, `chi_tiet_hop_dong_cung_ung`, `chi_tiet_phieu_nhap`, `chi_tiet_phieu_xuat`, `the_kho` qua `ProductRepository.isProductReferenced`) thì ngắt `nha_cung_cap_id = NULL` thay vì `DELETE` cứng để bảo toàn khóa ngoại.
 
 ### 11.3. Thẻ kho (`the_kho`)
 Mỗi biến động lưu: `so_luong_truoc_bien_dong`, `so_luong_bien_dong`, `so_luong_sau_bien_dong`, `ma_chung_tu`, `phieu_nhap_id`/`phieu_xuat_id`, kho, sản phẩm, thời điểm.
@@ -418,7 +431,7 @@ Mỗi biến động lưu: `so_luong_truoc_bien_dong`, `so_luong_bien_dong`, `so
 - **Tổng giá trị giao dịch của các Shop (`retailGmv`):** Tính từ tổng giá trị các **phiếu xuất bán lẻ** cho khách hàng cuối (doanh thu thuộc về Chủ shop, làm cơ sở đối soát — không cộng gộp vào doanh thu/lợi nhuận trực tiếp của Kho Tổng).
 - **Chi (`expense`):** Các phiếu nhập NCC đã `DA_NHAP_KHO`.
 - `summary` hỗ trợ lọc `month`, `year`; `chart`: 6 tháng gần nhất (triệu đồng) tách `income`, `expense`, `gmv`; `transactions`: nhật ký gắn nhãn `IN` (B2B), `OUT` (Nhập NCC), `GMV` (Bán lẻ Shop).
-- `strategic-report`: tách `b2bRevenue` (`totalRevenue`) và `shopGmv`, top 5 sản phẩm B2B theo doanh thu, phân bố trạng thái phiếu xuất, tăng trưởng doanh thu & GMV so với kỳ trước.
+- `strategic-report`: tách `b2bRevenue` (`totalRevenue`) và `shopGmv`, top 5 sản phẩm xuất kho nhiều nhất theo doanh thu, phân bố trạng thái phiếu xuất & đơn hàng, tăng trưởng doanh thu & GMV so với kỳ trước; giao diện `StrategicReport.jsx` hỗ trợ xuất file báo cáo văn bản PDF (`pdfmake`) và tinh gọn ngôn từ vận hành trên toàn cổng Admin.
 
 ---
 
@@ -472,7 +485,7 @@ Tất cả gọi qua Gateway `:8080`. Các API của wms-core cũng gọi đư�
 | PUT | `/supply-contracts/{id}/sign` | Bước 3: Chủ shop ký số | Shop |
 | PUT | `/supply-contracts/{id}/approve-transfer` | Bước 4: Admin chuyển qua kho | Admin |
 | PUT | `/supply-contracts/{id}/warehouse-approve` | Bước 5: Thủ kho duyệt xuống cho NV lên đơn | Thủ kho / Admin |
-| PUT | `/supply-contracts/{id}/dispatch` | Bước 6: NV kho lên đơn và xuất Kho Tổng | Kho / Admin |
+| `PUT` | `/supply-contracts/{id}/dispatch` | Bước 6: Kho Tổng lên đơn và xuất kho | Kho (`THUKHO`/`NVKHO`) / Admin |
 | PUT | `/supply-contracts/{id}/complete` | Bước 7: Chủ shop nhận hàng vào kho shop | Shop |
 | PUT | `/supply-contracts/{id}/reject` | Từ chối / rút yêu cầu | Theo bước (mục 4.2) |
 | GET | `/wms/finance/summary`, `/chart`, `/transactions`, `/strategic-report` | Tài chính & báo cáo | Admin |
@@ -492,7 +505,7 @@ Tất cả gọi qua Gateway `:8080`. Các API của wms-core cũng gọi đư�
 | GET | `/orders` | Tất cả đơn | Admin |
 | PUT | `/orders/{maDonHang}/payment-status`, `/orders/checkout-session/{id}/payment-status` | Cập nhật thanh toán | Nội bộ / Admin |
 | GET | `/orders/purchased?nguoiDungId=&maHangHoa=` | Đã mua sản phẩm chưa | Nội bộ |
-| GET | `/vouchers`, `/vouchers/global`, `/vouchers/stores`, `/vouchers/store/{id}`, `/vouchers/check/{ma}` | Tra cứu voucher | Public |
+| GET | `/vouchers`, `/vouchers/global`, `/vouchers/daily`, `/vouchers/stores`, `/vouchers/store/{id}`, `/vouchers/check/{ma}` | Tra cứu voucher (kể cả 5 voucher hàng ngày) | Public |
 | POST | `/vouchers` | Tạo voucher (shop: chỉ voucher của shop mình) | Shop / Admin |
 | PUT | `/vouchers/{maVoucher}/deactivate` | Hủy phát hành voucher (kết thúc hiệu lực ngay, giữ lịch sử đơn cũ) | Shop (voucher của mình) / Admin |
 
@@ -526,6 +539,10 @@ Tất cả gọi qua Gateway `:8080`. Các API của wms-core cũng gọi đư�
 | POST | `/binh-luan` | Gửi bình luận / trả lời | Đăng nhập |
 | GET | `/danh-gia/{maHangHoa}`, `/danh-gia/shop/{cuaHangId}` | Đánh giá | Public |
 | POST | `/danh-gia` | Gửi đánh giá (tự xác minh "đã mua") | Đăng nhập |
+| GET | `/interactions/chat/my-messages?cuaHangId=` | Lịch sử chat của khách hàng hiện tại | Đăng nhập |
+| POST | `/interactions/chat/send` | Khách hàng gửi tin nhắn tới shop | Đăng nhập |
+| GET | `/interactions/chat/store/{cuaHangId}` | Chủ shop đọc toàn bộ hội thoại của shop | Shop / Admin |
+| POST | `/interactions/chat/store/{cuaHangId}/reply` | Chủ shop trả lời khách hàng | Shop / Admin |
 
 (Các endpoint trên cũng có dạng `/interactions/binh-luan/...`, `/interactions/danh-gia/...`.)
 
@@ -569,11 +586,10 @@ Dữ liệu demo có thể bật bằng biến môi trường:
 ### 15.2. Kịch bản 1 — Cung ứng Kho Tổng → Shop
 1. Thủ kho nhập hàng NCC vào Kho Tổng (phiếu nhập → duyệt → nhập kho thực tế).
 2. `hungbakkka` đăng nhập Sàn → `/seller/login` → **"Vào Kênh Người Bán"** → xác nhận nâng cấp (tài khoản thành `STORE_OWNER`, gian hàng được tạo).
-3. Kênh Người Bán → **Hợp đồng cung ứng** → chọn sản phẩm Kho Tổng → gửi yêu cầu.
-4. `admin` (admin-frontend → Hợp đồng cung ứng) → duyệt vòng 1.
-5. Chủ shop → **Ký số**, nhập PIN `123456`.
-6. `admin` → duyệt qua kho (chuyển xuống kho) → `thukho` (`wms-frontend` → Hợp đồng cung ứng) → **Thủ kho duyệt xuống** → `nvkho` → **NV lên đơn & xuất kho** → tồn Kho Tổng giảm, có phiếu xuất & thẻ kho.
-7. Chủ shop → **Xác nhận đã nhận hàng** → tồn kho shop tăng (chưa mở bán).
+3. Kênh Người Bán → **Hợp đồng cung ứng** → lọc theo loại/NCC, chọn sản phẩm Kho Tổng (tự tính giá sỉ có phụ phí +1%–5% theo thời điểm) → gửi yêu cầu (hệ thống tự duyệt vòng 1 sang `CHO_SHOP_KY`).
+4. Chủ shop → **Ký số**, nhập PIN `123456` → hệ thống tự duyệt vòng 2 chuyển thẳng sang Kho Tổng (`CHUYEN_QUA_KHO`).
+5. `thukho` (`wms-frontend` → **Duyệt Cung Ứng Gian Hàng**) → **Thủ kho duyệt xuống** (`THU_KHO_DA_DUYET`) → đơn tự hiện tại **Xử Lý Xuất Kho Thực Tế** (`/actual-exports`) để `nvkho` (hoặc `thukho` với full quyền trong kho) → **Lên đơn & Xuất kho cung ứng** → tồn Kho Tổng giảm, có phiếu xuất & thẻ kho.
+6. Chủ shop → **Xác nhận đã nhận hàng** → tồn kho shop tăng (chưa mở bán).
 
 ### 15.3. Kịch bản 2 — Đăng bán & mua đa gian hàng
 1. Chủ shop → **Hàng hóa & Đăng bán** → đặt giá, bật mở bán → sản phẩm lên Sàn.

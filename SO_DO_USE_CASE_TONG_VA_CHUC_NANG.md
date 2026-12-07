@@ -38,11 +38,11 @@ flowchart LR
         end
 
         subgraph UC_SHOP["2. Sàn TMĐT & Đơn hàng"]
-            UC06(["UC-06 Xem sàn, tìm kiếm, yêu thích & đã xem"])
+            UC06(["UC-06 Xem sàn theo hãng, tìm kiếm & vào chi tiết mới thêm giỏ"])
             UC07(["UC-07 Quản lý giỏ hàng đa shop"])
-            UC08(["UC-08 Đặt hàng tách đơn & Áp Voucher 2 tầng"])
+            UC08(["UC-08 Đặt hàng tách đơn & Áp Voucher 2 tầng / 5 mã ngày"])
             UC09(["UC-09 Theo dõi & Hủy đơn chưa xuất kho"])
-            UC10(["UC-10 Tự động hủy đơn quá hạn 30 phút"])
+            UC10(["UC-10 Hủy đơn quá hạn 30p & Sinh 5 voucher hàng ngày"])
         end
 
         subgraph UC_PAY["3. Ví CTUT Pay & Thanh toán"]
@@ -67,19 +67,20 @@ flowchart LR
             UC23(["UC-23 Quản lý danh mục, SKU, NCC, ĐVVC, Kho"])
             UC24(["UC-24 Lập & Duyệt phiếu nhập NCC về Kho Tổng"])
             UC25(["UC-25 Thủ kho duyệt phiếu xuất & duyệt HĐ B2B"])
-            UC26(["UC-26 NV kho xuất kho bán lẻ & xuất HĐ B2B"])
+            UC26(["UC-26 Xuất kho bán lẻ & HĐ B2B tại /actual-exports"])
             UC27(["UC-27 Tra cứu Thẻ kho & Cảnh báo tồn"])
-            UC28(["UC-28 Báo cáo Tài chính tách luồng B2B & GMV"])
+            UC28(["UC-28 Báo cáo Tài chính & Chiến lược PDF"])
         end
 
-        subgraph UC_INTER["6. Tương tác sản phẩm"]
+        subgraph UC_INTER["6. Tương tác & Chat Shop"]
             UC29(["UC-29 Bình luận hỏi đáp đa cấp"])
             UC30(["UC-30 Đánh giá sao xác minh đã mua hàng"])
+            UC31(["UC-31 Chat 2 chiều Khách hàng & Chủ cửa hàng"])
         end
     end
 
-    Customer --> UC01 & UC02 & UC03 & UC04 & UC06 & UC07 & UC08 & UC09 & UC11 & UC12 & UC13 & UC14 & UC29 & UC30
-    Seller --> UC01 & UC02 & UC03 & UC06 & UC07 & UC08 & UC09 & UC11 & UC12 & UC13 & UC14 & UC17 & UC18 & UC19 & UC20 & UC21 & UC22 & UC29 & UC30
+    Customer --> UC01 & UC02 & UC03 & UC04 & UC06 & UC07 & UC08 & UC09 & UC11 & UC12 & UC13 & UC14 & UC29 & UC30 & UC31
+    Seller --> UC01 & UC02 & UC03 & UC06 & UC07 & UC08 & UC09 & UC11 & UC12 & UC13 & UC14 & UC17 & UC18 & UC19 & UC20 & UC21 & UC22 & UC29 & UC30 & UC31
     Staff --> UC01 & UC02 & UC03 & UC23 & UC24 & UC26 & UC27
     Manager --> UC01 & UC02 & UC03 & UC23 & UC24 & UC25 & UC26 & UC27
     Admin --> UC01 & UC05 & UC16 & UC18 & UC21 & UC23 & UC25 & UC28
@@ -138,7 +139,7 @@ flowchart LR
         O1(["Xem sản phẩm mở bán, trang shop & tìm kiếm"])
         O2(["Lưu sản phẩm Yêu thích & Lịch sử đã xem"])
         O3(["Thêm sản phẩm vào Giỏ hàng đa shop\n(Bắt buộc đăng nhập)"])
-        O4(["Lưu & Sử dụng Voucher toàn sàn / Voucher shop"])
+        O4(["Lưu & Sử dụng Voucher toàn sàn / Voucher shop / 5 mã ngày"])
         O5(["Đặt hàng Checkout đa gian hàng\n(Tách đơn DH-* theo từng shop)"])
         O6(["Tra giá & Tồn khả dụng thật từ wms-core"])
         O7(["Phân bổ giảm giá sàn theo tỷ trọng\n& Khóa @Version trừ lượt Voucher"])
@@ -146,7 +147,7 @@ flowchart LR
         O9(["Xem đơn mua (/profile, /my-orders)"])
         O10(["Hủy đơn chưa xuất kho thực tế\n(Nhả tồn & Hoàn lượt Voucher)"])
         O11(["Tạo / Ngừng phát hành Voucher gian hàng"])
-        O12(["Tạo / Ngừng phát hành Voucher toàn sàn"])
+        O12(["Tạo / Ngừng Voucher toàn sàn & Sinh 5 voucher theo Thứ 2–CN"])
         O13(["Tự động hủy đơn online quá hạn 30 phút"])
     end
 
@@ -214,12 +215,12 @@ flowchart LR
 
     subgraph SUB_SELLER["Phân hệ Kênh Người Bán & Hợp đồng B2B (Port 8081 - wms_core_db)"]
         S1(["Cập nhật thông tin & ảnh bìa/avatar Gian hàng"])
-        S2(["Bước 1: Lập yêu cầu Hợp đồng cung ứng B2B\n(Tính giá sỉ tự động)"])
-        S3(["Bước 2: Admin duyệt yêu cầu vòng 1\n(CHO_SHOP_KY)"])
-        S4(["Bước 3: Chủ shop ký số điện tử bằng PIN\n(Sinh chữ ký DS-SHA256)"])
-        S5(["Bước 4: Admin duyệt chuyển qua Kho Tổng\n(CHUYEN_QUA_KHO)"])
-        S6(["Bước 5: Thủ kho duyệt xuống cho NV lên đơn\n(Chặn NVKHO)"])
-        S7(["Bước 6: NV kho xuất hàng Kho Tổng\n(Trừ tồn + Lập phiếu xuất + Ghi Thẻ kho)"])
+        S2(["Bước 1: Lập yêu cầu HĐ B2B (lọc loại/NCC, giá sỉ +1%–5%, tự duyệt V1)"])
+        S3(["(API dự phòng) Admin duyệt yêu cầu V1"])
+        S4(["Bước 3: Chủ shop ký số điện tử PIN (sinh DS-SHA256, tự duyệt V2)"])
+        S5(["(API dự phòng) Admin duyệt chuyển qua Kho Tổng"])
+        S6(["Bước 5: Thủ kho duyệt xuống cho NV lên đơn\n(Chặn NVKHO duyệt thay)"])
+        S7(["Bước 6: Xuất hàng Kho Tổng tại /actual-exports\n(NV kho hoặc Thủ kho xuất kho)"])
         S8(["Bước 7: Chủ shop xác nhận đã nhận hàng\n(Cộng tồn kho shop + Ghi Thẻ kho)"])
         S9(["Từ chối / Rút hợp đồng trước bước 6"])
         S10(["Định giá bán lẻ, thêm nhiều ảnh & Bật đăng bán"])
@@ -228,8 +229,8 @@ flowchart LR
     end
 
     Seller --> S1 & S2 & S4 & S8 & S9 & S10 & S11 & S12
-    Admin --> S3 & S5 & S6 & S9
-    Manager --> S6 & S9
+    Admin --> S3 & S5 & S6 & S7 & S9
+    Manager --> S6 & S7 & S9
     Staff --> S7 & S9
 ```
 
@@ -271,17 +272,18 @@ flowchart LR
     Seller(["Chủ cửa hàng"])
     OrderSvc(["order-service\n(GET /orders/purchased)"])
 
-    subgraph SUB_INTER["Phân hệ Tương tác (Port 8083 - inter_db)"]
+    subgraph SUB_INTER["Phân hệ Tương tác & Chat Shop (Port 8083 - inter_db)"]
         I1(["Xem bình luận & đánh giá theo Sản phẩm / Shop"])
         I2(["Gửi bình luận hỏi đáp mới"])
         I3(["Trả lời bình luận (Cây cha-con parent_id)"])
         I4(["Gửi đánh giá 1-5 sao"])
         I5(["Xác minh nhãn Đã mua hàng (da_mua_hang)"])
+        I6(["Chat 2 chiều Khách hàng & Chủ cửa hàng (tin_nhan_chat)"])
     end
 
     Guest --> I1
-    User --> I2 & I3 & I4
-    Seller --> I3
+    User --> I2 & I3 & I4 & I6
+    Seller --> I3 & I6
     I4 -. "<<include>>" .-> I5
     I5 --> OrderSvc
 ```
