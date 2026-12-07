@@ -1040,6 +1040,11 @@
   opacity: 0.7;
   cursor: not-allowed;
 }
+/* Căn chỉnh kích thước icon bên trong nút Đặt Hàng */
+.btn-submit-order .btn-order-icon {
+  font-size: 19px;
+  flex-shrink: 0;
+}
 
 /* 3 Cam kết tin cậy */
 .checkout-trust-badges {
