@@ -2,13 +2,15 @@
 
 > **Mã đề tài đồ án:** DA-TMDT-04  
 > **Phân hệ:** Sàn Thương Mại Điện Tử Tập Trung & Kênh Quản Trị Người Bán (B2B2C)  
-> **Dự án Frontend:** `ecommerce-frontend` (Port Vite `5173` hoặc `5175`)  
+> **Dự án Frontend:** `ecommerce-frontend` (Port Vite `5173`)  
 > **Cổng API Gateway:** `http://localhost:8080`  
 > **Dịch vụ Xác thực & Phân quyền:** `identity-service` (Port `8084`)  
 > **Dịch vụ Kho Vận WMS:** `wms-core-service` (Port `8081`)  
 > **Dịch vụ Đơn Hàng & Voucher:** `order-service` (Port `8082`)  
-> **Cơ sở dữ liệu:** PostgreSQL (`identity_db`, `wms_core_db`, `order_db`)  
-> **Ngày cập nhật:** 16/11/2026  
+> **Dịch vụ Tương Tác & Chat:** `interaction-service` (Port `8083`)  
+> **Dịch vụ Thanh Toán & Ví:** `payment-service` (Port `8085`)  
+> **Cơ sở dữ liệu:** PostgreSQL (`identity_db`, `wms_core_db`, `order_db`, `inter_db`, `payment_db`)  
+> **Ngày cập nhật:** 08/12/2026  
 
 ---
 
@@ -42,10 +44,10 @@ Hệ sinh thái CTUT Gear vận hành theo mô hình chuỗi cung ứng **B2B2C 
       ┌──────────────────────┬───────────────┼───────────────┬──────────────────────┐
       ▼                      ▼               ▼               ▼                      ▼
 ┌──────────────┐      ┌──────────────┐┌──────────────┐┌──────────────┐      ┌──────────────┐
-│identity-serv │      │wms-core-serv ││order-service ││product-serv  │      │payment-serv  │
+│identity-serv │      │wms-core-serv ││order-service ││interaction   │      │payment-serv  │
 │  (Port 8084) │      │  (Port 8081) ││ (Port 8082)  ││ (Port 8083)  │      │ (Port 8085)  │
-│ RBAC, User,  │      │ Kho tổng,    ││ Đơn hàng,    ││ Master Data  │      │ MoMo, QR Pay,│
-│ JWT Token    │      │ Tồn kho kệ   ││ Voucher shop ││ Sản phẩm thật│      │ Ví CTUT Pay  │
+│ RBAC, User,  │      │ Kho tổng,    ││ Đơn hàng,    ││ Bình luận,   │      │ MoMo, QR Pay,│
+│ JWT Token    │      │ Tồn kho, SP  ││ Voucher shop ││ Đánh giá,Chat│      │ Ví CTUT Pay  │
 └──────────────┘      └──────────────┘└──────────────┘└──────────────┘      └──────────────┘
 ```
 
@@ -60,13 +62,14 @@ Hệ sinh thái CTUT Gear vận hành theo mô hình chuỗi cung ứng **B2B2C 
 
 ## 2. MA TRẬN PHÂN QUYỀN TOÀN HỆ THỐNG (RBAC MATRIX)
 
-| Vai Trò Người Dùng | Mã Quyền (Role) | Cổng Quản Trị Hệ Thống (`admin-frontend` :5174) | Cổng Kho Bãi WMS (`wms-frontend` :5173) | Kênh Người Bán Shop (`ecommerce/seller` :5173) | Cổng Khách Hàng TMĐT (`ecommerce` :5173) | Quyền Hạn Backend Microservices |
-|---|---|:---:|:---:|:---:|:---:|---|
-| **QUẢN TRỊ VIÊN (ADMIN)** | `ADMIN` | ✅ **Toàn Quyền** | ✅ **Toàn Quyền** | ✅ **Toàn Quyền (Xem mọi kho)** | ✅ **Toàn Quyền** | Toàn quyền gọi tất cả API trên toàn bộ các Microservices. Duyệt hợp đồng cung ứng 2 vòng. |
-| **THỦ KHO TỔNG** | `WAREHOUSE_MANAGER`, `THUKHO` | ❌ Bị chặn (403) | ✅ **Toàn quyền trong kho** | ❌ Bị chặn (403) | ❌ Bị chặn mua sắm | Toàn quyền trong phạm vi kho: nhập/xuất kho tổng, duyệt & xuất hợp đồng cung ứng, quản lý danh mục & nhà cung cấp. |
-| **NHÂN VIÊN KHO** | `WAREHOUSE_STAFF`, `NVKHO` | ❌ Bị chặn (403) | ✅ **Thao tác kho** | ❌ Bị chặn (403) | ❌ Bị chặn mua sắm | Thao tác kiểm đếm & xác nhận xuất/nhập kho thực tế tại `/actual-exports` và `/actual-imports`, in phiếu kho A4. |
-| **CHỦ CỬA HÀNG** | `STORE_OWNER`, `SELLER` | ❌ Bị chặn (403) | ❌ Bị chặn (403) | ✅ **Toàn quyền Shop của mình** | ✅ **Được mua sắm** | Đăng bán hàng (`/publish`), ký hợp đồng cung ứng B2B, quản lý đơn hàng shop, phát hành voucher shop. |
-| **KHÁCH HÀNG** | `CUSTOMER` | ❌ Bị chặn (403) | ❌ Bị chặn (403) | ⚡ **Chuyển đổi 1 chạm sang Seller** | ✅ **Xem & Mua sắm** | Xem hàng, giỏ hàng đa shop, checkout tách đơn, theo dõi đơn, lưu voucher, Ví tiền thật CTUT Pay (nạp VietQR/Webhook, chuyển P2P), chat shop. |
+| Vai Trò Người Dùng | Mã Quyền (Role) | Admin (`:5174`) | WMS (`:5175`) | Shipping (`:5176`) | Kênh Người Bán (`:5173/seller`) | Cổng Khách Hàng (`:5173`) | Quyền Hạn Backend Microservices |
+|---|---|:---:|:---:|:---:|:---:|:---:|---|
+| **QUẢN TRỊ VIÊN (ADMIN)** | `ADMIN` | ✅ **Toàn Quyền** | ✅ **Toàn Quyền** | ✅ **Toàn Quyền** | ✅ **Toàn Quyền** | ✅ **Toàn Quyền** | Toàn quyền mọi Microservices; tạo/sửa `THUKHO`, `NVKHO`, `SHIPPER`; duyệt nạp ví & đối soát Crypto. |
+| **THỦ KHO TỔNG** | `WAREHOUSE_MANAGER`, `THUKHO` | ❌ Bị chặn (403) | ✅ **Toàn quyền trong kho** | ❌ Bị chặn (403) | ❌ Bị chặn (403) | ❌ Bị chặn | Toàn quyền trong phạm vi kho: nhập/xuất kho tổng, duyệt & xuất hợp đồng cung ứng, quản lý danh mục & nhà cung cấp. |
+| **NHÂN VIÊN KHO** | `WAREHOUSE_STAFF`, `NVKHO` | ❌ Bị chặn (403) | ✅ **Thao tác kho** | ❌ Bị chặn (403) | ❌ Bị chặn (403) | ❌ Bị chặn | Thao tác kiểm đếm & xác nhận xuất/nhập kho thực tế tại `/actual-exports` và `/actual-imports`, in phiếu kho A4. |
+| **ĐƠN VỊ VẬN CHUYỂN** | `SHIPPER`, `CARRIER`, `VAN_CHUYEN` | ❌ Bị chặn (403) | ❌ Bị chặn (403) | ✅ **Cầu nối 3 bước** | ❌ Bị chặn (403) | ❌ Bị chặn | Truy cập `shipping_frontend` (`:5176`): xác nhận lấy hàng (`CONFIRM_PICKUP`), giao hàng (`START_DELIVERY`), chốt thành công (`CONFIRM_DELIVERED`) cho cả B2B & bán lẻ. |
+| **CHỦ CỬA HÀNG** | `STORE_OWNER`, `SELLER` | ❌ Bị chặn (403) | ❌ Bị chặn (403) | ❌ Bị chặn (403) | ✅ **Toàn quyền Shop mình** | ✅ **Được mua sắm** | Đăng bán hàng (`/publish`), ký hợp đồng cung ứng B2B, quản lý đơn hàng shop, phát hành voucher shop. |
+| **KHÁCH HÀNG** | `CUSTOMER` | ❌ Bị chặn (403) | ❌ Bị chặn (403) | ❌ Bị chặn (403) | ⚡ **Chuyển đổi 1 chạm** | ✅ **Xem & Mua sắm** | Xem hàng, giỏ hàng đa shop, checkout tách đơn, theo dõi đơn, lưu voucher, Ví CTUT Pay, chat shop. |
 
 ---
 
@@ -123,7 +126,12 @@ Quy trình nhập hàng từ Kho Tổng về Kho Riêng của Shop hỗ trợ l�
                      ▼
 [BƯỚC 6: NHÂN VIÊN KHO (HOẶC THỦ KHO) LÊN ĐƠN & XUẤT KHO]
   Chọn ĐVVC tại /actual-exports (hoặc /supply-contracts), trừ tồn Kho Tổng & ghi Thẻ kho
-  -> Trạng thái: DANG_GIAO_HANG
+  -> Trạng thái: DANG_GIAO_HANG (khởi tạo van_chuyen_trang_thai = CHO_LAY_HANG)
+                     │
+                     ▼
+[CẦU NỐI VẬN CHUYỂN — shipping_frontend :5176]
+  ĐVVC xác nhận 3 bước minh bạch:
+  CONFIRM_PICKUP (DA_NHAN_TU_KHO) -> START_DELIVERY (DANG_GIAO) -> CONFIRM_DELIVERED (DA_GIAO_THANH_CONG)
                      │
                      ▼
 [BƯỚC 7: CHỦ SHOP XÁC NHẬN ĐÃ NHẬN HÀNG]
@@ -170,13 +178,14 @@ ecommerce-frontend/
 │   │   ├── SellerLogin.jsx & .css  # Cổng Đăng Nhập Người Bán & Nút chuyển đổi nhanh từ Khách Hàng
 │   │   ├── SellerRegister.jsx & .css # Đăng ký mở Gian Hàng mới & tạo Kho Riêng trong CSDL
 │   │   ├── SellerDashboard.jsx & .css # Thống kê doanh thu, tồn kho, biểu đồ bán hàng
-│   │   ├── SellerContracts.jsx & .css # Quản lý hợp đồng cung ứng B2B2C 5 bước & Ký số điện tử
+│   │   ├── SellerContracts.jsx & .css # Quản lý hợp đồng cung ứng B2B2C 7 bước & Ký số điện tử
 │   │   ├── SellerProducts.jsx & .css  # Quản lý hàng hóa trong kho shop & nút Đăng bán lên sàn
-│   │   ├── SellerOrders.jsx & .css    # Xử lý đơn hàng của shop, chuẩn bị hàng & giao bưu tá
+│   │   ├── SellerProductEdit.jsx & .css # Chỉnh sửa nhiều ảnh sản phẩm, giá bán lẻ & thông số kỹ thuật
+│   │   ├── SellerOrders.jsx & .css    # Xử lý đơn hàng của shop, đồng bộ tiến độ từ shipping_frontend
 │   │   ├── SellerVouchers.jsx & .css  # Phát hành & quản lý mã giảm giá riêng của gian hàng
 │   │   └── SellerShopSettings.jsx & .css # Cấu hình thông tin shop, địa chỉ kho, hotline
 │   ├── services/                   # Kết nối API Backend qua Gateway
-│   │   ├── api.js                  # Axios interceptor gắn token tự động (`customer_token` vs `seller_token`)
+│   │   ├── api.js                  # Axios + resolveGatewayUrl() tự khớp LAN & gắn token (`customer_token` vs `seller_token`)
 │   │   ├── authService.js          # Xác thực độc lập Khách Hàng vs Người Bán, syncSellerFromCustomer
 │   │   └── marketplaceService.js   # Toàn bộ API nghiệp vụ: Kho tổng, Hợp đồng, Đăng bán, Đơn hàng, Voucher, Chat Shop
 │   ├── utils/
@@ -233,6 +242,7 @@ Tất cả các tài khoản dưới đây đã được khởi tạo và đồn
 | `admin` | `admin` | `ADMIN` | `/seller/login` hoặc Admin :5174 | Quản trị viên hệ thống toàn quyền, duyệt hợp đồng cung ứng 2 vòng. |
 | `thukho` | `123456` | `WAREHOUSE_MANAGER` | WMS :5175 | Thủ Kho Tổng Trung Tâm, toàn quyền trong phạm vi kho (duyệt & xuất kho). |
 | `nvkho` | `123456` | `WAREHOUSE_STAFF` | WMS :5175 | Nhân viên vận hành kho bãi (kiểm đếm, xuất/nhập thực tế). |
+| `shipper` | `123456` | `SHIPPER` | Shipping :5176 | Đối tác vận chuyển: xác nhận lấy hàng, giao hàng và chốt giao thành công cho cả B2B & bán lẻ. |
 
 ---
 

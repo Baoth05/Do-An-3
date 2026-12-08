@@ -21,8 +21,7 @@ Hệ thống WMS Kho được thiết kế tuân thủ nguyên tắc **Microserv
                      │  (lb://wms-core-service)
                      ▼
      [ wms-core-service : 8081 (Spring Boot) ]
-        ├── PostgreSQL : wms_core_db (Dữ liệu thực tế)
-        └── RabbitMQ / Redis (Tối ưu tải & đồng bộ dữ liệu)
+        └── PostgreSQL : wms_core_db (Dữ liệu thực tế; RabbitMQ / Redis dự phòng mở rộng tương lai)
 ```
 
 ---
@@ -91,7 +90,7 @@ wms-frontend/
 │   │   ├── wmsCoreService.js        # Toàn bộ API CRUD của wms-core-service
 │   │   └── productService.js        # API chuyên biệt cho sản phẩm & phân loại
 │   ├── utils/
-│   │   ├── constants.js             # Base URL Gateway & các hằng số trạng thái
+│   │   ├── constants.js             # Base URL Gateway (resolveGatewayUrl tự khớp LAN) & các hằng số trạng thái
 │   │   └── formatters.js            # Hàm định dạng tiền tệ (VNĐ), ngày tháng
 │   ├── App.jsx                 # Định tuyến toàn bộ ứng dụng (React Router v6)
 │   ├── main.jsx                # Điểm khởi chạy React DOM
@@ -129,7 +128,7 @@ wms-frontend/
 | | Kho Bãi Chi Nhánh | `/warehouses` | `pages/Warehouse/WarehouseManagement.jsx` | Mạng lưới kho vật lý, địa chỉ, sức chứa |
 | | Thêm/Sửa Kho | `/warehouses/create`, `/warehouses/edit/:id` | `pages/Warehouse/WarehouseForm.jsx` | Thêm/Sửa thông tin kho |
 | | Nhà Cung Cấp B2B | `/suppliers` | `pages/Supplier/SupplierManagement.jsx` | Danh sách đối tác, liên hệ, địa chỉ |
-| | Thêm/Sửa NCC | `/suppliers/create`, `/suppliers/edit/:id` | `pages/Supplier/SupplierForm.jsx` | Thêm/Sửa hồ sơ nhà cung cấp |
+| | Thêm/Sửa NCC | `/suppliers/create`, `/suppliers/edit/:id` | `pages/Supplier/SupplierCreate.jsx`, `SupplierEdit.jsx` | Thêm/Sửa hồ sơ nhà cung cấp |
 | | Đơn Vị Vận Chuyển | `/shipping` | `pages/Shipping/ShippingManagement.jsx` | Danh sách đối tác 3PL (GHTK, GHN, Viettel Post) |
 | | Thêm/Sửa ĐVVC | `/shipping/create`, `/shipping/edit/:id` | `pages/Shipping/ShippingForm.jsx` | Thêm/Sửa cổng tra cứu & hotline |
 
@@ -170,7 +169,9 @@ Tất cả các API được gọi qua **API Gateway (Port 8080)** với tiền 
 | `DELETE` | `/wms/suppliers/{id}` | `SupplierController` | Xóa nhà cung cấp |
 | `GET` | `/wms/supply-contracts` | `SupplyContractController` | Danh sách hợp đồng cung ứng Kho Tổng → Gian hàng |
 | `PUT` | `/wms/supply-contracts/{id}/warehouse-approve` | `SupplyContractController` | Thủ kho duyệt lệnh xuất (`THU_KHO_DA_DUYET`) |
-| `PUT` | `/wms/supply-contracts/{id}/dispatch` | `SupplyContractController` | Lên đơn & xuất Kho Tổng (`DANG_GIAO_HANG`, quyền Kho / Admin) |
+| `PUT` | `/wms/supply-contracts/{id}/dispatch` | `SupplyContractController` | Lên đơn & xuất Kho Tổng (`DANG_GIAO_HANG`, khởi tạo `CHO_LAY_HANG`, quyền Kho / Admin) |
+| `GET` | `/wms/supply-contracts/shipping` | `SupplyContractController` | Danh sách lệnh vận chuyển B2B cho cổng `shipping_frontend` (`SHIPPER` / Kho / `ADMIN`) |
+| `PUT` | `/wms/supply-contracts/{id}/carrier-status` | `SupplyContractController` | ĐVVC cập nhật 3 bước minh bạch (`CONFIRM_PICKUP`, `START_DELIVERY`, `CONFIRM_DELIVERED`) |
 | `GET` | `/wms/shippers` | `ShippingProviderController` | Lấy danh sách đơn vị vận chuyển |
 | `POST` | `/wms/shippers` | `ShippingProviderController` | Thêm mới đơn vị vận chuyển |
 | `PUT` | `/wms/shippers/{id}` | `ShippingProviderController` | Cập nhật đơn vị vận chuyển |
@@ -183,5 +184,5 @@ Tất cả các API được gọi qua **API Gateway (Port 8080)** với tiền 
 Hệ thống **không tự động sinh sẵn tài khoản ảo**. Tất cả tài khoản sử dụng đều được tạo thực tế:
 * **Tạo qua giao diện Web**: Quản trị viên sử dụng màn hình **Quản Lý Nhân Sự** trên trang Admin (`http://localhost:5174`) bấm nút **"Thêm nhân viên mới"** để tạo tài khoản thủ kho (`THUKHO`) hoặc nhân viên kho (`NVKHO`).
 * **Đăng ký tài khoản**: Người dùng có thể đăng ký trực tiếp qua màn hình đăng ký (`/auth/register`) hoặc thông qua API Gateway.
-* **Quy chuẩn vai trò gán**: Hệ thống khởi tạo sẵn 4 vai trò danh mục trong CSDL (`ADMIN`, `THUKHO`, `NVKHO`, `CUSTOMER`) để sẵn sàng gán khi tạo tài khoản mới.
+* **Quy chuẩn vai trò gán (`RoleInitializer.java`)**: Hệ thống khởi tạo sẵn **8 vai trò chuẩn** trong CSDL (`ADMIN`, `STORE_OWNER`, `WAREHOUSE_MANAGER`, `WAREHOUSE_STAFF`, `CUSTOMER`, `THUKHO`, `NVKHO`, `SHIPPER`) để sẵn sàng gán khi tạo tài khoản mới.
 

@@ -13,7 +13,7 @@
 
 Phân hệ Admin đóng vai trò là cơ quan quản lý đầu não của toàn bộ hệ sinh thái E-commerce & WMS:
 - Quản lý tài khoản khách hàng trực tuyến (Khách hàng tự đăng ký từ Web bán hàng).
-- Quản trị nhân sự nội bộ, cấp quyền và phân bổ vai trò (`ADMIN`, `THUKHO`, `NVKHO`).
+- Quản trị nhân sự nội bộ, cấp quyền và phân bổ vai trò (`ADMIN`, `THUKHO`, `NVKHO`, `SHIPPER`).
 - Kiểm soát truy cập: Khóa hoặc kích hoạt tài khoản vi phạm.
 - Cung cấp báo cáo chiến lược doanh thu và quản lý tài chính vận hành.
 
@@ -56,7 +56,7 @@ admin-frontend/
 │   │   ├── SupplyContractManagement.jsx # Theo dõi & quản lý hợp đồng cung ứng B2B
 │   │   └── PaymentManagement.jsx & .css # Đối soát nạp ví CTUT Pay, hướng dẫn VietQR Webhook & duyệt Crypto (`/payments`)
 │   ├── services/               # Kết nối API Backend
-│   │   ├── api.js              # Cấu hình Axios trỏ về API Gateway (Port 8080)
+│   │   ├── api.js              # Cấu hình Axios trỏ về API Gateway (Port 8080) qua resolveGatewayUrl() tự khớp LAN
 │   │   ├── authService.js      # Dịch vụ xác thực đăng nhập/đăng ký
 │   │   └── userService.js      # Toàn bộ API người dùng: getStats, getCustomers, getStaff, createStaff, updateStaff, toggleUserStatus
 │   ├── App.jsx                 # Cấu hình bộ định tuyến Router
@@ -85,11 +85,12 @@ admin-frontend/
 - **Hành động Khóa / Mở khóa**: Gọi trực tiếp API `/auth/users/{id}/toggle-status`. Khi tài khoản bị khóa, khách hàng sẽ không thể đăng nhập vào website mua hàng.
 
 ### 3.3. Quản Lý Nhân Sự & Phân Quyền (`StaffManagement.jsx`)
-- **Nguồn dữ liệu**: Lọc các tài khoản nội bộ có vai trò `ADMIN`, `THUKHO`, `NVKHO`.
+- **Nguồn dữ liệu**: Lọc các tài khoản nội bộ có vai trò `ADMIN`, `THUKHO`, `NVKHO`, `SHIPPER`.
 - **Huy hiệu phân quyền (Badge)**: Hiển thị biểu tượng và màu sắc riêng biệt cho từng vai trò:
-  - 🛡️ **Quản trị viên (`ADMIN`)**: Toàn quyền tất cả phân hệ (người dùng, tài chính, thanh toán, báo cáo PDF, kho & hợp đồng).
+  - 🛡️ **Quản trị viên (`ADMIN`)**: Toàn quyền tất cả phân hệ (người dùng, tài chính, thanh toán, báo cáo PDF, kho, hợp đồng & vận chuyển).
   - 📦 **Thủ kho trưởng (`THUKHO`)**: Toàn quyền trong phạm vi kho (quản lý xuất/nhập/tồn, duyệt & xuất hợp đồng cung ứng).
   - 📦 **Nhân viên kho (`NVKHO`)**: Vận hành kiểm đếm, đóng gói & xác nhận xuất/nhập kho thực tế.
+  - 🚚 **Đơn vị vận chuyển (`SHIPPER`)**: Truy cập cổng `shipping_frontend` (`:5176`) để xác nhận lấy hàng, giao hàng và chốt giao thành công.
 - **Thêm nhân viên mới (`AddStaffForm.jsx`)**: Biểu mẫu tạo tài khoản nội bộ, kiểm tra ràng buộc độ dài số điện thoại (VARCHAR 15), mã hóa mật khẩu qua BCrypt và lưu vào Database.
 - **Sửa thông tin nhân viên (`EditStaffForm.jsx`)**: Cập nhật họ tên, số điện thoại, email và cấp lại vai trò nhân viên.
 - **Khóa tài khoản nhân viên**: Tạm dừng quyền đăng nhập khi nhân sự nghỉ phép hoặc chuyển công tác.
@@ -127,9 +128,9 @@ Tất cả các API được gọi qua **API Gateway (Port 8080)** với tiền 
 ## 5. CƠ CHẾ QUẢN LÝ VÀ TẠO TÀI KHOẢN NGƯỜI DÙNG
 
 Hệ thống **không tự động tạo bất kỳ tài khoản mẫu nào trong mã nguồn**. Tài khoản chỉ được sinh ra khi:
-1. **Quản trị viên tạo trên Web**: Vào trang Admin (`http://localhost:5174`), chọn tab **"Danh sách nhân viên"** ➔ bấm nút **"Thêm nhân viên mới"** để điền thông tin và cấp vai trò (`ADMIN`, `THUKHO`, `NVKHO`).
+1. **Quản trị viên tạo trên Web**: Vào trang Admin (`http://localhost:5174`), chọn tab **"Danh sách nhân viên"** ➔ bấm nút **"Thêm nhân viên mới"** để điền thông tin và cấp vai trò (`ADMIN`, `THUKHO`, `NVKHO`, `SHIPPER`).
 2. **Khách hàng tự đăng ký**: Thực hiện đăng ký tài khoản qua form đăng ký của hệ thống (gọi API `/auth/register`).
-3. **Quản trị viên tạo trực tiếp**: Chèn thủ công vào Database qua pgAdmin/SQL nếu cần thiết.
+3. **Khởi tạo tự động (`RoleInitializer.java`)**: Khi chưa có quản trị viên, hệ thống tạo tài khoản `admin` khởi tạo; khi bật `SEED_DEMO_USERS=true`, hệ thống nạp thêm các tài khoản trình diễn gồm `thukho`, `nvkho`, `shipper`, `seller_minhquan`, `shop_apple`, `baomap05`, `hungbakkka`, `khachhang`.
 
-*Lưu ý: Hệ thống chỉ tự động nạp sẵn 4 danh mục quyền chuẩn (`ADMIN`, `THUKHO`, `NVKHO`, `CUSTOMER`) vào bảng `vai_tro` để phục vụ cho việc liên kết quyền khi bạn tạo người dùng mới.*
+*Lưu ý: `RoleInitializer.java` tự động nạp sẵn **8 vai trò chuẩn** (`ADMIN`, `STORE_OWNER`, `WAREHOUSE_MANAGER`, `WAREHOUSE_STAFF`, `CUSTOMER`, `THUKHO`, `NVKHO`, `SHIPPER`) vào bảng `vai_tro`.*
 

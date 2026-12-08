@@ -222,15 +222,22 @@ public class AuthenticationFilter implements GlobalFilter, Ordered {
 
         // 3a. Hợp đồng cung ứng Kho Tổng -> Cửa hàng: Chủ shop, nhân sự kho & đơn vị vận chuyển
         // (service kiểm tra chi tiết: ai được duyệt / ký / xuất / nhận ở từng bước)
-        if (path.equals("/supply-contracts/shipping")
-                || path.matches("^/supply-contracts/\\d+/carrier-status$")) {
+        if (method == HttpMethod.GET && path.equals("/supply-contracts/shipping")) {
+            return isCarrierRole(role) || isWarehouseRole(role);
+        }
+        if (path.matches("^/supply-contracts/\\d+/carrier-status$")) {
             return isCarrierRole(role);
         }
         if (path.equals("/supply-contracts") || path.startsWith("/supply-contracts/")) {
             return isSellerRole(role) || isWarehouseRole(role);
         }
 
-        // 3b. Cầu nối Đơn vị vận chuyển (shipping_frontend): theo dõi & cập nhật giao hàng đơn sàn + thông tin kho/shop
+        // 3b. Danh mục ĐVVC (GET /shippers): cả ĐVVC và nhân sự kho đều cần đọc
+        if (method == HttpMethod.GET && path.equals("/shippers")) {
+            return isCarrierRole(role) || isWarehouseRole(role);
+        }
+
+        // 3c. Cầu nối Đơn vị vận chuyển (shipping_frontend): theo dõi & cập nhật giao hàng đơn sàn
         if (isCarrierEndpoint(path, method)) {
             return isCarrierRole(role);
         }
@@ -369,8 +376,7 @@ public class AuthenticationFilter implements GlobalFilter, Ordered {
 
     private boolean isCarrierEndpoint(String path, HttpMethod method) {
         return (method == HttpMethod.GET && path.equals("/orders/shipping"))
-                || (method == HttpMethod.PUT && path.matches("^/orders/\\d+/carrier-status$"))
-                || (method == HttpMethod.GET && path.equals("/shippers"));
+                || (method == HttpMethod.PUT && path.matches("^/orders/\\d+/carrier-status$"));
     }
 
     private Mono<Void> sendErrorResponse(ServerWebExchange exchange, HttpStatus status, String message) {

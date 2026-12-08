@@ -49,6 +49,8 @@ public class StoreController {
                 store.setQuanLyId(com.ctut.wms.wmscoreservice.security.CurrentUser.id());
             }
             return ResponseEntity.ok(warehouseService.createWarehouse(store));
+        } catch (com.ctut.wms.wmscoreservice.security.ForbiddenException e) {
+            return ResponseEntity.status(403).body(e.getMessage());
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(e.getMessage());
         }
@@ -66,6 +68,8 @@ public class StoreController {
                 store.setTrangThai(null);
             }
             return ResponseEntity.ok(warehouseService.updateWarehouse(id, store));
+        } catch (com.ctut.wms.wmscoreservice.security.ForbiddenException e) {
+            return ResponseEntity.status(403).body(e.getMessage());
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(e.getMessage());
         }

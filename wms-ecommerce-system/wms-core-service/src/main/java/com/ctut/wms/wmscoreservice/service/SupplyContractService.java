@@ -265,7 +265,13 @@ public class SupplyContractService {
         note.setNgayXuat(LocalDateTime.now());
         note.setTrangThai(NoteStatus.XUAT_HOAN_THANH);
         note.setDaGiuCho(false);
-        shippingProviderRepository.findAll().stream().findFirst().ifPresent(note::setDonViVanChuyen);
+        String chosenProvider = firstNonBlank(shippingProvider, "CTUT Express Logistics");
+        List<ShippingProvider> allProviders = shippingProviderRepository.findAll();
+        allProviders.stream()
+                .filter(sp -> sp.getTenDonVi() != null && sp.getTenDonVi().equalsIgnoreCase(chosenProvider))
+                .findFirst()
+                .or(() -> allProviders.stream().findFirst())
+                .ifPresent(note::setDonViVanChuyen);
         note = exportNoteRepository.save(note);
 
         for (SupplyContractItem item : c.getDanhSachHang()) {
@@ -414,7 +420,7 @@ public class SupplyContractService {
         boolean allowed;
         if (CurrentUser.isAdmin()) {
             allowed = Set.of(CHO_ADMIN_DUYET, CHO_SHOP_KY, DA_KY_CHO_DUYET_KHO, CHUYEN_QUA_KHO, THU_KHO_DA_DUYET).contains(st);
-        } else if (CurrentUser.isWarehouse()) {
+        } else if (CurrentUser.isWarehouseManager()) {
             allowed = Set.of(CHUYEN_QUA_KHO, THU_KHO_DA_DUYET).contains(st);
         } else {
             StoreAccess.requireCanManage(c.getStore());

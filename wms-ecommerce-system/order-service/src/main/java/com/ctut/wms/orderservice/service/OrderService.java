@@ -73,7 +73,8 @@ public class OrderService {
         BigDecimal tongThanhToan = tongTienHang.subtract(vr.discount()).max(BigDecimal.ZERO);
 
         Order order = new Order();
-        order.setMaGiaoDichGoc(request.getMaGiaoDichGoc());
+        // Không tin cậy maGiaoDichGoc do client gửi lên trên đơn lẻ (tránh ghép đơn vào phiên thanh toán khác)
+        order.setMaGiaoDichGoc(null);
         order.setCuaHangId(request.getCuaHangId());
         order.setDonViVanChuyen(request.getDonViVanChuyen() != null ? request.getDonViVanChuyen() : "GHTK");
         order.setNguoiDungId(buyerId);
@@ -97,8 +98,10 @@ public class OrderService {
 
     /**
      * Thuật toán Tách Đơn Tự Động (Order Splitting - B2B2C):
-     * - Xét điều kiện Voucher Toàn Sàn trên TỔNG GIÁ TRỊ GIỎ HÀNG GỘP, trừ lượt dùng đúng 1 lần.
-     * - Phân bổ tiền giảm Voucher toàn sàn theo tỷ trọng và kết hợp Voucher riêng của từng Shop.
+     * - Xét điều kiện Voucher Toàn Sàn trên TỔNG GIÁ TRỊ GIỎ HÀNG GỘP, trừ lượt
+     * dùng đúng 1 lần.
+     * - Phân bổ tiền giảm Voucher toàn sàn theo tỷ trọng và kết hợp Voucher riêng
+     * của từng Shop.
      */
     @Transactional
     public MultiShopCheckoutResponse checkoutMultiShop(MultiShopCheckoutRequest request) {
@@ -135,17 +138,18 @@ public class OrderService {
             BigDecimal shopTienHang = subtotal(items);
 
             // 3.1. Voucher riêng của Shop (phải thuộc đúng gian hàng này)
-            VoucherResult shopVr = applyVoucher(shopBlock.getMaVoucherShop(), shopTienHang, shopBlock.getCuaHangId(), false);
+            VoucherResult shopVr = applyVoucher(shopBlock.getMaVoucherShop(), shopTienHang, shopBlock.getCuaHangId(),
+                    false);
 
             // 3.2. Phân bổ Voucher Toàn Sàn theo tỷ trọng tiền hàng
             BigDecimal tienGiamToanSanPhanBo = BigDecimal.ZERO;
             if (tongGiamGiaToanSan.signum() > 0 && tongTienHangGop.signum() > 0) {
                 if (idx == totalShops - 1) {
-                    // Shop cuối cùng nhận phần còn lại để tránh lệch số do làm tròn
-                    tienGiamToanSanPhanBo = tongGiamGiaToanSan.subtract(daPhanBoToanSan);
+                    // Shop cuối cùng nhận phần còn lại, luôn >= 0 để không bao giờ âm tiền giảm
+                    tienGiamToanSanPhanBo = tongGiamGiaToanSan.subtract(daPhanBoToanSan).max(BigDecimal.ZERO);
                 } else {
                     tienGiamToanSanPhanBo = tongGiamGiaToanSan.multiply(shopTienHang)
-                            .divide(tongTienHangGop, 0, RoundingMode.HALF_UP);
+                            .divide(tongTienHangGop, 0, RoundingMode.DOWN);
                     daPhanBoToanSan = daPhanBoToanSan.add(tienGiamToanSanPhanBo);
                 }
             }
@@ -224,11 +228,11 @@ public class OrderService {
     // =====================================================================
     // CẬP NHẬT TRẠNG THÁI (MÁY TRẠNG THÁI)
     //
-    //  Trạng thái đơn:      PENDING --> CONFIRMED --> COMPLETED
-    //                       PENDING / CONFIRMED (chưa giao) --> CANCELLED
-    //                       PENDING (thanh toán online lỗi/quá hạn) --> CANCELLED_PAYMENT_FAILED
-    //  Trạng thái giao hàng: WAITING --> PACKING --> DELIVERING --> DELIVERED
-    //                                               DELIVERING --> RETURNED
+    // Trạng thái đơn: PENDING --> CONFIRMED --> COMPLETED
+    // PENDING / CONFIRMED (chưa giao) --> CANCELLED
+    // PENDING (thanh toán online lỗi/quá hạn) --> CANCELLED_PAYMENT_FAILED
+    // Trạng thái giao hàng: WAITING --> PACKING --> DELIVERING --> DELIVERED
+    // DELIVERING --> RETURNED
     // =====================================================================
 
     public static final String ST_PENDING = "PENDING";
@@ -244,8 +248,10 @@ public class OrderService {
     public static final String SHIP_DELIVERED = "DELIVERED";
     public static final String SHIP_RETURNED = "RETURNED";
 
-    private static final Set<String> FAILED_PAYMENT_STATUSES = Set.of("THANH TOÁN THẤT BẠI", "FAILED", "PAYMENT_FAILED");
-    private static final Set<String> ONLINE_METHODS = Set.of("MOMO", "CRYPTO", "CTUT_PAY", "WALLET", "VIETQR", "BANK_QR");
+    private static final Set<String> FAILED_PAYMENT_STATUSES = Set.of("THANH TOÁN THẤT BẠI", "FAILED",
+            "PAYMENT_FAILED");
+    private static final Set<String> ONLINE_METHODS = Set.of("MOMO", "CRYPTO", "CTUT_PAY", "WALLET", "VIETQR",
+            "BANK_QR");
 
     /** Chủ shop cập nhật trạng thái đơn: chỉ cho phép các bước chuyển hợp lệ. */
     @Transactional
@@ -254,7 +260,8 @@ public class OrderService {
         wmsClient.requireStoreOwner(order.getCuaHangId());
         String target = normalize(status);
         String current = normalize(order.getTrangThaiDonHang());
-        if (current.isEmpty()) current = ST_PENDING;
+        if (current.isEmpty())
+            current = ST_PENDING;
 
         switch (target) {
             case ST_CONFIRMED -> {
@@ -269,7 +276,8 @@ public class OrderService {
             case ST_COMPLETED -> {
                 String ship = normalize(order.getTrangThaiGiaoHang());
                 if (!ST_CONFIRMED.equals(current) || !(isInTransit(ship) || SHIP_DELIVERED.equals(ship))) {
-                    throw new RuntimeException("Lỗi: Đơn phải được xác nhận và đã bàn giao vận chuyển mới có thể hoàn thành!");
+                    throw new RuntimeException(
+                            "Lỗi: Đơn phải được xác nhận và đã bàn giao vận chuyển mới có thể hoàn thành!");
                 }
                 wmsClient.dispatchExportForOrder(order.getMaDonHang());
                 order.setTrangThaiDonHang(ST_COMPLETED);
@@ -282,12 +290,16 @@ public class OrderService {
             case ST_CANCELLED -> {
                 return cancelOrder(orderId);
             }
-            default -> throw new RuntimeException("Lỗi: Trạng thái [" + status + "] không hợp lệ! (CONFIRMED / COMPLETED / CANCELLED)");
+            default -> throw new RuntimeException(
+                    "Lỗi: Trạng thái [" + status + "] không hợp lệ! (CONFIRMED / COMPLETED / CANCELLED)");
         }
         return orderRepository.save(order);
     }
 
-    /** Chủ shop cập nhật tiến độ giao hàng: WAITING -> PACKING -> DELIVERING -> DELIVERED / RETURNED. */
+    /**
+     * Chủ shop cập nhật tiến độ giao hàng: WAITING -> PACKING -> DELIVERING ->
+     * DELIVERED / RETURNED.
+     */
     @Transactional
     public Order updateShippingStatus(Long orderId, String shippingStatus, String donViVanChuyen) {
         Order order = findOrder(orderId);
@@ -296,19 +308,24 @@ public class OrderService {
             throw new RuntimeException("Lỗi: Chỉ điều phối giao hàng cho đơn đã được xác nhận (CONFIRMED)!");
         }
         String target = normalize(shippingStatus);
-        if ("SHIPPING".equals(target)) target = SHIP_DELIVERING; // Chấp nhận cách viết cũ
+        if ("SHIPPING".equals(target))
+            target = SHIP_DELIVERING; // Chấp nhận cách viết cũ
         String current = normalize(order.getTrangThaiGiaoHang());
-        if (current.isEmpty()) current = SHIP_WAITING;
-        if ("SHIPPING".equals(current)) current = SHIP_DELIVERING;
+        if (current.isEmpty())
+            current = SHIP_WAITING;
+        if ("SHIPPING".equals(current))
+            current = SHIP_DELIVERING;
 
         boolean valid = switch (target) {
             case SHIP_PACKING -> SHIP_WAITING.equals(current);
-            case SHIP_DELIVERING -> SHIP_WAITING.equals(current) || SHIP_PACKING.equals(current) || SHIP_PICKED_UP.equals(current);
+            case SHIP_DELIVERING ->
+                SHIP_WAITING.equals(current) || SHIP_PACKING.equals(current) || SHIP_PICKED_UP.equals(current);
             case SHIP_DELIVERED, SHIP_RETURNED -> SHIP_DELIVERING.equals(current);
             default -> false;
         };
         if (!valid) {
-            throw new RuntimeException("Lỗi: Không thể chuyển trạng thái giao hàng từ [" + current + "] sang [" + shippingStatus + "]!");
+            throw new RuntimeException(
+                    "Lỗi: Không thể chuyển trạng thái giao hàng từ [" + current + "] sang [" + shippingStatus + "]!");
         }
 
         if (SHIP_DELIVERING.equals(target) || SHIP_DELIVERED.equals(target)) {
@@ -332,19 +349,27 @@ public class OrderService {
 
     public List<Order> getOrdersForCarrier() {
         if (!CurrentUser.isCarrier() && !CurrentUser.isAdmin()) {
-            throw new ForbiddenException("Từ chối truy cập: Chỉ Đơn vị vận chuyển hoặc Quản trị viên mới được xem danh sách đơn giao nhận!");
+            throw new ForbiddenException(
+                    "Từ chối truy cập: Chỉ Đơn vị vận chuyển hoặc Quản trị viên mới được xem danh sách đơn giao nhận!");
         }
         return orderRepository.findAll().stream()
                 .filter(o -> {
                     String st = normalize(o.getTrangThaiDonHang());
-                    return ST_CONFIRMED.equals(st) || ST_COMPLETED.equals(st);
+                    if (!ST_CONFIRMED.equals(st) && !ST_COMPLETED.equals(st)) {
+                        return false;
+                    }
+                    // Đơn thanh toán trực tuyến phải ở trạng thái đã thanh toán mới đưa vào luồng vận chuyển
+                    return !isOnlinePayment(o) || isPaid(o.getTrangThaiThanhToan());
                 })
                 .sorted((a, b) -> {
                     LocalDateTime ta = a.getCreatedAt();
                     LocalDateTime tb = b.getCreatedAt();
-                    if (ta == null && tb == null) return 0;
-                    if (ta == null) return 1;
-                    if (tb == null) return -1;
+                    if (ta == null && tb == null)
+                        return 0;
+                    if (ta == null)
+                        return 1;
+                    if (tb == null)
+                        return -1;
                     return tb.compareTo(ta);
                 })
                 .collect(Collectors.toList());
@@ -359,18 +384,25 @@ public class OrderService {
     @Transactional
     public Order carrierUpdateStatus(Long orderId, String action, String donViVanChuyen) {
         if (!CurrentUser.isCarrier() && !CurrentUser.isAdmin()) {
-            throw new ForbiddenException("Từ chối truy cập: Chỉ Đơn vị vận chuyển hoặc Quản trị viên mới được thao tác vận đơn!");
+            throw new ForbiddenException(
+                    "Từ chối truy cập: Chỉ Đơn vị vận chuyển hoặc Quản trị viên mới được thao tác vận đơn!");
         }
         Order order = findOrder(orderId);
         String orderState = normalize(order.getTrangThaiDonHang());
         if (!ST_CONFIRMED.equals(orderState)) {
-            throw new RuntimeException("Lỗi: Chỉ vận chuyển được đơn hàng đã được gian hàng/thanh toán xác nhận (CONFIRMED)!");
+            throw new RuntimeException(
+                    "Lỗi: Chỉ vận chuyển được đơn hàng đã được gian hàng/thanh toán xác nhận (CONFIRMED)!");
+        }
+        if (isOnlinePayment(order) && !isPaid(order.getTrangThaiThanhToan())) {
+            throw new RuntimeException("Lỗi: Đơn thanh toán trực tuyến chưa hoàn tất thanh toán, không thể bàn giao vận chuyển!");
         }
 
         String act = normalize(action);
         String currentShip = normalize(order.getTrangThaiGiaoHang());
-        if (currentShip.isEmpty()) currentShip = SHIP_WAITING;
-        if ("SHIPPING".equals(currentShip)) currentShip = SHIP_DELIVERING;
+        if (currentShip.isEmpty())
+            currentShip = SHIP_WAITING;
+        if ("SHIPPING".equals(currentShip))
+            currentShip = SHIP_DELIVERING;
 
         if (donViVanChuyen != null && !donViVanChuyen.isBlank()) {
             order.setDonViVanChuyen(donViVanChuyen.trim());
@@ -384,7 +416,8 @@ public class OrderService {
         switch (act) {
             case "CONFIRM_PICKUP" -> {
                 if (!SHIP_WAITING.equals(currentShip) && !SHIP_PACKING.equals(currentShip)) {
-                    throw new RuntimeException("Lỗi: Đơn hàng đã qua bước nhận hàng từ Chủ gian hàng (" + currentShip + ")!");
+                    throw new RuntimeException(
+                            "Lỗi: Đơn hàng đã qua bước nhận hàng từ Chủ gian hàng (" + currentShip + ")!");
                 }
                 wmsClient.dispatchExportForOrder(order.getMaDonHang());
                 if (order.getMaVanDon() == null || order.getMaVanDon().isBlank()) {
@@ -395,8 +428,9 @@ public class OrderService {
                 order.setVanChuyenNhanNgay(now);
             }
             case "START_DELIVERY" -> {
-                if (!SHIP_PICKED_UP.equals(currentShip) && !SHIP_PACKING.equals(currentShip)) {
-                    throw new RuntimeException("Lỗi: Đơn vị vận chuyển phải xác nhận đã lấy hàng từ Chủ gian hàng trước khi giao!");
+                if (!SHIP_PICKED_UP.equals(currentShip)) {
+                    throw new RuntimeException(
+                            "Lỗi: Đơn vị vận chuyển phải xác nhận đã lấy hàng từ Chủ gian hàng trước khi giao!");
                 }
                 if (order.getMaVanDon() == null || order.getMaVanDon().isBlank()) {
                     order.setMaVanDon(generateTrackingCode(order.getDonViVanChuyen()));
@@ -407,7 +441,8 @@ public class OrderService {
             }
             case "CONFIRM_DELIVERED" -> {
                 if (!SHIP_DELIVERING.equals(currentShip)) {
-                    throw new RuntimeException("Lỗi: Đơn hàng phải đang ở trạng thái giao hàng (DELIVERING) mới có thể xác nhận giao thành công!");
+                    throw new RuntimeException(
+                            "Lỗi: Đơn hàng phải đang ở trạng thái giao hàng (DELIVERING) mới có thể xác nhận giao thành công!");
                 }
                 order.setTrangThaiGiaoHang(SHIP_DELIVERED);
                 order.setTrangThaiDonHang(ST_COMPLETED);
@@ -417,7 +452,8 @@ public class OrderService {
                     order.setTrangThaiThanhToan("PAID");
                 }
             }
-            default -> throw new RuntimeException("Lỗi: Thao tác không hợp lệ (CONFIRM_PICKUP / START_DELIVERY / CONFIRM_DELIVERED)!");
+            default -> throw new RuntimeException(
+                    "Lỗi: Thao tác không hợp lệ (CONFIRM_PICKUP / START_DELIVERY / CONFIRM_DELIVERED)!");
         }
 
         return orderRepository.save(order);
@@ -466,8 +502,10 @@ public class OrderService {
     }
 
     /**
-     * Hủy đơn & hoàn tác: hủy phiếu xuất bên WMS (trả tồn khả dụng), hoàn lượt voucher,
-     * đánh dấu chờ hoàn tiền nếu đã thanh toán. Ném lỗi (không hủy) nếu WMS từ chối / không liên lạc được.
+     * Hủy đơn & hoàn tác: hủy phiếu xuất bên WMS (trả tồn khả dụng), hoàn lượt
+     * voucher,
+     * đánh dấu chờ hoàn tiền nếu đã thanh toán. Ném lỗi (không hủy) nếu WMS từ chối
+     * / không liên lạc được.
      */
     private Order cancelAndRelease(Order order, String cancelStatus) {
         wmsClient.cancelExportNotes(order.getMaDonHang());
@@ -481,8 +519,10 @@ public class OrderService {
     }
 
     /**
-     * Rollback tự động khi thanh toán online thất bại hoặc quá hạn (được gọi bởi IPN thất bại & job định kỳ).
+     * Rollback tự động khi thanh toán online thất bại hoặc quá hạn (được gọi bởi
+     * IPN thất bại & job định kỳ).
      * Chỉ áp dụng cho đơn còn PENDING và chưa thanh toán.
+     * 
      * @return true nếu đã hủy đơn
      */
     @Transactional
@@ -496,7 +536,10 @@ public class OrderService {
         return true;
     }
 
-    /** Danh sách ID đơn thanh toán online còn chờ thanh toán quá thời hạn (job định kỳ dùng). */
+    /**
+     * Danh sách ID đơn thanh toán online còn chờ thanh toán quá thời hạn (job định
+     * kỳ dùng).
+     */
     @Transactional(readOnly = true)
     public List<Long> findExpiredUnpaidOnlineOrders(LocalDateTime createdBefore) {
         return orderRepository.findByTrangThaiDonHangAndCreatedAtBefore(ST_PENDING, createdBefore).stream()
@@ -509,17 +552,22 @@ public class OrderService {
                 .toList();
     }
 
-    /** Người dùng đã mua và nhận sản phẩm hay chưa (interaction-service gọi nội bộ khi ghi nhận đánh giá). */
+    /**
+     * Người dùng đã mua và nhận sản phẩm hay chưa (interaction-service gọi nội bộ
+     * khi ghi nhận đánh giá).
+     */
     public boolean hasPurchased(Long nguoiDungId, String maHangHoa) {
         CurrentUser.requireAdmin();
-        if (nguoiDungId == null || maHangHoa == null) return false;
+        if (nguoiDungId == null || maHangHoa == null)
+            return false;
         return orderDetailRepository.hasPurchased(nguoiDungId, maHangHoa);
     }
 
     /**
      * Hoàn lượt voucher khi hủy đơn:
-     *  - Voucher riêng của shop: hoàn ngay (chỉ đơn này dùng).
-     *  - Voucher toàn sàn: chỉ hoàn khi TẤT CẢ đơn trong cùng phiên checkout đã bị hủy (vì chỉ trừ 1 lượt/phiên).
+     * - Voucher riêng của shop: hoàn ngay (chỉ đơn này dùng).
+     * - Voucher toàn sàn: chỉ hoàn khi TẤT CẢ đơn trong cùng phiên checkout đã bị
+     * hủy (vì chỉ trừ 1 lượt/phiên).
      */
     private void restoreVouchers(Order order) {
         Voucher v = order.getVoucher();
@@ -528,7 +576,8 @@ public class OrderService {
             voucherRepository.save(v);
         }
         String globalCode = order.getMaVoucherToanSan();
-        if (globalCode == null) return;
+        if (globalCode == null)
+            return;
         List<Order> siblings = order.getMaGiaoDichGoc() != null
                 ? orderRepository.findByMaGiaoDichGoc(order.getMaGiaoDichGoc())
                 : List.of(order);
@@ -560,8 +609,9 @@ public class OrderService {
     /** Mã vận đơn: tiền tố theo đơn vị vận chuyển + 10 chữ số ngẫu nhiên. */
     private static String generateTrackingCode(String carrier) {
         String c = normalize(carrier);
-        String prefix = c.contains("GHN") ? "GHN" : c.contains("VIETTEL") || c.contains("VTP") ? "VTP"
-                : c.contains("GHTK") ? "GHTK" : "CTUT";
+        String prefix = c.contains("GHN") ? "GHN"
+                : c.contains("VIETTEL") || c.contains("VTP") ? "VTP"
+                        : c.contains("GHTK") ? "GHTK" : "CTUT";
         long n = java.util.concurrent.ThreadLocalRandom.current().nextLong(1_000_000_000L, 10_000_000_000L);
         return prefix + n;
     }
@@ -570,7 +620,10 @@ public class OrderService {
     // HÀM HỖ TRỢ
     // =====================================================================
 
-    /** Người mua luôn là người đăng nhập (Admin được phép đặt hộ theo ID truyền vào). */
+    /**
+     * Người mua luôn là người đăng nhập (Admin được phép đặt hộ theo ID truyền
+     * vào).
+     */
     private Long resolveBuyerId(Long requested) {
         if (CurrentUser.isAdmin() && requested != null) {
             return requested;
@@ -583,7 +636,8 @@ public class OrderService {
     }
 
     /**
-     * Định giá lại các mặt hàng theo dữ liệu thật trên WMS (giá bán, tên, SKU, tồn khả dụng).
+     * Định giá lại các mặt hàng theo dữ liệu thật trên WMS (giá bán, tên, SKU, tồn
+     * khả dụng).
      * Trả về danh sách mới, không dùng giá/tên client gửi lên.
      */
     private List<OrderDetailRequest> priceItems(List<OrderDetailRequest> items, Long cuaHangId) {
@@ -617,7 +671,8 @@ public class OrderService {
             OrderDetailRequest p = new OrderDetailRequest();
             p.setSanPhamId(item.getSanPhamId());
             p.setCuaHangId(cuaHangId);
-            p.setMaHangHoa(inv.getSku() != null && !inv.getSku().isBlank() ? inv.getSku() : String.valueOf(item.getSanPhamId()));
+            p.setMaHangHoa(inv.getSku() != null && !inv.getSku().isBlank() ? inv.getSku()
+                    : String.valueOf(item.getSanPhamId()));
             p.setTenHangHoaSnapshot(ten);
             p.setGiaMuaSnapshot(inv.getGiaBanHienTai());
             p.setSoLuong(item.getSoLuong());
@@ -636,8 +691,10 @@ public class OrderService {
 
     /**
      * Kiểm tra & áp dụng voucher, trừ 1 lượt sử dụng.
-     * @param storeId      gian hàng của đơn (null = voucher toàn sàn)
-     * @param allowGlobal  true: chấp nhận cả voucher toàn sàn lẫn voucher của storeId
+     * 
+     * @param storeId     gian hàng của đơn (null = voucher toàn sàn)
+     * @param allowGlobal true: chấp nhận cả voucher toàn sàn lẫn voucher của
+     *                    storeId
      */
     private VoucherResult applyVoucher(String rawCode, BigDecimal tienHang, Long storeId, boolean allowGlobal) {
         if (rawCode == null || rawCode.isBlank()) {
@@ -669,7 +726,8 @@ public class OrderService {
         }
 
         int pct = v.getPhanTramGiam() != null ? Math.max(0, Math.min(100, v.getPhanTramGiam())) : 0;
-        BigDecimal discount = tienHang.multiply(BigDecimal.valueOf(pct)).divide(BigDecimal.valueOf(100), 0, RoundingMode.DOWN);
+        BigDecimal discount = tienHang.multiply(BigDecimal.valueOf(pct)).divide(BigDecimal.valueOf(100), 0,
+                RoundingMode.DOWN);
         if (v.getGiamToiDa() != null) {
             discount = discount.min(v.getGiamToiDa());
         }
@@ -681,7 +739,7 @@ public class OrderService {
     }
 
     private void saveDetailsAndCollectExport(Order savedOrder, List<OrderDetailRequest> items, Long cuaHangId,
-                                             List<WmsExportRequest> exports) {
+            List<WmsExportRequest> exports) {
         List<OrderDetail> orderDetails = new ArrayList<>();
         List<WmsExportDetailRequest> danhSachTruKho = new ArrayList<>();
         for (OrderDetailRequest item : items) {
@@ -711,9 +769,13 @@ public class OrderService {
         exports.add(wmsRequest);
     }
 
-    /** Chỉ gửi phiếu xuất kho sang WMS sau khi đơn hàng đã được lưu thành công (tránh phiếu xuất "mồ côi"). */
+    /**
+     * Chỉ gửi phiếu xuất kho sang WMS sau khi đơn hàng đã được lưu thành công
+     * (tránh phiếu xuất "mồ côi").
+     */
     private void sendExportNotesAfterCommit(List<WmsExportRequest> exports) {
-        if (exports.isEmpty()) return;
+        if (exports.isEmpty())
+            return;
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
             exports.forEach(wmsClient::createExportNote);
             return;
@@ -732,22 +794,27 @@ public class OrderService {
     }
 
     private void requireBuyerOrStoreOwner(Order order) {
-        if (CurrentUser.isAdmin()) return;
+        if (CurrentUser.isAdmin())
+            return;
         Long me = CurrentUser.id();
-        if (me != null && me.equals(order.getNguoiDungId())) return;
-        if (wmsClient.isStoreOwner(order.getCuaHangId())) return;
+        if (me != null && me.equals(order.getNguoiDungId()))
+            return;
+        if (wmsClient.isStoreOwner(order.getCuaHangId()))
+            return;
         throw new ForbiddenException("Từ chối truy cập: Bạn không có quyền với đơn hàng này!");
     }
 
     /**
      * Ghi nhận trạng thái thanh toán từ payment-service.
      * - Thành công: đơn được xác nhận.
-     * - Thất bại: tự động rollback (hủy đơn CANCELLED_PAYMENT_FAILED, nhả tồn kho, hoàn voucher).
-     *   Nếu tạm thời không liên lạc được kho, job định kỳ sẽ thử lại.
+     * - Thất bại: tự động rollback (hủy đơn CANCELLED_PAYMENT_FAILED, nhả tồn kho,
+     * hoàn voucher).
+     * Nếu tạm thời không liên lạc được kho, job định kỳ sẽ thử lại.
      */
     private void applyPaymentStatus(Order order, String paymentStatus) {
         if (isCancelled(normalize(order.getTrangThaiDonHang()))) {
-            // Đơn đã hủy (VD: quá hạn) nhưng tiền lại về muộn => ghi nhận để Admin hoàn tiền cho khách
+            // Đơn đã hủy (VD: quá hạn) nhưng tiền lại về muộn => ghi nhận để Admin hoàn
+            // tiền cho khách
             if (isPaid(paymentStatus)) {
                 order.setTrangThaiThanhToan("CHỜ HOÀN TIỀN");
                 log.warn("Đơn {} đã hủy nhưng nhận được thanh toán muộn => chuyển CHỜ HOÀN TIỀN", order.getMaDonHang());

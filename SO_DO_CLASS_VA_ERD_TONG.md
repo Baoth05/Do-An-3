@@ -89,6 +89,10 @@ classDiagram
         -String trangThaiDonHang
         -String trangThaiThanhToan
         -String trangThaiGiaoHang
+        -String vanChuyenNguoiXacNhan
+        -LocalDateTime vanChuyenNhanNgay
+        -LocalDateTime vanChuyenGiaoNgay
+        -LocalDateTime vanChuyenGiaoThanhCongNgay
         -List~OrderDetail~ chiTietDonHangs
     }
     class OrderDetail {
@@ -223,6 +227,12 @@ classDiagram
         -Integer tongSoLuongHang
         -String kyMaChuKySo
         -Long xuatPhieuId
+        -String vanChuyenTrangThai
+        -String vanChuyenNguoiXacNhan
+        -LocalDateTime vanChuyenNhanNgay
+        -LocalDateTime vanChuyenGiaoNgay
+        -LocalDateTime vanChuyenHoanThanhNgay
+        -String vanChuyenGhiChu
         -LocalDateTime ngayTao
     }
     class SupplyContractItem {
@@ -420,6 +430,8 @@ classDiagram
         +getOrdersByUser(Long) ResponseEntity
         +updateOrderStatus(Long, String) ResponseEntity
         +updateShippingStatus(Long, String, String) ResponseEntity
+        +getOrdersForCarrier() ResponseEntity
+        +carrierUpdateStatus(Long, String, String) ResponseEntity
         +cancelOrder(Long) ResponseEntity
     }
     class OrderService {
@@ -427,6 +439,8 @@ classDiagram
         +placeOrder(OrderRequest) Order
         +updateOrderStatus(Long, String) Order
         +updateShippingStatus(Long, String, String) Order
+        +getOrdersForCarrier() List~Order~
+        +carrierUpdateStatus(Long, String, String) Order
         +updatePaymentStatusForCheckoutSession(String, String) void
         +cancelOrder(Long) Order
         +rollbackUnpaidOrder(Long, String) boolean
@@ -489,6 +503,8 @@ classDiagram
         +approveTransfer(Long, String) ContractResponse
         +warehouseManagerApprove(Long, String) ContractResponse
         +dispatch(Long, String) ContractResponse
+        +listForCarrier() List~ContractResponse~
+        +updateCarrierStatus(Long, CarrierUpdateRequest) ContractResponse
         +complete(Long) ContractResponse
         +reject(Long, String) ContractResponse
     }

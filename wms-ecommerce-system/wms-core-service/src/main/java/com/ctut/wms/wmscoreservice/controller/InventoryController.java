@@ -85,6 +85,8 @@ public class InventoryController {
     ) {
         try {
             return ResponseEntity.ok(inventoryService.updateThresholds(id, min, max));
+        } catch (com.ctut.wms.wmscoreservice.security.ForbiddenException e) {
+            return ResponseEntity.status(403).body(e.getMessage());
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(e.getMessage());
         }
@@ -118,6 +120,8 @@ public class InventoryController {
                     request.getMoTaSanPham(),
                     request.getThongSoKyThuat()
             ));
+        } catch (com.ctut.wms.wmscoreservice.security.ForbiddenException e) {
+            return ResponseEntity.status(403).body(e.getMessage());
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(e.getMessage());
         }

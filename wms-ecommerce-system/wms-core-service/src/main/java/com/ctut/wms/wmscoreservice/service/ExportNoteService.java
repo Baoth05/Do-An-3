@@ -63,6 +63,7 @@ public class ExportNoteService {
         // Ưu tiên truy vấn trực tiếp từ bảng kho_va_cua_hang để dữ liệu chính xác 100%
         if (request.getCuaHangNhanId() != null) {
             warehouseRepository.findById(request.getCuaHangNhanId()).ifPresent(shop -> {
+                exportNote.setKhoNhan(shop);
                 exportNote.setTenShop(shop.getTenKho());
                 exportNote.setDiaChiNhan(shop.getDiaChi());
             });
@@ -304,15 +305,14 @@ public class ExportNoteService {
         List<ExportNote> notes = exportNoteRepository.findByDonHangId(donHangId);
         Map<String, Object> res = new HashMap<>();
         if (notes == null || notes.isEmpty()) {
-            res.put("shipped", true);
-            res.put("status", NoteStatus.XUAT_HOAN_THANH);
-            res.put("maPhieuXuat", null);
-            res.put("message", "Đã xác nhận xuất kho trực tiếp từ gian hàng.");
-            return res;
+            throw new RuntimeException("Lỗi: Không tìm thấy phiếu xuất kho hợp lệ cho đơn hàng " + donHangId + "!");
         }
 
         ExportNote latestProcessed = null;
         for (ExportNote note : notes) {
+            if (NoteStatus.isExportCancelled(note.getTrangThai())) {
+                continue;
+            }
             if (NoteStatus.isExportShipped(note.getTrangThai())) {
                 latestProcessed = note;
                 continue;
@@ -325,6 +325,10 @@ public class ExportNoteService {
                 confirmActualExport(note.getId());
                 latestProcessed = note;
             }
+        }
+
+        if (latestProcessed == null) {
+            throw new RuntimeException("Lỗi: Tất cả phiếu xuất kho của đơn hàng " + donHangId + " đã bị hủy hoặc không hợp lệ!");
         }
 
         res.put("shipped", true);

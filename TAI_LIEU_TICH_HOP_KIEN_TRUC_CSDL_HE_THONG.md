@@ -2,8 +2,8 @@
 
 > **Hệ thống:** Quản trị Kho vận 2 tầng kết hợp Sàn Thương mại Điện tử Tập trung (**CTUT Gear B2B2C**)  
 > **Mã đề tài:** DA-TMDT-04  
-> **Kiến trúc:** Microservices (Spring Boot / Spring Cloud Gateway / Netflix Eureka) + Database-per-Service (5 PostgreSQL DB) + 3 Web Frontend (React + Vite)  
-> **Cập nhật theo mã nguồn thực tế:** 30/11/2026  
+> **Kiến trúc:** Microservices (Spring Boot / Spring Cloud Gateway / Netflix Eureka) + Database-per-Service (5 PostgreSQL DB) + 4 Web Frontend (React + Vite)  
+> **Cập nhật theo mã nguồn thực tế:** 08/12/2026  
 > **Tài liệu chuyên sâu Logic Chuyển tiền & VietQR Webhook:** [LOGIC_CHUYEN_TIEN_VIETQR_WEBHOOK.md](LOGIC_CHUYEN_TIEN_VIETQR_WEBHOOK.md)  
 
 ---
@@ -16,7 +16,7 @@
 - [PHẦN 2: SƠ ĐỒ USE CASE & ĐẶC TẢ NGHIỆP VỤ](#phần-2-sơ-đồ-use-case--đặc-tả-nghiệp-vụ)
   - [2.1. Biểu đồ Use Case tổng thể](#21-biểu-đồ-use-case-tổng-thể)
   - [2.2. Đặc tả Use Case theo từng nhóm tác nhân](#22-đặc-tả-use-case-theo-từng-nhóm-tác-nhân)
-- [PHẦN 3: TỪ ĐIỂN DỮ LIỆU (25 BẢNG THỰC THỂ + 1 BẢNG TRUNG GIAN = 26 BẢNG)](#phần-3-từ-điển-dữ-liệu-25-bảng-thực-thể--1-bảng-trung-gian--26-bảng)
+- [PHẦN 3: TỪ ĐIỂN DỮ LIỆU (26 BẢNG THỰC THỂ + 1 BẢNG TRUNG GIAN = 27 BẢNG)](#phần-3-từ-điển-dữ-liệu-26-bảng-thực-thể--1-bảng-trung-gian--27-bảng)
   - [3.1. Cơ sở dữ liệu `identity_db` (identity-service :8084)](#31-cơ-sở-dữ-liệu-identity_db-identity-service-8084)
   - [3.2. Cơ sở dữ liệu `wms_core_db` (wms-core-service :8081)](#32-cơ-sở-dữ-liệu-wms_core_db-wms-core-service-8081)
   - [3.3. Cơ sở dữ liệu `order_db` (order-service :8082)](#33-cơ-sở-dữ-liệu-order_db-order-service-8082)
@@ -40,18 +40,19 @@
 
 ### 1.1. Bản đồ hạ tầng Microservices, Cổng & Cơ sở dữ liệu
 
-Hệ thống gồm **10 tiến trình chạy song song**: 3 ứng dụng giao diện React + Vite, 1 Discovery Server, 1 API Gateway và 5 Microservice nghiệp vụ quản lý 5 schema PostgreSQL độc lập (mô hình *Database-per-Service*):
+Hệ thống gồm **11 tiến trình chạy song song**: 4 ứng dụng giao diện React + Vite, 1 Discovery Server, 1 API Gateway và 5 Microservice nghiệp vụ quản lý 5 schema PostgreSQL độc lập (mô hình *Database-per-Service*):
 
 | Nhóm | Thành phần | Cổng | Database PostgreSQL | Trách nhiệm cốt lõi |
 |---|---|:---:|---|---|
-| Frontend | `ecommerce-frontend` | `5173` | — | Sàn TMĐT công khai, Giỏ hàng đa shop, Checkout (`CTUT_PAY`/`MOMO`/`CRYPTO`/`COD`), Hồ sơ `/profile`, Trang hoàn thiện `/profile/edit`, Ví tiền thật, Kênh Người Bán `/seller/*` |
-| Frontend | `admin-frontend` | `5174` | — | Quản trị người dùng & khóa/duyệt tài khoản, Duyệt Hợp đồng cung ứng B2B, Tài chính tách luồng B2B/GMV, Duyệt nạp ví CTUT Pay & đối soát Crypto (`/payments`), Báo cáo chiến lược |
-| Frontend | `wms-frontend` | `5175` | — | Vận hành Kho Tổng (`KHO-457`): danh mục, sản phẩm, nhà cung cấp, phiếu nhập NCC, phiếu xuất bán lẻ/cung ứng, thẻ kho, Thủ kho duyệt & NV kho xuất HĐ cung ứng |
+| Frontend | `ecommerce-frontend` | `5173` | — | Sàn TMĐT công khai, Giỏ hàng đa shop, Checkout (`CTUT_PAY`/`VIETQR`/`MOMO`/`CRYPTO`/`COD`), Hồ sơ `/profile`, Trang hoàn thiện `/profile/edit`, Ví tiền thật, Kênh Người Bán `/seller/*` |
+| Frontend | `admin-frontend` | `5174` | — | Quản trị người dùng (`THUKHO`, `NVKHO`, `SHIPPER`), Duyệt Hợp đồng cung ứng B2B, Tài chính tách luồng B2B/GMV, Duyệt nạp ví CTUT Pay & đối soát Crypto (`/payments`), Báo cáo chiến lược |
+| Frontend | `wms-frontend` | `5175` | — | Vận hành Kho Tổng (`KHO-457`): danh mục, sản phẩm, nhà cung cấp, phiếu nhập NCC, phiếu xuất bán lẻ/cung ứng, `/actual-exports`, thẻ kho, Thủ kho duyệt & xuất HĐ cung ứng |
+| Frontend | `shipping_frontend` | `5176` | — | Cổng Điều Phối Đơn Vị Vận Chuyển (`SHIPPER`): cầu nối giao nhận minh bạch 3 bước (`CONFIRM_PICKUP` → `START_DELIVERY` → `CONFIRM_DELIVERED`) cho cả luồng B2B & bán lẻ |
 | Hạ tầng | `discovery-server` | `8761` | — | Netflix Eureka Server đăng ký & phân giải địa chỉ `lb://<service>` |
 | Hạ tầng | `api-gateway` | `8080` | — | Spring Cloud Gateway: cửa ngõ duy nhất, CORS toàn cục, kiểm tra đường dẫn bất thường, giải mã JWT, RBAC toàn cục |
-| Microservice | `wms-core-service` | `8081` | `wms_core_db` | Danh mục, sản phẩm chuẩn SKU, kho & gian hàng 2 tầng, tồn kho (`@Version`), phiếu nhập/xuất, thẻ kho, hợp đồng cung ứng 7 bước, tài chính |
-| Microservice | `order-service` | `8082` | `order_db` | Tách đơn đa gian hàng, Voucher 2 tầng (`@Version`), máy trạng thái đơn hàng & giao vận, `PaymentTimeoutJob` (`@Scheduled` mỗi 5 phút) |
-| Microservice | `interaction-service` | `8083` | `inter_db` | Bình luận hỏi đáp nhiều cấp (self-join `parent_id`) và Đánh giá 1–5 sao có xác minh `da_mua_hang` |
+| Microservice | `wms-core-service` | `8081` | `wms_core_db` | Danh mục, sản phẩm chuẩn SKU, kho & gian hàng 2 tầng, tồn kho (`@Version`), phiếu nhập/xuất, thẻ kho, hợp đồng cung ứng 7 bước + vận chuyển B2B, tài chính |
+| Microservice | `order-service` | `8082` | `order_db` | Tách đơn đa gian hàng, Voucher 2 tầng (`@Version`), máy trạng thái đơn hàng & giao vận (gồm cầu nối ĐVVC), `PaymentTimeoutJob` (`@Scheduled` mỗi 5 phút) |
+| Microservice | `interaction-service` | `8083` | `inter_db` | Bình luận hỏi đáp nhiều cấp (`parent_id`), Đánh giá 1–5 sao có xác minh `da_mua_hang`, và Chat trực tuyến 2 chiều (`tin_nhan_chat`) |
 | Microservice | `identity-service` | `8084` | `identity_db` | Đăng ký, đăng nhập BCrypt, sinh JWT HMAC-SHA256, hồ sơ chi tiết, phân quyền RBAC, nâng cấp Fast-Switch sang `STORE_OWNER` |
 | Microservice | `payment-service` | `8085` | `payment_db` | Thanh toán MoMo V2 (`HMAC-SHA256`, IPN), Web3 Crypto TxHash, và **Ví tiền thật CTUT Pay** (`vi_dien_tu`, `giao_dich_vi`) |
 
@@ -502,6 +503,7 @@ flowchart LR
 | `duyet2_nguoi`, `duyet2_ngay`, `duyet2_ghi_chu` | `duyet2Nguoi`, `duyet2Ngay`, `duyet2GhiChu` | `VARCHAR` / `TIMESTAMP` / `TEXT` | | Admin chuyển qua kho (bước 4) |
 | `thu_kho_duyet_nguoi`, `thu_kho_duyet_ngay`, `thu_kho_duyet_ghi_chu` | `thuKhoDuyetNguoi`, `thuKhoDuyetNgay`, `thuKhoDuyetGhiChu` | `VARCHAR` / `TIMESTAMP` / `TEXT` | | Thủ kho duyệt xuống cho NV kho (bước 5) |
 | `xuat_phieu_id`, `xuat_ma_phieu`, `xuat_nguoi`, `xuat_ngay`, `xuat_don_vi_van_chuyen` | `xuatPhieuId`, `xuatMaPhieu`, `xuatNguoi`, `xuatNgay`, `xuatDonViVanChuyen` | `BIGINT` / `VARCHAR(50)` / `TIMESTAMP` | | Thông tin phiếu xuất Kho Tổng (bước 6) |
+| `van_chuyen_trang_thai`, `van_chuyen_nguoi_xac_nhan`, `van_chuyen_nhan_ngay`, `van_chuyen_giao_ngay`, `van_chuyen_hoan_thanh_ngay`, `van_chuyen_ghi_chu` | `vanChuyenTrangThai`, `vanChuyenNguoiXacNhan`, `vanChuyenNhanNgay`, `vanChuyenGiaoNgay`, `vanChuyenHoanThanhNgay`, `vanChuyenGhiChu` | `VARCHAR(40)` / `VARCHAR` / `TIMESTAMP` / `TEXT` | | Dấu vết 3 bước cầu nối ĐVVC (`shipping_frontend`): `CHO_LAY_HANG` → `DA_NHAN_TU_KHO` → `DANG_GIAO` → `DA_GIAO_THANH_CONG` |
 | `ngay_hoan_thanh`, `nguoi_nhan_hang` | `ngayHoanThanh`, `nguoiNhanHang` | `TIMESTAMP` / `VARCHAR` | | Chủ shop xác nhận đã nhận vào kho shop (bước 7) |
 | `ly_do_tu_choi`, `nguoi_tu_choi`, `ngay_tu_choi` | `lyDoTuChoi`, `nguoiTuChoi`, `ngayTuChoi` | `TEXT` / `VARCHAR` / `TIMESTAMP` | | Dấu vết từ chối hoặc rút yêu cầu |
 
@@ -512,7 +514,7 @@ flowchart LR
 | `hop_dong_id` | `hopDong` | `BIGINT` | `FK -> hop_dong_cung_ung.id, NOT NULL` | Hợp đồng cha |
 | `san_pham_id` | `sanPham` | `BIGINT` | `FK -> san_pham.id, NOT NULL` | Sản phẩm đặt cung ứng |
 | `so_luong` | `soLuong` | `INTEGER` | `NOT NULL` | Số lượng đặt |
-| `don_gia_si` | `donGiaSi` | `DECIMAL(38,2)` (`BigDecimal`) | `NOT NULL` | Giá sỉ (`gia_nhap` hoặc 90% `gia_ban`) |
+| `don_gia_si` | `donGiaSi` | `DECIMAL(38,2)` (`BigDecimal`) | `NOT NULL` | Giá sỉ (`gia_nhap` + biên cung ứng động `1%–5%`, hoặc 90% `gia_ban` nếu chưa có giá nhập) |
 | `thanh_tien` | `thanhTien` | `DECIMAL(38,2)` (`BigDecimal`) | `NOT NULL` | `don_gia_si * so_luong` |
 
 ---
@@ -556,7 +558,8 @@ flowchart LR
 | `phuong_thuc_thanh_toan` | `phuongThucThanhToan` | `VARCHAR(255)` | | `CTUT_PAY`, `WALLET`, `MOMO`, `CRYPTO`, `COD` |
 | `trang_thai_don_hang` | `trangThaiDonHang` | `VARCHAR(255)` | | `PENDING`, `CONFIRMED`, `COMPLETED`, `CANCELLED`, `CANCELLED_PAYMENT_FAILED` |
 | `trang_thai_thanh_toan` | `trangThaiThanhToan` | `VARCHAR(255)` | | `UNPAID`, `PAID`, `CHỜ XÁC MINH`, `CHỜ HOÀN TIỀN`, `REFUNDED` |
-| `trang_thai_giao_hang` | `trangThaiGiaoHang` | `VARCHAR(255)` | | `WAITING`, `PACKING`, `DELIVERING`, `DELIVERED`, `RETURNED` |
+| `trang_thai_giao_hang` | `trangThaiGiaoHang` | `VARCHAR(255)` | | `WAITING`, `PACKING`, `PICKED_UP`, `DELIVERING`, `DELIVERED`, `RETURNED` |
+| `van_chuyen_nguoi_xac_nhan`, `van_chuyen_nhan_ngay`, `van_chuyen_giao_ngay`, `van_chuyen_giao_thanh_cong_ngay` | `vanChuyenNguoiXacNhan`, `vanChuyenNhanNgay`, `vanChuyenGiaoNgay`, `vanChuyenGiaoThanhCongNgay` | `VARCHAR(120)` / `TIMESTAMP` | | Dấu vết 3 bước xác nhận của ĐVVC trên `shipping_frontend` |
 | `created_at`, `updated_at` | `createdAt`, `updatedAt` | `TIMESTAMP` | | Kế thừa `BaseEntity` |
 
 #### 20. Bảng `chi_tiet_don_hang` (Entity: `OrderDetail extends BaseEntity`)

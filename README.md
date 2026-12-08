@@ -3,7 +3,7 @@
 Đồ án 3 — Mã đề tài **DA-TMDT-04**: Xây dựng hệ thống WMS và E-commerce đa gian hàng.
 
 - **Backend:** 7 module Spring Boot 4 (Java 21) theo kiến trúc microservices: API Gateway, Eureka, identity, wms-core, order, payment, interaction.
-- **Frontend:** 3 ứng dụng React + Vite: Sàn TMĐT & Kênh Người Bán, Quản trị, Kho vận WMS.
+- **Frontend:** 4 ứng dụng React + Vite: Sàn TMĐT & Kênh Người Bán (`:5173`), Quản trị (`:5174`), Kho vận WMS (`:5175`), và Cầu nối Đơn vị vận chuyển (`:5176`).
 - **CSDL:** PostgreSQL, mỗi service một database riêng.
 
 Toàn bộ logic nghiệp vụ, phân quyền, luồng trạng thái và danh mục API được mô tả trong **[LOGIC_HE_THONG_DO_AN_3.md](LOGIC_HE_THONG_DO_AN_3.md)**, tài liệu tích hợp kiến trúc & CSDL tại **[TAI_LIEU_TICH_HOP_KIEN_TRUC_CSDL_HE_THONG.md](TAI_LIEU_TICH_HOP_KIEN_TRUC_CSDL_HE_THONG.md)** và chi tiết kiến trúc chuyển tiền / VietQR Webhook tại **[LOGIC_CHUYEN_TIEN_VIETQR_WEBHOOK.md](LOGIC_CHUYEN_TIEN_VIETQR_WEBHOOK.md)**.
@@ -24,6 +24,7 @@ docker compose up -d --build  # lần đầu mất vài phút để build
 | Sàn TMĐT & Kênh Người Bán | http://localhost:5173 (Kênh người bán: `/seller/login`) |
 | Quản trị (Admin) | http://localhost:5174 |
 | Kho vận (WMS) | http://localhost:5175 |
+| Đơn vị vận chuyển (Shipping) | http://localhost:5176 (`shipping_frontend`) |
 | API Gateway | http://localhost:8080 |
 | Eureka Dashboard | http://localhost:8761 |
 | PostgreSQL (xem dữ liệu) | `localhost:5433`, user/pass trong `.env` |
@@ -64,15 +65,16 @@ Yêu cầu: JDK 21, Node.js ≥ 20.19, PostgreSQL đang chạy ở `localhost:54
 
 > ⚠️ Gateway và **cả 5 service phải dùng cùng `INTERNAL_SECRET` và `JWT_SECRET`** (mặc định đã giống nhau). Khi đổi khóa, phải khởi động lại tất cả.
 
-**Frontend:** mỗi app một terminal (hoặc chạy nhanh `start-frontends.bat` trên Windows):
+**Frontend:** mỗi app một terminal (hoặc chạy nhanh `start-frontends.bat` / `start-all.bat` trên Windows):
 
 ```bash
 cd ecommerce-frontend && npm install && npm run dev   # :5173
 cd admin-frontend     && npm install && npm run dev   # :5174
 cd wms-frontend       && npm install && npm run dev   # :5175
+cd shipping_frontend  && npm install && npm run dev   # :5176
 ```
 
-Địa chỉ Gateway mà frontend gọi tới được cấu hình bằng `VITE_API_GATEWAY_URL` trong file `.env` của từng app.
+Địa chỉ Gateway mà frontend gọi tới được cấu hình bằng `VITE_API_GATEWAY_URL` trong file `.env` của từng app, kết hợp hàm `resolveGatewayUrl()` tự động chuyển sang `http://<hostname>:8080` khi truy cập qua mạng LAN.
 
 ---
 
@@ -80,14 +82,14 @@ cd wms-frontend       && npm install && npm run dev   # :5175
 
 Mặc định hệ thống **không tạo dữ liệu mẫu**:
 - Khi chưa có quản trị viên nào, identity-service tạo 1 tài khoản `admin` với mật khẩu lấy từ `ADMIN_DEFAULT_PASSWORD` (mặc định `admin`, hãy đổi ngay).
-- Từ tài khoản admin, tạo nhân sự kho (Thủ kho `THUKHO`, Nhân viên kho `NVKHO`) tại trang Admin → *Quản lý người dùng* → *Thêm nhân sự*.
+- Từ tài khoản admin, tạo nhân sự nội bộ (Thủ kho `THUKHO`, Nhân viên kho `NVKHO`, Đơn vị vận chuyển `SHIPPER`) tại trang Admin → *Quản lý người dùng* → *Thêm nhân sự*.
 - Khách hàng tự đăng ký tại Sàn (`/register`); chủ shop dùng nút **"Vào Kênh Người Bán"** để nâng cấp tài khoản.
 
 Muốn có dữ liệu demo nhanh, đặt biến môi trường trước khi khởi động:
 
 | Biến | Tạo ra |
 |---|---|
-| `SEED_DEMO_USERS=true` | `thukho`, `nvkho`, `seller_minhquan`, `shop_apple`, `baomap05`, `hungbakkka`, `khachhang` (mật khẩu `DEMO_USER_PASSWORD`, mặc định `123456`) |
+| `SEED_DEMO_USERS=true` | `thukho`, `nvkho`, `shipper`, `seller_minhquan`, `shop_apple`, `baomap05`, `hungbakkka`, `khachhang` (mật khẩu `DEMO_USER_PASSWORD`, mặc định `123456`) |
 | `SEED_DEMO_VOUCHERS=true` | Voucher sàn `CTUT50K`, `CTUTNEW50`, `FREESHIP`, `TECHPRO10` và voucher shop `SHOP1OFF10`, `SHOP2OFF10`, `SHOP3OFF10`… |
 
 **Mã PIN ký hợp đồng cung ứng:** `CONTRACT_SIGN_PIN` (mặc định `123456`).
@@ -138,10 +140,12 @@ Do-An-3/
 │   └── Dockerfile               # Dockerfile dùng chung cho các service
 ├── ecommerce-frontend/          # Sàn TMĐT + Kênh Người Bán (/seller)
 ├── admin-frontend/              # Trang quản trị
-├── wms-frontend/                # Trang kho vận
+├── wms-frontend/                # Trang kho vận (:5175)
+├── shipping_frontend/           # Cổng Đơn vị vận chuyển — cầu nối 3 bước WMS ↔ E-Commerce (:5176)
 ├── docker/                      # Dockerfile frontend, script khởi tạo PostgreSQL
 ├── docker-compose.yml
-├── start-frontends.bat          # Khởi động nhanh 3 Frontend (Windows)
+├── start-all.bat                # Khởi động đồng bộ toàn bộ 7 Backend + 4 Frontend (Windows)
+├── start-frontends.bat          # Khởi động nhanh 4 Frontend (Windows)
 ├── .env.example                 # Mẫu biến môi trường (sao chép thành .env)
 ├── LOGIC_HE_THONG_DO_AN_3.md    # Tài liệu logic hệ thống
 ├── LOGIC_CHUYEN_TIEN_VIETQR_WEBHOOK.md        # Logic chuyển tiền, Ví CTUT Pay & VietQR Webhook
@@ -157,7 +161,7 @@ Do-An-3/
 | Gọi API trả **403 "Vui lòng truy cập qua API Gateway!"** | Đang gọi thẳng cổng service (8081–8085) hoặc `INTERNAL_SECRET` giữa Gateway và service không khớp. Luôn gọi qua `:8080`. |
 | Gọi API trả **401** dù đã đăng nhập | Token hết hạn (24 giờ) hoặc `JWT_SECRET` của Gateway và identity-service khác nhau. Đăng nhập lại. |
 | Gateway trả **503** | Service chưa đăng ký xong với Eureka, chờ 30–60 giây. |
-| Lỗi **CORS** khi demo qua mạng LAN | Gateway chỉ cho phép origin `localhost`/`127.0.0.1` cổng 5173–5176 & 3000–3001. Thêm IP máy demo vào `globalcors.allowedOrigins` trong `api-gateway/src/main/resources/application.yaml`. |
+| Lỗi **CORS** khi demo qua mạng LAN | `api-gateway/src/main/resources/application.yaml` đã mở `globalcors.allowedOriginPatterns` cho `http://localhost:*`, `http://127.0.0.1:*`, `http://192.168.*:*`, `http://10.*:*`, `http://172.*:*` và `https://*.ngrok-free.{dev,app}`. Nếu vẫn gặp lỗi, kiểm tra lại firewall hoặc khởi động lại Gateway. |
 | Đơn MoMo/Crypto tự chuyển **CANCELLED_PAYMENT_FAILED** | Quá hạn thanh toán (mặc định 30 phút). Tăng `ORDER_PAYMENT_TIMEOUT_MINUTES` khi demo. |
 | Chủ shop không **xác nhận** được đơn MoMo | Đơn thanh toán online phải được thanh toán trước. Demo bằng COD hoặc để Admin xác nhận thanh toán. |
 | Chủ shop không chuyển đơn sang **Đang giao / Hoàn thành** | Ràng buộc đồng bộ vận hành yêu cầu Thủ kho trên WMS phải duyệt và xác nhận xuất kho (`HOÀN THÀNH`) cho đơn hàng trước. |

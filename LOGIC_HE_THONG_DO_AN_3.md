@@ -80,14 +80,14 @@
 ## 2. KIẾN TRÚC TỔNG THỂ HỆ THỐNG
 
 ```
- ┌───────────────────────────────────────────────────────────────────────────────────────┐
- │                                TẦNG GIAO DIỆN (FRONTEND)                              │
- ├──────────────────────────────┬──────────────────────────────┬─────────────────────────┤
- │ ecommerce-frontend  :5173    │ admin-frontend  :5174        │ wms-frontend  :5175     │
- │ • Sàn mua sắm, giỏ, checkout │ • Quản lý người dùng & khóa  │ • Tồn kho, phiếu nhập/  │
- │ • Kênh Người Bán (/seller)   │ • Duyệt hợp đồng cung ứng    │   xuất, thẻ kho, HĐ B2B │
- │ • Hợp đồng cung ứng (shop)   │ • Tài chính B2B & GMV Shop   │ • Thủ kho duyệt/NV xuất │
- └──────────────────────────────┴──────────────┬───────────────┴─────────────────────────┘
+ ┌─────────────────────────────────────────────────────────────────────────────────────────────────────┐
+ │                                   TẦNG GIAO DIỆN (4 FRONTEND)                                       │
+ ├────────────────────────┬──────────────────────┬───────────────────────┬─────────────────────────────┤
+ │ ecommerce-frontend:5173│ admin-frontend :5174 │ wms-frontend  :5175   │ shipping_frontend  :5176    │
+ │ • Sàn mua sắm, checkout│ • Quản lý user & khóa│ • Tồn kho, nhập/xuất  │ • Cầu nối ĐVVC (SHIPPER)    │
+ │ • Kênh Người Bán       │ • Hợp đồng, Ví, Crypt│ • Thẻ kho, HĐ B2B     │ • 3 bước minh bạch B2B/Shop │
+ │ • Hợp đồng cung ứng    │ • Tài chính B2B/GMV  │ • /actual-exports     │ • Xác nhận lấy/Giao/Hoàn tất│
+ └────────────────────────┴──────────────────────┴───────────┬───────────┴─────────────────────────────┘
                                                │ HTTP REST + JWT Bearer
                                                ▼
  ┌───────────────────────────────────────────────────────────────────────────────────────┐
@@ -131,16 +131,17 @@
 
 ### 3.1. Ma trận phân quyền
 
-| Nhóm | Mã vai trò | Sàn TMĐT (:5173) | Kênh Người Bán (/seller) | WMS (:5175) | Admin (:5174) | Quyền nghiệp vụ chính |
-|---|---|:---:|:---:|:---:|:---:|---|
-| Quản trị viên | `ADMIN` | ✅ | ✅ (xem mọi gian hàng) | ✅ | ✅ | Toàn quyền tất cả phân hệ; quản trị người dùng, khóa/duyệt tài khoản; tài chính (tách B2B & GMV), báo cáo chiến lược (xuất PDF); duyệt nạp ví CTUT Pay & đối soát Crypto |
-| Thủ kho | `WAREHOUSE_MANAGER`, `THUKHO` | ❌ | ❌ | ✅ | ❌ | Toàn quyền **trong phạm vi kho**: danh mục, NCC, phiếu nhập/xuất, duyệt yêu cầu cung ứng xuống cho NV (`THU_KHO_DA_DUYET`) và có thể trực tiếp xuất kho cung ứng/phiếu xuất; vẫn bị chặn khỏi nghiệp vụ Admin/Tài chính/Shop/Mua hàng |
-| Nhân viên kho | `WAREHOUSE_STAFF`, `NVKHO` | ❌ | ❌ | ✅ | ❌ | Thao tác kho; kiểm đếm & xác nhận xuất kho thực tế (`/actual-exports`) đối với cả phiếu xuất `CHỜ XUẤT KHO` và đơn cung ứng `THU_KHO_DA_DUYET` |
-| Chủ cửa hàng | `STORE_OWNER`, `SELLER` | ✅ Mua hàng | ✅ Chỉ gian hàng của mình | ❌ | ❌ | Lập & ký hợp đồng, xác nhận nhận hàng, định giá, đăng bán (nhiều ảnh/mô tả), xử lý đơn của shop (`DELIVERING`/`COMPLETED` sau khi WMS đã xuất kho `HOÀN THÀNH`), tạo voucher shop |
-| Khách hàng | `CUSTOMER` | ✅ | ⚡ Fast-Switch (nâng cấp thành chủ shop) | ❌ | ❌ | Bắt buộc đăng nhập để thêm giỏ & đặt hàng; quản lý hồ sơ/sổ địa chỉ (`/profile`, `/profile/edit`), Ví CTUT Pay (nạp/chuyển/thanh toán), hủy đơn chưa giao, bình luận/đánh giá |
+| Nhóm | Mã vai trò | Sàn TMĐT (:5173) | Kênh Bán (/seller) | WMS (:5175) | Admin (:5174) | Shipping (:5176) | Quyền nghiệp vụ chính |
+|---|---|:---:|:---:|:---:|:---:|:---:|---|
+| Quản trị viên | `ADMIN` | ✅ | ✅ (mọi shop) | ✅ | ✅ | ✅ | Toàn quyền tất cả phân hệ; quản trị người dùng (`THUKHO`, `NVKHO`, `SHIPPER`); tài chính B2B & GMV; duyệt nạp ví & Crypto |
+| Thủ kho | `WAREHOUSE_MANAGER`, `THUKHO` | ❌ | ❌ | ✅ | ❌ | ❌ | Toàn quyền **trong phạm vi kho**: danh mục, NCC, phiếu nhập/xuất, duyệt lệnh xuất cung ứng xuống `/actual-exports` và hỗ trợ xuất kho |
+| Nhân viên kho | `WAREHOUSE_STAFF`, `NVKHO` | ❌ | ❌ | ✅ | ❌ | ❌ | Thao tác kho; kiểm đếm & xác nhận xuất kho thực tế (`/actual-exports`) cho phiếu `CHỜ XUẤT KHO` và đơn cung ứng `THU_KHO_DA_DUYET` |
+| Đơn vị vận chuyển | `SHIPPER`, `CARRIER`, `VAN_CHUYEN`, `DON_VI_VAN_CHUYEN` | ❌ | ❌ | ❌ | ❌ | ✅ | Cầu nối giao nhận minh bạch 3 bước (`CONFIRM_PICKUP` → `START_DELIVERY` → `CONFIRM_DELIVERED`) cho cả luồng B2B (`wms-core`) và đơn lẻ (`order-service`) |
+| Chủ cửa hàng | `STORE_OWNER`, `SELLER` | ✅ Mua hàng | ✅ Shop mình | ❌ | ❌ | ❌ | Lập & ký hợp đồng, xác nhận nhận hàng, định giá, đăng bán nhiều ảnh, xử lý đơn shop, tạo voucher shop |
+| Khách hàng | `CUSTOMER` | ✅ | ⚡ Fast-Switch | ❌ | ❌ | ❌ | Bắt buộc đăng nhập để thêm giỏ/đặt hàng; hồ sơ (`/profile`), Ví CTUT Pay, hủy đơn chưa giao, bình luận/đánh giá/chat |
 
 ### 3.2. Hai tầng kiểm soát quyền
-1. **Tại Gateway — "vai trò nào được gọi endpoint nào":** `AuthenticationFilter` chia endpoint thành các nhóm tường minh (chỉ Admin / kho / tài khoản cá nhân / người bán / mua sắm / hợp đồng cung ứng). Endpoint không thuộc nhóm nào bị **từ chối mặc định**.
+1. **Tại Gateway — "vai trò nào được gọi endpoint nào":** `AuthenticationFilter` chia endpoint thành các nhóm tường minh (chỉ Admin / kho / cầu nối vận chuyển `isCarrierEndpoint` / tài khoản cá nhân / người bán / mua sắm / hợp đồng cung ứng). Endpoint không thuộc nhóm nào bị **từ chối mặc định**. Riêng `GET /shippers` và `GET /supply-contracts/shipping` cho phép cả `isCarrierRole` và `isWarehouseRole`.
 2. **Tại từng service — "dữ liệu này có phải của bạn không":** đọc người dùng hiện tại từ header do Gateway gắn (`CurrentUser`), kiểm tra quyền sở hữu:
    - Hồ sơ, đổi mật khẩu: chính chủ hoặc Admin; đổi mật khẩu phải nhập đúng mật khẩu cũ (trừ Admin đặt lại).
    - Đơn hàng: người mua, chủ gian hàng của đơn, hoặc Admin.
@@ -316,10 +317,10 @@ stateDiagram-v2
     CONFIRMED --> COMPLETED: Shop xác nhận giao thành công (đã bàn giao vận chuyển)
 ```
 
-Trạng thái giao hàng (`trang_thai_giao_hang`), chỉ cập nhật khi đơn đã `CONFIRMED`:
+Trạng thái giao hàng (`trang_thai_giao_hang`), chỉ cập nhật khi đơn đã `CONFIRMED` (và đã `PAID` nếu là thanh toán trực tuyến):
 ```
-WAITING ──> PACKING ──> DELIVERING ──> DELIVERED
-   └────────────────────┘        └──> RETURNED
+WAITING ──> PACKING ──> PICKED_UP ──> DELIVERING ──> DELIVERED
+   └────────────────────┘                   └──> RETURNED
 ```
 - Khi chuyển sang `DELIVERING`: sinh **mã vận đơn** `ma_van_don` (tiền tố GHTK / GHN / VTP / CTUT + 10 chữ số).
 - **Ràng buộc đồng bộ vận hành (`order-service` ↔ `wms-core-service`):** Chủ shop chỉ được phép chuyển đơn sang `DELIVERING` (`PUT /orders/{id}/shipping-status`) và `COMPLETED` (`PUT /orders/{id}/status`) **sau khi** Thủ kho đã xác nhận duyệt và xuất kho thực tế (`HOÀN THÀNH`) trên phân hệ WMS (`GET /export-notes/by-order/{maDonHang}/sync-status` trả `shipped = true`).
@@ -330,8 +331,10 @@ WAITING ──> PACKING ──> DELIVERING ──> DELIVERED
 - Khách tự hủy đơn **đã thanh toán** bị chặn (phải liên hệ shop). Shop/Admin hủy đơn đã thanh toán → thanh toán chuyển `CHỜ HOÀN TIỀN`.
 - Khi hủy: gọi WMS hủy phiếu xuất của đơn (`PUT /export-notes/by-order/{maDonHang}/cancel`) để **nhả tồn khả dụng**, rồi hoàn lượt voucher. Nếu hàng đã xuất kho thực tế hoặc WMS không phản hồi → **không hủy đơn** (đảm bảo nhất quán).
 
-### 8.3. Đơn vị vận chuyển
-Chủ shop chọn GHTK / GHN / Viettel Post khi bàn giao (`PUT /orders/{id}/shipping-status`).
+### 8.3. Cầu nối Đơn vị vận chuyển minh bạch 3 bước (`shipping_frontend` :5176)
+- Dành cho vai trò `SHIPPER` / `CARRIER` / `VAN_CHUYEN` và `ADMIN`, điều phối thống nhất **cả 2 luồng** giao nhận:
+  1. **Luồng WMS B2B (Kho Tổng → Gian Hàng):** Sau bước 6 (`dispatch`, khởi tạo `van_chuyen_trang_thai = CHO_LAY_HANG`), ĐVVC gọi `PUT /supply-contracts/{id}/carrier-status` theo 3 bước: `CONFIRM_PICKUP` (`DA_NHAN_TU_KHO`) → `START_DELIVERY` (`DANG_GIAO`) → `CONFIRM_DELIVERED` (`DA_GIAO_THANH_CONG`), lưu dấu vết `van_chuyen_nguoi_xac_nhan` và 3 mốc thời gian; đồng bộ hiển thị lên `wms-frontend` và `SellerContractDetail`.
+  2. **Luồng E-Commerce bán lẻ (Gian Hàng → Khách Hàng):** Chỉ hiển thị đơn `CONFIRMED`/`COMPLETED` đã thanh toán (nếu online) hoặc COD qua `GET /orders/shipping`. ĐVVC gọi `PUT /orders/{id}/carrier-status` theo đúng 3 bước tuần tự: `CONFIRM_PICKUP` (đồng bộ xuất kho `dispatchExportForOrder` → `PICKED_UP`) → `START_DELIVERY` (bắt buộc từ `PICKED_UP` → `DELIVERING`) → `CONFIRM_DELIVERED` (`DELIVERED` + `COMPLETED`, tự chốt COD sang `PAID`), lưu `van_chuyen_nguoi_xac_nhan` và 3 mốc thời gian.
 
 ---
 
@@ -485,7 +488,9 @@ Tất cả gọi qua Gateway `:8080`. Các API của wms-core cũng gọi đư�
 | PUT | `/supply-contracts/{id}/sign` | Bước 3: Chủ shop ký số | Shop |
 | PUT | `/supply-contracts/{id}/approve-transfer` | Bước 4: Admin chuyển qua kho | Admin |
 | PUT | `/supply-contracts/{id}/warehouse-approve` | Bước 5: Thủ kho duyệt xuống cho NV lên đơn | Thủ kho / Admin |
-| `PUT` | `/supply-contracts/{id}/dispatch` | Bước 6: Kho Tổng lên đơn và xuất kho | Kho (`THUKHO`/`NVKHO`) / Admin |
+| `PUT` | `/supply-contracts/{id}/dispatch` | Bước 6: Kho Tổng lên đơn và xuất kho (`CHO_LAY_HANG`) | Kho (`THUKHO`/`NVKHO`) / Admin |
+| GET | `/supply-contracts/shipping` | Danh sách hợp đồng B2B chờ/đang vận chuyển | ĐVVC (`SHIPPER`) / Kho / Admin |
+| PUT | `/supply-contracts/{id}/carrier-status` | ĐVVC cập nhật 3 bước (`CONFIRM_PICKUP` / `START_DELIVERY` / `CONFIRM_DELIVERED`) | ĐVVC (`SHIPPER`) / Admin |
 | PUT | `/supply-contracts/{id}/complete` | Bước 7: Chủ shop nhận hàng vào kho shop | Shop |
 | PUT | `/supply-contracts/{id}/reject` | Từ chối / rút yêu cầu | Theo bước (mục 4.2) |
 | GET | `/wms/finance/summary`, `/chart`, `/transactions`, `/strategic-report` | Tài chính & báo cáo | Admin |
@@ -501,6 +506,8 @@ Tất cả gọi qua Gateway `:8080`. Các API của wms-core cũng gọi đư�
 | GET | `/orders/store/{cuaHangId}` | Đơn của gian hàng | Shop |
 | PUT | `/orders/{id}/status?status=` | `CONFIRMED` / `COMPLETED` / `CANCELLED` | Shop |
 | PUT | `/orders/{id}/shipping-status?shippingStatus=&donViVanChuyen=` | Tiến độ giao hàng | Shop |
+| GET | `/orders/shipping` | Danh sách đơn bán lẻ cho cổng `shipping_frontend` | ĐVVC (`SHIPPER`) / Admin |
+| PUT | `/orders/{id}/carrier-status?action=&donViVanChuyen=` | ĐVVC cập nhật 3 bước (`CONFIRM_PICKUP` / `START_DELIVERY` / `CONFIRM_DELIVERED`) | ĐVVC (`SHIPPER`) / Admin |
 | PUT | `/orders/{id}/cancel` | Hủy đơn | Người mua / Shop / Admin |
 | GET | `/orders` | Tất cả đơn | Admin |
 | PUT | `/orders/{maDonHang}/payment-status`, `/orders/checkout-session/{id}/payment-status` | Cập nhật thanh toán | Nội bộ / Admin |
@@ -567,7 +574,7 @@ Giá trị mặc định dùng cho môi trường phát triển; **khi triển k
 | `MOMO_*` | payment | Sandbox MoMo / `0971694448` | Thông tin cổng MoMo & tài khoản MoMo thụ hưởng |
 | `BANK_BIN`, `BANK_NAME`, `BANK_ACCOUNT_NUMBER`, `BANK_ACCOUNT_NAME` | payment | `970436`, `Vietcombank (VCB)`, `1040414143`, `TRUONG HOANG BAO` | Tài khoản ngân hàng nhận VietQR trực tiếp |
 | `BANK_WEBHOOK_SECRET` | payment | `ctut-bank-webhook-secret-change-me` | Khóa bí mật xác thực `POST /payments/bank-webhook` |
-| `VITE_API_GATEWAY_URL` | 3 frontend (`.env`) | `http://localhost:8080` | Địa chỉ Gateway |
+| `VITE_API_GATEWAY_URL` | 4 frontend (`.env`) | `http://localhost:8080` | Địa chỉ Gateway kết hợp `resolveGatewayUrl()` tự khớp LAN |
 
 ---
 
@@ -580,7 +587,7 @@ Dữ liệu demo có thể bật bằng biến môi trường:
 
 | Biến | Dữ liệu tạo ra |
 |---|---|
-| `SEED_DEMO_USERS=true` | `thukho` (WAREHOUSE_MANAGER), `nvkho` (WAREHOUSE_STAFF), `seller_minhquan`, `shop_apple` (STORE_OWNER), `baomap05`, `hungbakkka`, `khachhang` (CUSTOMER), mật khẩu `DEMO_USER_PASSWORD` |
+| `SEED_DEMO_USERS=true` | `thukho` (WAREHOUSE_MANAGER), `nvkho` (WAREHOUSE_STAFF), `shipper` (SHIPPER), `seller_minhquan`, `shop_apple` (STORE_OWNER), `baomap05`, `hungbakkka`, `khachhang` (CUSTOMER), mật khẩu `DEMO_USER_PASSWORD` |
 | `SEED_DEMO_VOUCHERS=true` | Voucher sàn `CTUT50K`, `CTUTNEW50`, `FREESHIP`, `TECHPRO10`; voucher shop 1 `SHOP1OFF10`, `FREESHIP1`; shop 2 `SHOP2OFF10`, `GAMING20K`; shop 3 `SHOP3OFF10`, `ROGSALE50` |
 
 ### 15.2. Kịch bản 1 — Cung ứng Kho Tổng → Shop
@@ -606,7 +613,7 @@ Những nội dung sau **chưa được triển khai ở backend hoặc đang �
 - **Redis Cache / RabbitMQ:** đã có cấu hình kết nối trong `application.yaml` nhưng chưa được sử dụng trong mã nguồn. Hướng mở rộng: cache danh sách sản phẩm Sàn; chuyển đồng bộ order ↔ WMS ↔ payment sang message queue thay cho gọi REST trực tiếp.
 - **Đối soát Crypto on-chain:** Ví CTUT Pay (`vi_dien_tu`, `giao_dich_vi`) và thanh toán VietQR (`BANK_QR` / `VIETQR`) đã hỗ trợ tự động cộng ví / xác nhận đơn hàng qua Webhook ngân hàng (`POST /payments/bank-webhook` tương thích SePay, Casso V2 và MacroDroid qua Ngrok) hoặc `MOMO` IPN (kèm phương án Admin đối soát dự phòng tại `/payments`); riêng giao dịch **Crypto** vẫn do Admin đối soát xác nhận thủ công trên explorer (chưa kết nối trực tiếp node RPC blockchain).
 - **Điểm uy tín shop (Shop Rating):** đã có API lấy đánh giá theo shop, chưa có chỉ số tổng hợp ở backend.
-- **Tra cứu hành trình vận đơn:** đã sinh mã vận đơn, chưa tích hợp API của GHTK/GHN/Viettel Post.
+- **Tra cứu hành trình vận đơn bên thứ ba:** đã có cổng điều phối vận chuyển nội bộ `shipping_frontend` (`:5176`) với 3 bước minh bạch và sinh mã vận đơn tự động, nhưng chưa tích hợp API mở của hãng ngoài (GHTK/GHN/Viettel Post).
 - **Ký số hợp đồng:** dùng mã PIN cấu hình chung (bản demo); hướng mở rộng là OTP/chữ ký số theo từng người dùng.
 - **Hoàn tiền:** hệ thống đánh dấu `CHỜ HOÀN TIỀN`, việc hoàn tiền thực hiện thủ công (hoặc cộng hoàn lại vào `vi_dien_tu` ở bước mở rộng tiếp theo).
 

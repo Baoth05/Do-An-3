@@ -50,6 +50,9 @@ public class CryptoPaymentService {
             throw new IllegalArgumentException("Thiếu mã phiên thanh toán!");
         }
 
+        if (request.getSoTien() == null || request.getSoTien().signum() <= 0) {
+            throw new IllegalArgumentException("Số tiền thanh toán Crypto phải lớn hơn 0!");
+        }
         // Phiên checkout phải tồn tại và thuộc về người đang thanh toán
         List<OrderClient.OrderSummary> orders = orderClient.findOrders(null, request.getMaGiaoDichGoc());
         if (orders.isEmpty()) {
@@ -59,6 +62,9 @@ public class CryptoPaymentService {
         for (OrderClient.OrderSummary o : orders) {
             if (o.getTrangThaiDonHang() != null && o.getTrangThaiDonHang().toUpperCase().startsWith("CANCELLED")) {
                 throw new IllegalArgumentException("Đơn hàng " + o.getMaDonHang() + " đã bị hủy (quá hạn thanh toán), không thể thanh toán!");
+            }
+            if ("PAID".equalsIgnoreCase(o.getTrangThaiThanhToan()) || "ĐÃ THANH TOÁN".equalsIgnoreCase(o.getTrangThaiThanhToan())) {
+                throw new IllegalArgumentException("Đơn hàng " + o.getMaDonHang() + " đã được thanh toán trước đó!");
             }
         }
 
@@ -90,6 +96,9 @@ public class CryptoPaymentService {
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy giao dịch Crypto ID = " + id));
         if ("SUCCESS".equalsIgnoreCase(tx.getTrangThaiGiaoDich())) {
             return tx;
+        }
+        if (!PENDING_VERIFICATION.equalsIgnoreCase(tx.getTrangThaiGiaoDich())) {
+            throw new IllegalArgumentException("Chỉ có thể xác nhận giao dịch đang ở trạng thái chờ đối soát (" + PENDING_VERIFICATION + ")!");
         }
         tx.setTrangThaiGiaoDich("SUCCESS");
         tx.setNgayCapNhat(LocalDateTime.now());

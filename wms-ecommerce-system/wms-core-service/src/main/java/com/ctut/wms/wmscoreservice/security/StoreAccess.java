@@ -18,13 +18,8 @@ public final class StoreAccess {
         }
         Long me = CurrentUser.id();
         if (CurrentUser.isSeller() && store != null) {
-            if (store.getQuanLyId() == null) {
-                if (me != null) {
-                    store.setQuanLyId(me);
-                }
-                return;
-            }
-            if (me != null && me.equals(store.getQuanLyId())) {
+            if ("KHO_CUA_HANG".equalsIgnoreCase(store.getLoaiHinh())
+                    && me != null && me.equals(store.getQuanLyId())) {
                 return;
             }
         }

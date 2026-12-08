@@ -25,6 +25,7 @@ flowchart LR
     Seller(["Chủ cửa hàng\n(STORE_OWNER)"])
     Staff(["Nhân viên kho\n(NVKHO / WAREHOUSE_STAFF)"])
     Manager(["Thủ kho\n(THUKHO / WAREHOUSE_MANAGER)"])
+    Shipper(["Đơn vị vận chuyển\n(SHIPPER / CARRIER)"])
     Admin(["Quản trị viên\n(ADMIN)"])
     Sys(["Hệ thống tự động\n(Bank Webhook / MoMo IPN / Scheduler)"])
 
@@ -34,7 +35,7 @@ flowchart LR
             UC02(["UC-02 Xem & Cập nhật hồ sơ / Sổ địa chỉ"])
             UC03(["UC-03 Đổi mật khẩu"])
             UC04(["UC-04 Fast-Switch nâng cấp Chủ shop"])
-            UC05(["UC-05 Quản trị tài khoản & Nhân sự kho"])
+            UC05(["UC-05 Quản trị tài khoản & Nhân sự (Kho / ĐVVC)"])
         end
 
         subgraph UC_SHOP["2. Sàn TMĐT & Đơn hàng"]
@@ -77,13 +78,18 @@ flowchart LR
             UC30(["UC-30 Đánh giá sao xác minh đã mua hàng"])
             UC31(["UC-31 Chat 2 chiều Khách hàng & Chủ cửa hàng"])
         end
+
+        subgraph UC_SHIP["7. Cầu nối Đơn vị vận chuyển (shipping_frontend :5176)"]
+            UC32(["UC-32 Xác nhận lấy hàng, Giao hàng & Giao thành công (B2B & E-Commerce)"])
+        end
     end
 
     Customer --> UC01 & UC02 & UC03 & UC04 & UC06 & UC07 & UC08 & UC09 & UC11 & UC12 & UC13 & UC14 & UC29 & UC30 & UC31
     Seller --> UC01 & UC02 & UC03 & UC06 & UC07 & UC08 & UC09 & UC11 & UC12 & UC13 & UC14 & UC17 & UC18 & UC19 & UC20 & UC21 & UC22 & UC29 & UC30 & UC31
     Staff --> UC01 & UC02 & UC03 & UC23 & UC24 & UC26 & UC27
     Manager --> UC01 & UC02 & UC03 & UC23 & UC24 & UC25 & UC26 & UC27
-    Admin --> UC01 & UC05 & UC16 & UC18 & UC21 & UC23 & UC25 & UC28
+    Shipper --> UC01 & UC32
+    Admin --> UC01 & UC05 & UC16 & UC18 & UC21 & UC23 & UC25 & UC28 & UC32
     Sys --> UC10 & UC15
 ```
 

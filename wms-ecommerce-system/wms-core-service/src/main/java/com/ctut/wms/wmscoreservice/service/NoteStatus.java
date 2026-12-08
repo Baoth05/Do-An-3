@@ -17,8 +17,14 @@ public final class NoteStatus {
     public static final String XUAT_HOAN_THANH = "HOÀN THÀNH";
     public static final String XUAT_DA_HUY = "ĐÃ HỦY";
 
-    private static final Set<String> XUAT_PENDING = Set.of("CHỜ DUYỆT", "CHO_DUYET", "CHỜ GOM HÀNG");
+    private static final Set<String> XUAT_PENDING = Set.of("CHỜ DUYỆT", "CHO_DUYET", "CHỜ GOM HÀNG", "PENDING");
+    private static final Set<String> XUAT_APPROVED = Set.of("CHỜ XUẤT KHO", "CHO_XUAT_KHO");
     private static final Set<String> XUAT_CANCEL = Set.of("TỪ CHỐI", "TU_CHOI", "ĐÃ HỦY", "DA_HUY", "HỦY", "HUY", "CANCELLED");
+    private static final Set<String> XUAT_SHIPPED = Set.of(
+            "HOÀN THÀNH", "HOAN_THANH", "COMPLETED",
+            "ĐÃ XUẤT KHO", "DA_XUAT_KHO", "ĐANG GIAO", "DANG_GIAO", "DANG_GIAO_HANG",
+            "DELIVERING", "ĐÃ GIAO", "DA_GIAO", "DELIVERED"
+    );
 
     public static String norm(String s) {
         return s == null ? "" : s.trim().toUpperCase(Locale.ROOT);
@@ -29,7 +35,7 @@ public final class NoteStatus {
     }
 
     public static boolean isExportApproved(String s) {
-        return XUAT_CHO_XUAT_KHO.equals(norm(s));
+        return XUAT_APPROVED.contains(norm(s));
     }
 
     public static boolean isExportCancelled(String s) {
@@ -38,7 +44,7 @@ public final class NoteStatus {
 
     /** Hàng đã thực sự rời kho (HOÀN THÀNH hoặc các trạng thái giao vận phía sau). */
     public static boolean isExportShipped(String s) {
-        return !isExportPending(s) && !isExportApproved(s) && !isExportCancelled(s);
+        return XUAT_SHIPPED.contains(norm(s));
     }
 
     // ===================== PHIẾU NHẬP =====================

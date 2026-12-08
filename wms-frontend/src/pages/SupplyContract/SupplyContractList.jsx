@@ -10,8 +10,8 @@ import './SupplyContractList.css';
 const SupplyContractList = () => {
   const { user } = useContext(AuthContext);
   const userRole = (user?.role || '').toUpperCase();
-  const canWarehouseManagerApprove = ['ADMIN', 'WAREHOUSE_MANAGER', 'THUKHO', 'MANAGER'].includes(userRole);
-  const canWarehouseStaffDispatch = ['ADMIN', 'WAREHOUSE_MANAGER', 'THUKHO', 'MANAGER', 'WAREHOUSE_STAFF', 'NVKHO', 'STAFF'].includes(userRole);
+  const canWarehouseManagerApprove = ['ADMIN', 'WAREHOUSE_MANAGER', 'THUKHO'].includes(userRole);
+  const canWarehouseStaffDispatch = ['ADMIN', 'WAREHOUSE_MANAGER', 'THUKHO', 'WAREHOUSE_STAFF', 'NVKHO'].includes(userRole);
 
   const [contracts, setContracts] = useState([]);
   const [filterTab, setFilterTab] = useState('ALL');
