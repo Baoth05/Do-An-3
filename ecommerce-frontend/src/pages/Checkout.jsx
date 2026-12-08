@@ -31,6 +31,7 @@ import {
   FiPlus,
   FiClock,
   FiShoppingBag,
+  FiShoppingCart,
   FiTag,
   FiArrowLeft,
   FiZap,
@@ -1053,16 +1054,23 @@ const Checkout = () => {
               </div>
 
               {/* Nút Xác Nhận Đặt Hàng */}
-              <button type="submit" className="btn-submit-order" disabled={isSubmitting}>
+              <button
+                type="submit"
+                className="btn-submit-order"
+                disabled={isSubmitting}
+              >
                 {isSubmitting ? (
                   <>
                     <FiRefreshCw className="spin-icon" />
-                    <span>Đang Xử Lý Tách Đơn...</span>
+                    <span>Đang xử lý đơn hàng...</span>
                   </>
                 ) : (
                   <>
-                    <FiLock />
-                    <span>Đặt Hàng Ngay • {Number(finalTotal).toLocaleString('vi-VN')} đ</span>
+                    {/* Đổi từ <FiLock /> sang <FiShoppingCart /> (hoặc <FiShoppingBag /> / <FiCreditCard />) */}
+                    <FiShoppingCart className="btn-order-icon" />
+                    <span>
+                      Xác Nhận Đặt Hàng 
+                    </span>
                   </>
                 )}
               </button>

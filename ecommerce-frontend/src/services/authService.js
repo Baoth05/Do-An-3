@@ -438,3 +438,5 @@ export const authService = {
     return { customer, store: finalStore };
   },
 };
+// Thêm dòng này ở cuối file authService.js để hỗ trợ cả 2 kiểu import
+export default authService;

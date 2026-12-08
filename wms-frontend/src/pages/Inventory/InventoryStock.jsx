@@ -5,20 +5,27 @@
  * Chức năng: 
  *   - Giám sát số lượng tồn thực tế, khả dụng đặt hàng và cảnh báo cạn kho.
  *   - Tìm kiếm theo SKU/Tên/Kho, lọc trạng thái hàng hóa và định mức an toàn.
+ *   - Phân trang hiển thị cố định 10 sản phẩm / trang.
  *   - Nhập thêm số lượng tồn kho nhanh chóng.
  *   - Xem chi tiết biến động lịch sử thẻ kho (Stock Card).
  * ==============================================================================
  */
 import { useState, useEffect, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom'; // <-- Thêm dòng này
+import { useNavigate } from 'react-router-dom';
 import { 
   FiSearch, FiRefreshCw, FiPlus, FiBox, FiCheckCircle, 
-  FiMapPin, FiLayers, FiAlertTriangle, FiList, FiX, FiCheck, FiArrowDownRight, FiArrowUpRight
+  FiMapPin, FiLayers, FiAlertTriangle, FiList, FiX, FiCheck, 
+  FiArrowDownRight, FiArrowUpRight,
+  FiChevronLeft, FiChevronRight // [PHÂN TRANG] Thêm icon mũi tên trái/phải cho nút chuyển trang
 } from 'react-icons/fi';
 import { wmsCoreService } from '../../services/wmsCoreService';
 import { productService } from '../../services/productService';
 import Modal from '../../components/Common/Modal';
 import './InventoryStock.css';
+
+// [PHÂN TRANG] Biến cấu hình số lượng sản phẩm hiển thị trên mỗi trang.
+// Bạn có thể đổi số 10 thành 15, 20... tùy nhu cầu sau này.
+const ITEMS_PER_PAGE = 10;
 
 const InventoryStock = () => {
   const navigate = useNavigate();
@@ -30,6 +37,9 @@ const InventoryStock = () => {
   const [selectedWarehouse, setSelectedWarehouse] = useState('ALL');
   const [isLoading, setIsLoading] = useState(false);
   const [isBackendConnected, setIsBackendConnected] = useState(false);
+
+  // [PHÂN TRANG] State lưu số trang hiện tại (bắt đầu từ trang 1)
+  const [currentPage, setCurrentPage] = useState(1);
 
   // Modal States
   const [isAdjustModalOpen, setIsAdjustModalOpen] = useState(false);
@@ -137,6 +147,55 @@ const InventoryStock = () => {
     });
   }, [inventoryList, searchTerm, selectedWarehouse, filterStatus]);
 
+  // [PHÂN TRANG] Tự động quay về trang 1 mỗi khi người dùng thay đổi từ khóa hoặc bộ lọc
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, filterStatus, selectedWarehouse]);
+
+  // [PHÂN TRANG] Tính tổng số trang (ít nhất là 1 trang)
+  const totalPages = Math.max(1, Math.ceil(filteredItems.length / ITEMS_PER_PAGE));
+
+  // [PHÂN TRANG] Đảm bảo trang hiện tại không bao giờ vượt quá tổng số trang thực tế
+  const safeCurrentPage = Math.min(currentPage, totalPages);
+
+  // [PHÂN TRANG] Cắt lấy đúng 10 sản phẩm cho trang hiện tại
+  const paginatedItems = useMemo(() => {
+    const startIndex = (safeCurrentPage - 1) * ITEMS_PER_PAGE;
+    const endIndex = startIndex + ITEMS_PER_PAGE;
+    return filteredItems.slice(startIndex, endIndex);
+  }, [filteredItems, safeCurrentPage]);
+
+  // [PHÂN TRANG] Tính số thứ tự sản phẩm bắt đầu và kết thúc để hiển thị ở chân bảng (VD: 1 - 10)
+  const startItemIndex = filteredItems.length === 0 ? 0 : (safeCurrentPage - 1) * ITEMS_PER_PAGE + 1;
+  const endItemIndex = Math.min(safeCurrentPage * ITEMS_PER_PAGE, filteredItems.length);
+
+  // [PHÂN TRANG] Hàm tạo danh sách số trang hiển thị thông minh (có dấu '...' nếu quá nhiều trang)
+  const getPageNumbers = () => {
+    if (totalPages <= 5) {
+      return Array.from({ length: totalPages }, (_, i) => i + 1);
+    }
+
+    const pages = [1];
+    if (safeCurrentPage > 3) pages.push('...');
+
+    const start = Math.max(2, safeCurrentPage - 1);
+    const end = Math.min(totalPages - 1, safeCurrentPage + 1);
+    for (let i = start; i <= end; i++) {
+      pages.push(i);
+    }
+
+    if (safeCurrentPage < totalPages - 2) pages.push('...');
+    pages.push(totalPages);
+    return pages;
+  };
+
+  // [PHÂN TRANG] Hàm xử lý chuyển trang an toàn
+  const handlePageChange = (newPage) => {
+    if (newPage >= 1 && newPage <= totalPages) {
+      setCurrentPage(newPage);
+    }
+  };
+
   // Nếu đang chọn Kho Cửa Hàng khi điều chỉnh kiểm kê, chỉ cho phép chọn các mặt hàng đã từng nhập qua Hợp đồng B2B
   const selectedAdjustWarehouse = useMemo(
     () => warehouses.find(w => String(w.id) === String(formData.khoHangId)),
@@ -227,17 +286,15 @@ const InventoryStock = () => {
       alert('Không thể điều chỉnh tồn kho: ' + (err.response?.data || err.message));
     }
   };
+
   // Hàm xử lý khi nhấn nút "+" để yêu cầu nhập hàng
   const handleRequestImport = (item) => {
-    // Tính toán số lượng cần nhập (Ví dụ: Định mức tối đa - Tồn thực tế). Nếu không có, mặc định là 10.
     const suggestQty = item.soLuongToiDa ? (item.soLuongToiDa - item.soLuongThucTe) : 10;
     const qtyToImport = suggestQty > 0 ? suggestQty : 10;
     
-    // Xác định trạng thái hiển thị
     const isOutOfStock = item.soLuongThucTe <= 0;
     const displayStatus = isOutOfStock ? 'Hết Hàng' : 'Cạn Kho';
 
-    // 🌟 ĐẢM BẢO LUÔN NHẬP VÀO KHO TỔNG: Tìm Kho Tổng trong danh sách kho
     const centralWh = warehouses.find(w => {
       const type = (w.loaiHinh || '').toUpperCase();
       const code = (w.maKho || '').toUpperCase();
@@ -245,7 +302,6 @@ const InventoryStock = () => {
       return type === 'KHO_TONG' || (code.startsWith('KHO-') && !name.includes('SHOP') && !name.includes('STORE'));
     });
 
-    // Chuyển sang trang tạo phiếu nhập và mang theo dữ liệu (luôn hướng về Kho Tổng)
     navigate('/import-notes/create', {
       state: {
         requestImportItem: {
@@ -415,7 +471,7 @@ const InventoryStock = () => {
                   <p>Đang tải dữ liệu tồn kho...</p>
                 </td>
               </tr>
-            ) : filteredItems.length === 0 ? (
+            ) : paginatedItems.length === 0 ? (
               <tr>
                 <td colSpan="8" className="empty-cell">
                   <FiBox size={32} style={{ opacity: 0.4 }} />
@@ -423,7 +479,8 @@ const InventoryStock = () => {
                 </td>
               </tr>
             ) : (
-              filteredItems.map((item) => {
+              /* [PHÂN TRANG] Duyệt qua paginatedItems (tối đa 10 sản phẩm) thay vì filteredItems */
+              paginatedItems.map((item) => {
                 const isOutOfStock = item.soLuongThucTe <= 0;
                 const isUnderMin = !isOutOfStock && item.soLuongThucTe <= item.soLuongCanhBao;
                 const isOverMax = item.soLuongThucTe >= item.soLuongToiDa;
@@ -467,7 +524,6 @@ const InventoryStock = () => {
                     </td>
                     <td style={{ textAlign: 'right' }}>
                       <div className="action-btns">
-                        {/* Chỉ hiển thị nút yêu cầu nhập khi Hết hàng hoặc Dưới ngưỡng */}
                         {(isOutOfStock || isUnderMin) && (
                           <button 
                             className="btn-icon" 
@@ -493,8 +549,67 @@ const InventoryStock = () => {
           </tbody>
         </table>
 
+        {/* [PHÂN TRANG] Chân bảng: Hiển thị thông tin số lượng + Cụm nút chuyển trang */}
         <div className="inv-table-footer">
-          <span>Đang hiển thị <strong>{filteredItems.length}</strong> trên tổng số <strong>{inventoryList.length}</strong> mặt hàng</span>
+          <span className="inv-footer-info">
+            {filteredItems.length === 0 ? (
+              <>Đang hiển thị <strong>0</strong> mặt hàng</>
+            ) : (
+              <>
+                Đang hiển thị <strong>{startItemIndex} – {endItemIndex}</strong> trên tổng số{' '}
+                <strong>{filteredItems.length}</strong> mặt hàng
+                {filteredItems.length !== inventoryList.length && (
+                  <> (lọc từ <strong>{inventoryList.length}</strong> mặt hàng)</>
+                )}
+              </>
+            )}
+          </span>
+
+          {/* Chỉ hiển thị thanh chuyển trang khi có nhiều hơn 1 trang (> 10 sản phẩm) */}
+          {totalPages > 1 && (
+            <div className="inv-pagination">
+              <button
+                type="button"
+                className="page-btn page-nav"
+                onClick={() => handlePageChange(safeCurrentPage - 1)}
+                disabled={safeCurrentPage === 1}
+                title="Trang trước"
+              >
+                <FiChevronLeft size={14} />
+                <span>Trước</span>
+              </button>
+
+              <div className="page-numbers">
+                {getPageNumbers().map((page, index) =>
+                  page === '...' ? (
+                    <span key={`ellipsis-${index}`} className="page-ellipsis">
+                      ...
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      key={page}
+                      className={`page-btn ${safeCurrentPage === page ? 'active' : ''}`}
+                      onClick={() => handlePageChange(page)}
+                    >
+                      {page}
+                    </button>
+                  )
+                )}
+              </div>
+
+              <button
+                type="button"
+                className="page-btn page-nav"
+                onClick={() => handlePageChange(safeCurrentPage + 1)}
+                disabled={safeCurrentPage === totalPages}
+                title="Trang sau"
+              >
+                <span>Sau</span>
+                <FiChevronRight size={14} />
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
@@ -689,4 +804,3 @@ const InventoryStock = () => {
 };
 
 export default InventoryStock;
-

@@ -899,3 +899,5 @@ export const marketplaceService = {
     }
   },
 };
+// Thêm vào dòng cuối cùng của file src/services/marketplaceService.js
+export default marketplaceService;
