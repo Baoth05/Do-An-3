@@ -298,7 +298,13 @@ const SupplyContractList = () => {
 
                       {c.trangThai === 'DANG_GIAO_HANG' && (
                         <span className="state-info-text text-shipping">
-                          🚚 Đang giao hàng sang shop
+                          {c.vanChuyen?.trangThaiVanChuyen === 'DA_GIAO_THANH_CONG'
+                            ? '✅ ĐVVC đã giao thành công — chờ shop nhập kho'
+                            : c.vanChuyen?.trangThaiVanChuyen === 'DANG_GIAO'
+                            ? '🚚 ĐVVC đang vận chuyển sang gian hàng'
+                            : c.vanChuyen?.trangThaiVanChuyen === 'DA_NHAN_TU_KHO'
+                            ? '📦 ĐVVC đã xác nhận nhận hàng từ Kho Tổng'
+                            : '⏳ Chờ ĐVVC (port 5176) xác nhận lấy hàng'}
                         </span>
                       )}
 

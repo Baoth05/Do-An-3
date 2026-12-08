@@ -77,6 +77,12 @@ public final class CurrentUser {
         return "WAREHOUSE_STAFF".equals(r) || "NVKHO".equals(r);
     }
 
+    public static boolean isCarrier() {
+        String r = role();
+        return "SHIPPER".equals(r) || "CARRIER".equals(r)
+                || "VAN_CHUYEN".equals(r) || "DON_VI_VAN_CHUYEN".equals(r);
+    }
+
     public static void requireAuthenticated() {
         if (!isAuthenticated()) {
             throw new ForbiddenException("Vui lòng đăng nhập để thực hiện thao tác này!");

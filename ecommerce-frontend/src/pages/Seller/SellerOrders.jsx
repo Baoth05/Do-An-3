@@ -197,7 +197,15 @@ const SellerOrders = () => {
                 </div>
                 <div className="shipping-col">
                   <span className="label-s">Vận chuyển:</span>
-                  <div><FiTruck /> {ord.donViVanChuyen || 'GHTK'} • {ord.trangThaiGiaoHang || 'WAITING'}</div>
+                  <div>
+                    <FiTruck /> {ord.donViVanChuyen || 'CTUT Express'} •{' '}
+                    {{
+                      WAITING: 'Chờ ĐVVC lấy hàng',
+                      PICKED_UP: 'ĐVVC đã lấy hàng từ Shop',
+                      DELIVERING: 'ĐVVC đang giao khách',
+                      DELIVERED: 'ĐVVC đã giao thành công',
+                    }[ord.trangThaiGiaoHang] || ord.trangThaiGiaoHang || 'Chờ ĐVVC lấy hàng'}
+                  </div>
                   <span className="label-s" style={{ marginTop: '6px' }}>Thanh toán:</span>
                   {(() => {
                     const paid = ['PAID', 'ĐÃ THANH TOÁN', 'SUCCESS'].includes(

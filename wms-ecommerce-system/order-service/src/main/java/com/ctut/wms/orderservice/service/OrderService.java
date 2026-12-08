@@ -40,6 +40,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -238,6 +239,7 @@ public class OrderService {
 
     public static final String SHIP_WAITING = "WAITING";
     public static final String SHIP_PACKING = "PACKING";
+    public static final String SHIP_PICKED_UP = "PICKED_UP";
     public static final String SHIP_DELIVERING = "DELIVERING";
     public static final String SHIP_DELIVERED = "DELIVERED";
     public static final String SHIP_RETURNED = "RETURNED";
@@ -301,7 +303,7 @@ public class OrderService {
 
         boolean valid = switch (target) {
             case SHIP_PACKING -> SHIP_WAITING.equals(current);
-            case SHIP_DELIVERING -> SHIP_WAITING.equals(current) || SHIP_PACKING.equals(current);
+            case SHIP_DELIVERING -> SHIP_WAITING.equals(current) || SHIP_PACKING.equals(current) || SHIP_PICKED_UP.equals(current);
             case SHIP_DELIVERED, SHIP_RETURNED -> SHIP_DELIVERING.equals(current);
             default -> false;
         };
@@ -321,6 +323,103 @@ public class OrderService {
             order.setMaVanDon(generateTrackingCode(order.getDonViVanChuyen()));
         }
         order.setTrangThaiGiaoHang(target);
+        return orderRepository.save(order);
+    }
+
+    // =====================================================================
+    // VẬN CHUYỂN BÁN LẺ (SHIPPING_FRONTEND - ĐƠN VỊ VẬN CHUYỂN)
+    // =====================================================================
+
+    public List<Order> getOrdersForCarrier() {
+        if (!CurrentUser.isCarrier() && !CurrentUser.isAdmin()) {
+            throw new ForbiddenException("Từ chối truy cập: Chỉ Đơn vị vận chuyển hoặc Quản trị viên mới được xem danh sách đơn giao nhận!");
+        }
+        return orderRepository.findAll().stream()
+                .filter(o -> {
+                    String st = normalize(o.getTrangThaiDonHang());
+                    return ST_CONFIRMED.equals(st) || ST_COMPLETED.equals(st);
+                })
+                .sorted((a, b) -> {
+                    LocalDateTime ta = a.getCreatedAt();
+                    LocalDateTime tb = b.getCreatedAt();
+                    if (ta == null && tb == null) return 0;
+                    if (ta == null) return 1;
+                    if (tb == null) return -1;
+                    return tb.compareTo(ta);
+                })
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Đơn vị vận chuyển cập nhật minh bạch 3 bước trên shipping_frontend:
+     * CONFIRM_PICKUP (Xác nhận nhận hàng từ Chủ gian hàng)
+     * -> START_DELIVERY (Giao hàng)
+     * -> CONFIRM_DELIVERED (Xác nhận giao thành công)
+     */
+    @Transactional
+    public Order carrierUpdateStatus(Long orderId, String action, String donViVanChuyen) {
+        if (!CurrentUser.isCarrier() && !CurrentUser.isAdmin()) {
+            throw new ForbiddenException("Từ chối truy cập: Chỉ Đơn vị vận chuyển hoặc Quản trị viên mới được thao tác vận đơn!");
+        }
+        Order order = findOrder(orderId);
+        String orderState = normalize(order.getTrangThaiDonHang());
+        if (!ST_CONFIRMED.equals(orderState)) {
+            throw new RuntimeException("Lỗi: Chỉ vận chuyển được đơn hàng đã được gian hàng/thanh toán xác nhận (CONFIRMED)!");
+        }
+
+        String act = normalize(action);
+        String currentShip = normalize(order.getTrangThaiGiaoHang());
+        if (currentShip.isEmpty()) currentShip = SHIP_WAITING;
+        if ("SHIPPING".equals(currentShip)) currentShip = SHIP_DELIVERING;
+
+        if (donViVanChuyen != null && !donViVanChuyen.isBlank()) {
+            order.setDonViVanChuyen(donViVanChuyen.trim());
+        } else if (order.getDonViVanChuyen() == null || order.getDonViVanChuyen().isBlank()) {
+            order.setDonViVanChuyen("CTUT Express Logistics");
+        }
+
+        String actor = CurrentUser.account() != null ? CurrentUser.account() : "ĐVVC";
+        LocalDateTime now = LocalDateTime.now();
+
+        switch (act) {
+            case "CONFIRM_PICKUP" -> {
+                if (!SHIP_WAITING.equals(currentShip) && !SHIP_PACKING.equals(currentShip)) {
+                    throw new RuntimeException("Lỗi: Đơn hàng đã qua bước nhận hàng từ Chủ gian hàng (" + currentShip + ")!");
+                }
+                wmsClient.dispatchExportForOrder(order.getMaDonHang());
+                if (order.getMaVanDon() == null || order.getMaVanDon().isBlank()) {
+                    order.setMaVanDon(generateTrackingCode(order.getDonViVanChuyen()));
+                }
+                order.setTrangThaiGiaoHang(SHIP_PICKED_UP);
+                order.setVanChuyenNguoiXacNhan(actor);
+                order.setVanChuyenNhanNgay(now);
+            }
+            case "START_DELIVERY" -> {
+                if (!SHIP_PICKED_UP.equals(currentShip) && !SHIP_PACKING.equals(currentShip)) {
+                    throw new RuntimeException("Lỗi: Đơn vị vận chuyển phải xác nhận đã lấy hàng từ Chủ gian hàng trước khi giao!");
+                }
+                if (order.getMaVanDon() == null || order.getMaVanDon().isBlank()) {
+                    order.setMaVanDon(generateTrackingCode(order.getDonViVanChuyen()));
+                }
+                order.setTrangThaiGiaoHang(SHIP_DELIVERING);
+                order.setVanChuyenNguoiXacNhan(actor);
+                order.setVanChuyenGiaoNgay(now);
+            }
+            case "CONFIRM_DELIVERED" -> {
+                if (!SHIP_DELIVERING.equals(currentShip)) {
+                    throw new RuntimeException("Lỗi: Đơn hàng phải đang ở trạng thái giao hàng (DELIVERING) mới có thể xác nhận giao thành công!");
+                }
+                order.setTrangThaiGiaoHang(SHIP_DELIVERED);
+                order.setTrangThaiDonHang(ST_COMPLETED);
+                order.setVanChuyenNguoiXacNhan(actor);
+                order.setVanChuyenGiaoThanhCongNgay(now);
+                if ("COD".equalsIgnoreCase(order.getPhuongThucThanhToan()) && !isPaid(order.getTrangThaiThanhToan())) {
+                    order.setTrangThaiThanhToan("PAID");
+                }
+            }
+            default -> throw new RuntimeException("Lỗi: Thao tác không hợp lệ (CONFIRM_PICKUP / START_DELIVERY / CONFIRM_DELIVERED)!");
+        }
+
         return orderRepository.save(order);
     }
 

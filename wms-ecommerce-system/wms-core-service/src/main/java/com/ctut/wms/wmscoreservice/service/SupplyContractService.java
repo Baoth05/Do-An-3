@@ -299,7 +299,67 @@ public class SupplyContractService {
         c.setXuatNguoi(actorName());
         c.setXuatNgay(LocalDateTime.now());
         c.setXuatDonViVanChuyen(firstNonBlank(shippingProvider, "CTUT Express Logistics"));
+        c.setVanChuyenTrangThai("CHO_LAY_HANG");
         return toResponse(c);
+    }
+
+    // ===================== VẬN CHUYỂN B2B (SHIPPING_FRONTEND) =====================
+
+    @Transactional(readOnly = true)
+    public List<ContractResponse> listForCarrier() {
+        if (!CurrentUser.isCarrier() && !CurrentUser.isAdmin() && !CurrentUser.isWarehouse()) {
+            throw new ForbiddenException("Từ chối truy cập: Chỉ Đơn vị vận chuyển, Nhân sự kho hoặc Quản trị viên mới được xem lệnh vận chuyển B2B!");
+        }
+        return contractRepository.findAllByOrderByNgayTaoDesc().stream()
+                .filter(c -> Set.of(DANG_GIAO_HANG, HOAN_THANH).contains(c.getTrangThai()))
+                .map(this::toResponse)
+                .collect(Collectors.toList());
+    }
+
+    @Transactional
+    public ContractResponse updateCarrierStatus(Long id, CarrierUpdateRequest req) {
+        if (!CurrentUser.isCarrier() && !CurrentUser.isAdmin()) {
+            throw new ForbiddenException("Từ chối truy cập: Chỉ Đơn vị vận chuyển hoặc Quản trị viên mới được cập nhật tiến độ giao hàng!");
+        }
+        SupplyContract c = findContract(id);
+        if (!DANG_GIAO_HANG.equals(c.getTrangThai())) {
+            throw new RuntimeException("Lỗi: Hợp đồng chưa ở trạng thái Kho Tổng đã xuất hàng (DANG_GIAO_HANG)!");
+        }
+
+        String action = req != null && req.getAction() != null ? req.getAction().trim().toUpperCase(Locale.ROOT) : "";
+        String currentShip = c.getVanChuyenTrangThai() != null ? c.getVanChuyenTrangThai().trim().toUpperCase(Locale.ROOT) : "CHO_LAY_HANG";
+        LocalDateTime now = LocalDateTime.now();
+
+        switch (action) {
+            case "CONFIRM_PICKUP" -> {
+                if (!"CHO_LAY_HANG".equals(currentShip) && !currentShip.isEmpty()) {
+                    throw new RuntimeException("Lỗi: Kiện hàng B2B này đã được xác nhận nhận từ Kho Tổng trước đó!");
+                }
+                c.setVanChuyenTrangThai("DA_NHAN_TU_KHO");
+                c.setVanChuyenNhanNgay(now);
+            }
+            case "START_DELIVERY" -> {
+                if (!"DA_NHAN_TU_KHO".equals(currentShip)) {
+                    throw new RuntimeException("Lỗi: Đơn vị vận chuyển phải xác nhận đã lấy hàng từ Kho Tổng trước khi giao!");
+                }
+                c.setVanChuyenTrangThai("DANG_GIAO");
+                c.setVanChuyenGiaoNgay(now);
+            }
+            case "CONFIRM_DELIVERED" -> {
+                if (!"DANG_GIAO".equals(currentShip)) {
+                    throw new RuntimeException("Lỗi: Kiện hàng phải ở trạng thái đang giao hàng mới có thể xác nhận giao thành công!");
+                }
+                c.setVanChuyenTrangThai("DA_GIAO_THANH_CONG");
+                c.setVanChuyenHoanThanhNgay(now);
+            }
+            default -> throw new RuntimeException("Lỗi: Thao tác vận chuyển không hợp lệ (CONFIRM_PICKUP / START_DELIVERY / CONFIRM_DELIVERED)!");
+        }
+
+        c.setVanChuyenNguoiXacNhan(actorName());
+        if (req != null && req.getNote() != null && !req.getNote().isBlank()) {
+            c.setVanChuyenGhiChu(req.getNote().trim());
+        }
+        return toResponse(contractRepository.save(c));
     }
 
     // ===================== BƯỚC 7: SHOP NHẬN HÀNG =====================
@@ -527,6 +587,14 @@ public class SupplyContractService {
                 .thongTinXuatKho(Dispatch.builder().daLenDon(c.getXuatNgay() != null).phieuXuatId(c.getXuatPhieuId())
                         .maPhieuXuat(c.getXuatMaPhieu()).nguoiXuat(c.getXuatNguoi()).ngayXuat(c.getXuatNgay())
                         .donViVanChuyen(c.getXuatDonViVanChuyen()).build())
+                .vanChuyen(CarrierTracking.builder()
+                        .trangThaiVanChuyen(c.getVanChuyenTrangThai())
+                        .nguoiXacNhan(c.getVanChuyenNguoiXacNhan())
+                        .ngayNhanHang(c.getVanChuyenNhanNgay())
+                        .ngayBatDauGiao(c.getVanChuyenGiaoNgay())
+                        .ngayGiaoThanhCong(c.getVanChuyenHoanThanhNgay())
+                        .ghiChu(c.getVanChuyenGhiChu())
+                        .build())
                 .ngayHoanThanh(c.getNgayHoanThanh())
                 .nguoiNhanHang(c.getNguoiNhanHang())
                 .lyDoTuChoi(c.getLyDoTuChoi())

@@ -34,6 +34,10 @@ const isStaff = (user) => {
     role.includes('thu kho') ||      // Khớp "Thủ kho trưởng"
     role.includes('nvkho') ||
     role.includes('nhan vien kho') || // Khớp "Nhân viên kho"
+    role.includes('shipper') ||
+    role.includes('carrier') ||
+    role.includes('van chuyen') ||
+    role.includes('don vi van chuyen') ||
     role.includes('staff')
   );
 };

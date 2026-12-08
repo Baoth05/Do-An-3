@@ -8,7 +8,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   FiSearch, FiPlus, FiSliders, FiEdit2, FiLock, FiUnlock,
-  FiShield, FiBox, FiBriefcase, FiRefreshCw, FiUserCheck, FiKey
+  FiShield, FiBox, FiBriefcase, FiRefreshCw, FiUserCheck, FiKey, FiTruck
 } from 'react-icons/fi';
 import { userService } from '../services/userService';
 import AddStaffForm from './AddStaffForm';
@@ -126,6 +126,9 @@ const StaffManagement = ({ onRefreshStats }) => {
     if (roleStr.includes('NVKHO') || roleStr.includes('WAREHOUSE_STAFF')) {
       return { label: 'Nhân viên kho', className: 'warehouse', icon: <FiUserCheck /> };
     }
+    if (roleStr.includes('SHIPPER') || roleStr.includes('CARRIER') || roleStr.includes('VAN_CHUYEN')) {
+      return { label: 'Đơn vị vận chuyển', className: 'shipper', icon: <FiTruck /> };
+    }
     return { label: roleStr || 'Chưa phân quyền', className: 'sales', icon: <FiBriefcase /> };
   };
 
@@ -153,6 +156,7 @@ const StaffManagement = ({ onRefreshStats }) => {
             <option value="ADMIN">Quản trị viên</option>
             <option value="THUKHO">Thủ kho</option>
             <option value="NVKHO">Nhân viên kho</option>
+            <option value="SHIPPER">Đơn vị vận chuyển (Shipper)</option>
           </select>
           <button className="btn-advanced-filter" onClick={fetchStaff} disabled={isLoading}>
             <FiRefreshCw className={isLoading ? 'spin-icon' : ''} size={14} /> Đồng bộ

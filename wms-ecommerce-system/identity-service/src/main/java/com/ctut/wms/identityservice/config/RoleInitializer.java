@@ -51,6 +51,7 @@ public class RoleInitializer implements CommandLineRunner {
         initRoleIfNotExists("CUSTOMER", "Khách hàng");
         initRoleIfNotExists("THUKHO", "Thủ kho");
         initRoleIfNotExists("NVKHO", "Nhân viên kho");
+        initRoleIfNotExists("SHIPPER", "Đơn vị vận chuyển");
 
         // 2. Chỉ tạo tài khoản "admin" khởi tạo khi hệ thống CHƯA có quản trị viên nào
         //    (tránh tự sinh lại admin/admin sau khi đã làm sạch dữ liệu và tạo admin riêng)
@@ -62,6 +63,7 @@ public class RoleInitializer implements CommandLineRunner {
         if (seedDemoUsers) {
             initUserIfNotExists("thukho", demoPassword, "WAREHOUSE_MANAGER", "Thủ Kho Tổng Trung Tâm", "thukho@ctutgear.vn");
             initUserIfNotExists("nvkho", demoPassword, "WAREHOUSE_STAFF", "Nhân Viên Kho Vận", "nvkho@ctutgear.vn");
+            initUserIfNotExists("shipper", demoPassword, "SHIPPER", "Đối Tác Vận Chuyển CTUT", "shipper@ctutgear.vn");
             initUserIfNotExists("baomap05", demoPassword, "CUSTOMER", "Trương Hoàng Bảo", "baomap05@ctutgear.vn");
             initUserIfNotExists("hungbakkka", demoPassword, "CUSTOMER", "Hùng Bakkka", "hungbakkka@ctutgear.vn");
             initUserIfNotExists("seller_minhquan", demoPassword, "STORE_OWNER", "Trần Minh Quân (Chủ Shop)", "seller_minhquan@ctutgear.vn");

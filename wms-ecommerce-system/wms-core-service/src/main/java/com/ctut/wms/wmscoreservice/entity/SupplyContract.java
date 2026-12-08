@@ -96,6 +96,25 @@ public class SupplyContract {
     @Column(name = "xuat_don_vi_van_chuyen")
     private String xuatDonViVanChuyen;
 
+    // Theo dõi minh bạch từ Đơn vị vận chuyển (shipping_frontend)
+    @Column(name = "van_chuyen_trang_thai", length = 40)
+    private String vanChuyenTrangThai; // CHO_LAY_HANG -> DA_NHAN_TU_KHO -> DANG_GIAO -> DA_GIAO_THANH_CONG
+
+    @Column(name = "van_chuyen_nguoi_xac_nhan")
+    private String vanChuyenNguoiXacNhan;
+
+    @Column(name = "van_chuyen_nhan_ngay")
+    private LocalDateTime vanChuyenNhanNgay;
+
+    @Column(name = "van_chuyen_giao_ngay")
+    private LocalDateTime vanChuyenGiaoNgay;
+
+    @Column(name = "van_chuyen_hoan_thanh_ngay")
+    private LocalDateTime vanChuyenHoanThanhNgay;
+
+    @Column(name = "van_chuyen_ghi_chu", columnDefinition = "TEXT")
+    private String vanChuyenGhiChu;
+
     @Column(name = "ngay_hoan_thanh")
     private LocalDateTime ngayHoanThanh;
     @Column(name = "nguoi_nhan_hang")

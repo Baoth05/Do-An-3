@@ -83,7 +83,20 @@ public class Order extends BaseEntity {
     private String trangThaiThanhToan = "UNPAID"; // UNPAID, PAID, REFUNDED
 
     @Column(name = "trang_thai_giao_hang")
-    private String trangThaiGiaoHang = "WAITING"; // WAITING, PACKING, SHIPPING, DELIVERED
+    private String trangThaiGiaoHang = "WAITING"; // WAITING, PACKING, PICKED_UP, DELIVERING, DELIVERED
+
+    // Dấu vết minh bạch của Đơn vị vận chuyển (shipping_frontend)
+    @Column(name = "van_chuyen_nguoi_xac_nhan", length = 120)
+    private String vanChuyenNguoiXacNhan;
+
+    @Column(name = "van_chuyen_nhan_ngay")
+    private java.time.LocalDateTime vanChuyenNhanNgay;
+
+    @Column(name = "van_chuyen_giao_ngay")
+    private java.time.LocalDateTime vanChuyenGiaoNgay;
+
+    @Column(name = "van_chuyen_giao_thanh_cong_ngay")
+    private java.time.LocalDateTime vanChuyenGiaoThanhCongNgay;
 
     // Cascade.ALL: Khi lưu Order, tự động lưu luôn các Chi tiết bên trong
     @OneToMany(mappedBy = "donHang", cascade = CascadeType.ALL)

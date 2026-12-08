@@ -67,6 +67,7 @@ class SupplyContractServiceTest {
             return c;
         });
         when(contractRepository.findById(anyLong())).thenAnswer(i -> Optional.ofNullable(contracts.get(i.<Long>getArgument(0))));
+        when(contractRepository.findAllByOrderByNgayTaoDesc()).thenAnswer(i -> new ArrayList<>(contracts.values()));
         when(exportNoteRepository.save(any(ExportNote.class))).thenAnswer(i -> {
             ExportNote n = i.getArgument(0);
             n.setId(999L);
@@ -230,5 +231,35 @@ class SupplyContractServiceTest {
         Long id = request(1).getId();
         TestFixtures.as("WAREHOUSE_STAFF", 2L);
         assertThatThrownBy(() -> service.sign(id, signature("123456"))).isInstanceOf(ForbiddenException.class);
+    }
+
+    @Test
+    @DisplayName("Đơn vị vận chuyển cập nhật 3 bước minh bạch từ Kho Tổng tới Shop")
+    void carrierThreeStepBridgeUpdatesB2BContract() {
+        Long id = request(3).getId();
+        TestFixtures.as("STORE_OWNER", OWNER);
+        service.sign(id, signature("123456"));
+        TestFixtures.as("WAREHOUSE_MANAGER", 3L);
+        service.warehouseManagerApprove(id, null);
+        service.dispatch(id, "GHTK");
+
+        TestFixtures.as("SHIPPER", 99L);
+        assertThat(service.listForCarrier()).hasSize(1);
+
+        CarrierUpdateRequest r1 = new CarrierUpdateRequest();
+        r1.setAction("CONFIRM_PICKUP");
+        r1.setNote("Đã nhận đủ 3 kiện tại Kho Tổng");
+        ContractResponse c1 = service.updateCarrierStatus(id, r1);
+        assertThat(c1.getVanChuyen().getTrangThaiVanChuyen()).isEqualTo("DA_NHAN_TU_KHO");
+
+        CarrierUpdateRequest r2 = new CarrierUpdateRequest();
+        r2.setAction("START_DELIVERY");
+        ContractResponse c2 = service.updateCarrierStatus(id, r2);
+        assertThat(c2.getVanChuyen().getTrangThaiVanChuyen()).isEqualTo("DANG_GIAO");
+
+        CarrierUpdateRequest r3 = new CarrierUpdateRequest();
+        r3.setAction("CONFIRM_DELIVERED");
+        ContractResponse c3 = service.updateCarrierStatus(id, r3);
+        assertThat(c3.getVanChuyen().getTrangThaiVanChuyen()).isEqualTo("DA_GIAO_THANH_CONG");
     }
 }

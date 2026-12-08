@@ -1,6 +1,6 @@
 // src/pages/UserManagement/EditStaffForm.jsx
 import React, { useState } from 'react';
-import { FiArrowLeft, FiSave, FiUser, FiMail, FiPhone, FiShield, FiBox, FiCheckSquare } from 'react-icons/fi';
+import { FiArrowLeft, FiSave, FiUser, FiMail, FiPhone, FiShield, FiBox, FiCheckSquare, FiTruck } from 'react-icons/fi';
 import { userService } from '../services/userService';
 import './AddStaffForm.css'; // Dùng chung kiểu giao diện với form Thêm nhân viên cho đồng bộ
 
@@ -167,6 +167,15 @@ const EditStaffForm = ({ staff, onBack, onSuccess }) => {
                             <div>
                                 <strong className="role-title"><FiCheckSquare /> Nhân viên kho</strong>
                                 <small className="role-desc">Tác nghiệp nhập & xuất</small>
+                            </div>
+                        </label>
+
+                        {/* 4. Đơn vị vận chuyển (SHIPPER) */}
+                        <label className={`role-option ${formData.role === 'SHIPPER' ? 'active' : ''}`}>
+                            <input type="radio" name="role" value="SHIPPER" checked={formData.role === 'SHIPPER'} onChange={handleChange} />
+                            <div>
+                                <strong className="role-title"><FiTruck /> Đơn vị vận chuyển</strong>
+                                <small className="role-desc">Xác nhận lấy hàng & giao nhận (5176)</small>
                             </div>
                         </label>
 

@@ -39,10 +39,11 @@ if errorlevel 1 (
 echo [OK] API Gateway (:8080) da san sang!
 echo.
 
-echo [3/4] Khoi dong 3 Frontend (5173, 5174, 5175)...
+echo [3/4] Khoi dong 4 Frontend (5173, 5174, 5175, 5176)...
 start "Ecommerce Frontend (5173)" cmd /k "cd /d "%~dp0ecommerce-frontend" && npm run dev"
 start "Admin Frontend (5174)" cmd /k "cd /d "%~dp0admin-frontend" && npm run dev"
 start "WMS Frontend (5175)" cmd /k "cd /d "%~dp0wms-frontend" && npm run dev"
+start "Shipping Frontend (5176)" cmd /k "cd /d "%~dp0shipping_frontend" && npm run dev"
 
 echo.
 echo [4/4] HOAN TAT KHOI CHAY DONG BO!

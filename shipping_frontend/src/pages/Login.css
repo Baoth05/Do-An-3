@@ -1,0 +1,136 @@
+.ship-login-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #7c2d12 100%);
+  padding: 20px;
+}
+
+.ship-login-card {
+  width: 100%;
+  max-width: 440px;
+  background: #ffffff;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.35);
+}
+
+.ship-login-hero {
+  background: linear-gradient(135deg, #0f172a, #ea580c);
+  color: #ffffff;
+  padding: 28px 24px;
+  text-align: center;
+}
+
+.ship-logo-circle {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.16);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ship-login-hero h1 {
+  margin: 0 0 6px 0;
+  font-size: 20px;
+  letter-spacing: 0.5px;
+}
+
+.ship-login-hero p {
+  margin: 0;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.88);
+  line-height: 1.45;
+}
+
+.ship-login-form {
+  padding: 26px 24px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ship-login-error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+  font-size: 13px;
+}
+
+.ship-field label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: #334155;
+  margin-bottom: 6px;
+}
+
+.ship-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.ship-input-icon {
+  position: absolute;
+  left: 12px;
+  color: #64748b;
+}
+
+.ship-input-wrap input {
+  width: 100%;
+  padding: 11px 12px 11px 38px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 14px;
+  color: #0f172a;
+}
+
+.ship-input-wrap input:focus {
+  outline: none;
+  border-color: #ea580c;
+  box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.15);
+}
+
+.ship-login-btn {
+  margin-top: 4px;
+  width: 100%;
+  padding: 12px 16px;
+  border: none;
+  border-radius: 8px;
+  background: #ea580c;
+  color: #ffffff;
+  font-size: 14.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.ship-login-btn:hover:not(:disabled) {
+  background: #c2410c;
+}
+
+.ship-login-btn:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+
+.ship-login-hint {
+  text-align: center;
+  font-size: 12px;
+  color: #64748b;
+  padding-top: 4px;
+}

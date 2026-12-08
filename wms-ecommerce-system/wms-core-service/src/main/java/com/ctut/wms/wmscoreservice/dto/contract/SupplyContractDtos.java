@@ -58,6 +58,12 @@ public final class SupplyContractDtos {
         private String reason;
     }
 
+    @Data
+    public static class CarrierUpdateRequest {
+        private String action; // CONFIRM_PICKUP | START_DELIVERY | CONFIRM_DELIVERED
+        private String note;
+    }
+
     // ===================== RESPONSE =====================
 
     @Data
@@ -116,6 +122,19 @@ public final class SupplyContractDtos {
     @Builder
     @NoArgsConstructor
     @AllArgsConstructor
+    public static class CarrierTracking {
+        private String trangThaiVanChuyen; // CHO_LAY_HANG | DA_NHAN_TU_KHO | DANG_GIAO | DA_GIAO_THANH_CONG
+        private String nguoiXacNhan;
+        private LocalDateTime ngayNhanHang;
+        private LocalDateTime ngayBatDauGiao;
+        private LocalDateTime ngayGiaoThanhCong;
+        private String ghiChu;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
     public static class ContractResponse {
         private Long id;
         private String maHopDong;
@@ -143,6 +162,7 @@ public final class SupplyContractDtos {
         private Approval adminDuyetVong2;
         private Approval thuKhoDuyet;
         private Dispatch thongTinXuatKho;
+        private CarrierTracking vanChuyen;
 
         private LocalDateTime ngayHoanThanh;
         private String nguoiNhanHang;

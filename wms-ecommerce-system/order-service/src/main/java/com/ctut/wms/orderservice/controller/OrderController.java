@@ -84,6 +84,32 @@ public class OrderController {
         return ResponseEntity.ok(orderService.getAllOrders());
     }
 
+    // API dành cho Đơn vị vận chuyển (shipping_frontend): xem đơn đã xác nhận / đã giao
+    @GetMapping("/shipping")
+    public ResponseEntity<?> getOrdersForCarrier() {
+        try {
+            return ResponseEntity.ok(orderService.getOrdersForCarrier());
+        } catch (com.ctut.wms.orderservice.security.ForbiddenException e) {
+            return ResponseEntity.status(403).body(e.getMessage());
+        }
+    }
+
+    // API Đơn vị vận chuyển cập nhật 3 bước: CONFIRM_PICKUP -> START_DELIVERY -> CONFIRM_DELIVERED
+    @PutMapping("/{id}/carrier-status")
+    public ResponseEntity<?> carrierUpdateStatus(
+            @PathVariable Long id,
+            @RequestParam String action,
+            @RequestParam(required = false) String donViVanChuyen
+    ) {
+        try {
+            return ResponseEntity.ok(orderService.carrierUpdateStatus(id, action, donViVanChuyen));
+        } catch (com.ctut.wms.orderservice.security.ForbiddenException e) {
+            return ResponseEntity.status(403).body(e.getMessage());
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
+    }
+
     // API cập nhật trạng thái đơn hàng (CONFIRMED, CANCELLED, COMPLETED)
     @PutMapping("/{id}/status")
     public ResponseEntity<?> updateOrderStatus(@PathVariable Long id, @RequestParam String status) {

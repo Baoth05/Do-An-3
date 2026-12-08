@@ -506,4 +506,48 @@ class OrderServiceTest {
             verify(wmsClient, never()).cancelExportNotes(any());
         }
     }
+
+    @Nested
+    @DisplayName("Cầu nối Đơn vị vận chuyển (shipping_frontend)")
+    class CarrierFlow {
+
+        @Test
+        @DisplayName("SHIPPER thực hiện đủ 3 bước: Nhận hàng shop -> Giao hàng -> Giao thành công (COD thành PAID)")
+        void carrierCompletesThreeStepsForOrder() {
+            Order o = new Order();
+            o.setId(55L);
+            o.setMaDonHang("DH-SHIP55");
+            o.setNguoiDungId(BUYER);
+            o.setCuaHangId(SHOP_A);
+            o.setTrangThaiDonHang("CONFIRMED");
+            o.setTrangThaiGiaoHang("WAITING");
+            o.setTrangThaiThanhToan("UNPAID");
+            o.setPhuongThucThanhToan("COD");
+            when(orderRepository.findById(55L)).thenReturn(Optional.of(o));
+            when(orderRepository.findAll()).thenReturn(List.of(o));
+
+            TestUsers.as("SHIPPER", 99L);
+            assertThat(orderService.getOrdersForCarrier()).hasSize(1);
+
+            Order picked = orderService.carrierUpdateStatus(55L, "CONFIRM_PICKUP", "GHTK");
+            assertThat(picked.getTrangThaiGiaoHang()).isEqualTo("PICKED_UP");
+            assertThat(picked.getMaVanDon()).startsWith("GHTK");
+            verify(wmsClient).dispatchExportForOrder("DH-SHIP55");
+
+            Order delivering = orderService.carrierUpdateStatus(55L, "START_DELIVERY", "GHTK");
+            assertThat(delivering.getTrangThaiGiaoHang()).isEqualTo("DELIVERING");
+
+            Order delivered = orderService.carrierUpdateStatus(55L, "CONFIRM_DELIVERED", "GHTK");
+            assertThat(delivered.getTrangThaiGiaoHang()).isEqualTo("DELIVERED");
+            assertThat(delivered.getTrangThaiDonHang()).isEqualTo("COMPLETED");
+            assertThat(delivered.getTrangThaiThanhToan()).isEqualTo("PAID");
+        }
+
+        @Test
+        @DisplayName("Khách hàng không được gọi API cập nhật vận chuyển của Shipper")
+        void customerCannotCallCarrierEndpoint() {
+            TestUsers.as("CUSTOMER", BUYER);
+            assertThatThrownBy(() -> orderService.getOrdersForCarrier()).isInstanceOf(ForbiddenException.class);
+        }
+    }
 }

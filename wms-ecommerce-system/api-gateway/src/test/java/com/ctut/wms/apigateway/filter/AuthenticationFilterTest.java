@@ -171,6 +171,17 @@ class AuthenticationFilterTest {
             "WAREHOUSE_STAFF, GET, /wms/finance/summary, 403",
             "WAREHOUSE_STAFF, PUT, /inventory/3/publish, 403",
             "WAREHOUSE_STAFF, POST, /orders/checkout-multishop, 403",
+            // Đơn vị vận chuyển (shipping_frontend)
+            "SHIPPER, GET, /orders/shipping, 200",
+            "SHIPPER, PUT, /orders/9/carrier-status, 200",
+            "SHIPPER, GET, /supply-contracts/shipping, 200",
+            "SHIPPER, PUT, /supply-contracts/1/carrier-status, 200",
+            "SHIPPER, GET, /shippers, 200",
+            "SHIPPER, GET, /auth/users, 403",
+            "SHIPPER, GET, /wms/finance/summary, 403",
+            "SHIPPER, GET, /orders, 403",
+            "CUSTOMER, GET, /orders/shipping, 403",
+            "WAREHOUSE_STAFF, PUT, /supply-contracts/1/carrier-status, 403",
             // Admin
             "ADMIN, GET, /wms/finance/summary, 200",
             "ADMIN, GET, /auth/stores, 200",

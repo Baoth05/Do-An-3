@@ -36,6 +36,18 @@ public class SupplyContractController {
         return handle(() -> service.list(storeId));
     }
 
+    // Danh sách hợp đồng B2B cần vận chuyển / đã giao dành cho Đơn vị vận chuyển (shipping_frontend)
+    @GetMapping("/shipping")
+    public ResponseEntity<?> listForCarrier() {
+        return handle(service::listForCarrier);
+    }
+
+    // Đơn vị vận chuyển cập nhật 3 bước: CONFIRM_PICKUP -> START_DELIVERY -> CONFIRM_DELIVERED
+    @PutMapping("/{id}/carrier-status")
+    public ResponseEntity<?> updateCarrierStatus(@PathVariable Long id, @RequestBody CarrierUpdateRequest body) {
+        return handle(() -> service.updateCarrierStatus(id, body));
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<?> get(@PathVariable Long id) {
         return handle(() -> service.get(id));

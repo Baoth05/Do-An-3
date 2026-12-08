@@ -409,8 +409,51 @@ const SellerContractDetail = () => {
               <FiTruck size={22} color="#059669" />
               <h3>BƯỚC 7: XÁC NHẬN NHẬP HÀNG VÀO KHO (DÀNH CHO CHỦ SHOP)</h3>
             </div>
-            <span className="delivery-status-pill">Hàng đang vận chuyển đến shop</span>
+            <span className="delivery-status-pill">
+              {contract.vanChuyen?.trangThaiVanChuyen === 'DA_GIAO_THANH_CONG'
+                ? 'ĐVVC đã giao thành công tới gian hàng'
+                : contract.vanChuyen?.trangThaiVanChuyen === 'DANG_GIAO'
+                ? 'ĐVVC đang vận chuyển'
+                : contract.vanChuyen?.trangThaiVanChuyen === 'DA_NHAN_TU_KHO'
+                ? 'ĐVVC đã nhận hàng từ Kho Tổng'
+                : 'Chờ ĐVVC xác nhận nhận hàng tại Kho Tổng'}
+            </span>
           </div>
+
+          {contract.vanChuyen && (
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+                gap: '10px',
+                marginBottom: '14px',
+                padding: '12px',
+                background: '#f8fafc',
+                borderRadius: '10px',
+                border: '1px solid #e2e8f0',
+                fontSize: '13px',
+              }}
+            >
+              <div>
+                <strong>1. Xác nhận tại Kho Tổng:</strong>{' '}
+                {contract.vanChuyen.ngayNhanHang
+                  ? `Đã nhận (${new Date(contract.vanChuyen.ngayNhanHang).toLocaleString('vi-VN')})`
+                  : 'Đang chờ ĐVVC xác nhận'}
+              </div>
+              <div>
+                <strong>2. Đang giao hàng:</strong>{' '}
+                {contract.vanChuyen.ngayBatDauGiao
+                  ? `Đang giao (${new Date(contract.vanChuyen.ngayBatDauGiao).toLocaleString('vi-VN')})`
+                  : 'Chưa bắt đầu'}
+              </div>
+              <div>
+                <strong>3. ĐVVC giao thành công:</strong>{' '}
+                {contract.vanChuyen.ngayGiaoThanhCong
+                  ? `Hoàn tất (${new Date(contract.vanChuyen.ngayGiaoThanhCong).toLocaleString('vi-VN')})`
+                  : 'Chờ xác nhận giao'}
+              </div>
+            </div>
+          )}
 
           <div className="delivery-confirm-box">
             <p>

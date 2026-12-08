@@ -1,6 +1,6 @@
 // src/pages/UserManagement/AddStaffForm.jsx
 import React, { useState } from 'react';
-import { FiArrowLeft, FiSave, FiUser, FiMail, FiLock, FiPhone, FiShield, FiBox, FiCheckSquare } from 'react-icons/fi';
+import { FiArrowLeft, FiSave, FiUser, FiMail, FiLock, FiPhone, FiShield, FiBox, FiCheckSquare, FiTruck } from 'react-icons/fi';
 import { userService } from '../services/userService';
 
 import './AddStaffForm.css';
@@ -12,7 +12,8 @@ const AddStaffForm = ({ onBack, onSuccess }) => {
     xacNhanMatKhau: '',
     hoTen: '',
     email: '',
-    soDienThoai: ''
+    soDienThoai: '',
+    role: 'NVKHO'
   });
 
   const [loading, setLoading] = useState(false);
@@ -249,6 +250,21 @@ const AddStaffForm = ({ onBack, onSuccess }) => {
               <div>
                 <strong className="role-title"><FiCheckSquare /> Nhân viên kho</strong>
                 <small className="role-desc">Tác nghiệp nhập & xuất kho</small>
+              </div>
+            </label>
+
+            {/* 4. Đơn vị vận chuyển (SHIPPER) */}
+            <label className={`role-option ${formData.role === 'SHIPPER' ? 'active' : ''}`}>
+              <input
+                type="radio"
+                name="role"
+                value="SHIPPER"
+                checked={formData.role === 'SHIPPER'}
+                onChange={handleChange}
+              />
+              <div>
+                <strong className="role-title"><FiTruck /> Đơn vị vận chuyển</strong>
+                <small className="role-desc">Xác nhận lấy hàng & giao nhận (5176)</small>
               </div>
             </label>
 
