@@ -13,7 +13,18 @@ const resolveGatewayUrl = () => {
 
 const api = axios.create({
   baseURL: resolveGatewayUrl(),
-  timeout: 10000,
+
+
+
+
+
+
+  baseURL: import.meta.env.VITE_API_GATEWAY_URL || 'http://10.10.14.47:8080',
+
+
+
+  timeout: 4000,
+
 
   headers: {
     'Content-Type': 'application/json',
