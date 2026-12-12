@@ -12,7 +12,7 @@ export default defineConfig({
     proxy: {
       // Bất kỳ API nào bắt đầu bằng '/api' sẽ được Vite chuyển tiếp sang Backend
       '/api': {
-        target: process.env.VITE_API_GATEWAY_URL || 'http://localhost:8080', // Địa chỉ Backend API Gateway
+        target: process.env.VITE_API_GATEWAY_URL || 'http://10.10.6.40:8080', // Địa chỉ Backend API Gateway
         changeOrigin: true,
         // Dòng này sẽ xóa chữ '/api' trước khi gửi đến Backend
         rewrite: (path) => path.replace(/^\/api/, '')

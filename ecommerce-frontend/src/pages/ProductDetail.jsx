@@ -21,15 +21,15 @@ import {
 } from 'react-icons/fi';
 import './ProductDetail.css';
 
-// Các ảnh mặc định khi sản phẩm hoặc gian hàng chưa có ảnh (có thể thay bằng URL riêng của bạn)
+// Ảnh mặc định khi sản phẩm hoặc gian hàng chưa có ảnh (có thể thay bằng URL riêng của bạn)
 const FALLBACK_PRODUCT_IMG = 'https://images.unsplash.com/photo-1587829741301-dc798b83add3?w=800';
 const FALLBACK_SHOP_IMG = 'https://images.unsplash.com/photo-1542751371-adc38448a05e?w=200';
 
-// Danh sách key trong localStorage có thể lưu thông tin khách hàng đăng nhập (tùy chỉnh nếu dự án dùng key khác)
+// Danh sách key trong localStorage có thể lưu thông tin khách hàng đăng nhập
 const CUSTOMER_STORAGE_KEYS = ['customer', 'currentCustomer', 'user', 'currentUser', 'ctut_customer'];
 
 // Các tham số điều chỉnh số lượng hiển thị cho khu vực Sản Phẩm Tương Tự
-const SIMILAR_INITIAL_COUNT = 12; // Hiển thị ban đầu 12 sản phẩm (2 hàng x 6 cột trên máy tính)
+const SIMILAR_INITIAL_COUNT = 12; // Hiển thị ban đầu 12 sản phẩm
 const SIMILAR_LOAD_STEP = 12;     // Số sản phẩm mở rộng thêm mỗi lần bấm "Xem Thêm"
 const SIMILAR_MAX_ITEMS = 24;     // Tổng số sản phẩm gợi ý tối đa
 
@@ -63,6 +63,55 @@ const formatSoldCount = (count) => {
     return `${(num / 1000).toFixed(1).replace('.', ',')}k`;
   }
   return String(num);
+};
+
+/**
+ * Lấy mã gian hàng (storeId) an toàn từ bản ghi sản phẩm
+ */
+const getItemStoreId = (prod) => prod?.khoHangId ?? prod?.cuaHangId ?? prod?.storeId ?? null;
+
+/**
+ * Làm sạch đường dẫn ảnh đại diện (loại bỏ chuỗi rỗng, 'null', 'undefined')
+ */
+const cleanAvatarUrl = (url) => {
+  if (typeof url !== 'string') return '';
+  const trimmed = url.trim();
+  if (!trimmed || trimmed === 'null' || trimmed === 'undefined') return '';
+  return trimmed;
+};
+
+/**
+ * Lấy tên shop chính xác (ưu tiên thông tin chi tiết từ bảng gian hàng)
+ */
+const resolveShopName = (item, storeObj) => {
+  const candidates = [
+    storeObj?.tenKho,
+    storeObj?.tenCuaHang,
+    storeObj?.tenShop,
+    storeObj?.tenGianHang,
+    item?.tenShop,
+    item?.tenKho,
+    item?.tenGianHang,
+  ];
+  const foundName = candidates.find((v) => typeof v === 'string' && v.trim());
+  return foundName ? foundName.trim() : 'Gian Hàng Chính Hãng';
+};
+
+/**
+ * Lấy ảnh đại diện (avatar) của shop chính xác
+ */
+const resolveShopAvatar = (item, storeObj) => {
+  const candidates = [
+    storeObj?.anhDaiDienShop,
+    storeObj?.logoShop,
+    storeObj?.anhDaiDien,
+    storeObj?.avatar,
+    storeObj?.hinhAnh,
+    item?.anhDaiDienShop,
+    item?.logoShop,
+    item?.avatarShop,
+  ];
+  return candidates.map(cleanAvatarUrl).find(Boolean) || FALLBACK_SHOP_IMG;
 };
 
 /**
@@ -107,11 +156,11 @@ const extractKeywords = (text) => {
 const buildSimilarProducts = (currentProduct, allProducts, limit = SIMILAR_MAX_ITEMS) => {
   if (!currentProduct || !Array.isArray(allProducts)) return [];
 
-  const currentIds = new Set(
-    [currentProduct.sanPhamId, currentProduct.id]
-      .filter((v) => v !== undefined && v !== null && v !== '')
-      .map(String)
-  );
+  // Tách riêng ID bản ghi kho (id) và ID sản phẩm gốc (sanPhamId) để không so sánh chéo gây lọc nhầm
+  const currentInvId = currentProduct.id != null ? String(currentProduct.id) : '';
+  const currentProdId = currentProduct.sanPhamId != null ? String(currentProduct.sanPhamId) : '';
+  const currentStoreId =
+    getItemStoreId(currentProduct) != null ? String(getItemStoreId(currentProduct)) : '';
   const currentSku = currentProduct.sku ? String(currentProduct.sku).trim().toLowerCase() : '';
   const currentCat = getCategoryName(currentProduct).toLowerCase();
   const currentPrice = getSalePrice(currentProduct);
@@ -123,18 +172,26 @@ const buildSimilarProducts = (currentProduct, allProducts, limit = SIMILAR_MAX_I
   for (const item of allProducts) {
     if (!item) continue;
 
-    const itemId = item.sanPhamId ?? item.id;
+    const itemInvId = item.id != null ? String(item.id) : '';
+    const itemProdId = item.sanPhamId != null ? String(item.sanPhamId) : '';
+    const itemStoreId = getItemStoreId(item) != null ? String(getItemStoreId(item)) : '';
     const itemSku = item.sku ? String(item.sku).trim().toLowerCase() : '';
 
-    // Bỏ qua chính sản phẩm đang xem
-    const isSameId =
-      (item.sanPhamId != null && currentIds.has(String(item.sanPhamId))) ||
-      (item.id != null && currentIds.has(String(item.id)));
-    const isSameSku = Boolean(currentSku && itemSku && currentSku === itemSku);
-    if (isSameId || isSameSku) continue;
+    // Bỏ qua đúng sản phẩm đang xem
+    const isSameInventory = Boolean(currentInvId && itemInvId && currentInvId === itemInvId);
+    const isSameStore = !currentStoreId || !itemStoreId || currentStoreId === itemStoreId;
+    const isSameProdInSameShop = Boolean(
+      currentProdId && itemProdId && currentProdId === itemProdId && isSameStore
+    );
+    const isSameSkuInSameShop = Boolean(
+      currentSku && itemSku && currentSku === itemSku && isSameStore
+    );
+    if (isSameInventory || isSameProdInSameShop || isSameSkuInSameShop) continue;
 
-    // Tránh trùng lặp sản phẩm trong danh sách gợi ý
-    const dedupeKey = `${itemId || ''}::${itemSku || item.tenSanPham || ''}`;
+    // Tránh trùng lặp bản ghi trong danh sách gợi ý
+    const dedupeKey = itemInvId
+      ? `inv::${itemInvId}`
+      : `prod::${itemProdId}::store::${itemStoreId}::sku::${itemSku}`;
     if (seenKeys.has(dedupeKey)) continue;
     seenKeys.add(dedupeKey);
 
@@ -187,7 +244,7 @@ const buildSimilarProducts = (currentProduct, allProducts, limit = SIMILAR_MAX_I
   const sellerQueues = [];
   const sellerMap = new Map();
   for (const item of ranked) {
-    const key = String(item.khoHangId ?? item.cuaHangId ?? item.tenShop ?? 'default');
+    const key = String(getItemStoreId(item) ?? item.tenShop ?? 'default');
     if (!sellerMap.has(key)) {
       const q = [];
       sellerMap.set(key, q);
@@ -220,16 +277,6 @@ const isGenericCustomerName = (name) => {
   const clean = String(name || '').trim();
   if (!clean) return true;
   return /^(khách hàng|người dùng|customer|user)(\s*#?\d*|\s+ctut)?$/i.test(clean);
-};
-
-/**
- * Làm sạch đường dẫn ảnh đại diện (loại bỏ chuỗi rỗng, 'null', 'undefined')
- */
-const cleanAvatarUrl = (url) => {
-  if (typeof url !== 'string') return '';
-  const trimmed = url.trim();
-  if (!trimmed || trimmed === 'null' || trimmed === 'undefined') return '';
-  return trimmed;
 };
 
 /**
@@ -560,31 +607,78 @@ const ProductDetail = () => {
   const navigate = useNavigate();
   const location = useLocation();
 
-  // Tự động tạo đường dẫn chi tiết khớp với route hiện tại (/product/:id hoặc /products/:id)
-  const getProductDetailPath = (targetId) => {
-    const basePath = location.pathname.replace(/\/[^/]+$/, '');
-    return `${basePath || '/product'}/${targetId}`;
+  // Tạo đường dẫn sản phẩm tương tự kèm inventoryId & storeId để bấm vào luôn mở đúng sản phẩm & đúng shop
+  const buildSimilarProductPath = (item) => {
+    const basePath = location.pathname.replace(/\/[^/]+$/, '') || '/products';
+    const targetId = item.sanPhamId ?? item.id;
+    const searchParams = new URLSearchParams();
+    if (item.id != null) searchParams.set('inventoryId', String(item.id));
+    const itemStoreId = getItemStoreId(item);
+    if (itemStoreId != null) searchParams.set('storeId', String(itemStoreId));
+    const queryString = searchParams.toString();
+    return queryString ? `${basePath}/${targetId}?${queryString}` : `${basePath}/${targetId}`;
   };
 
   useEffect(() => {
+    let isCancelled = false;
+
     // Cuộn lên đầu trang khi chuyển sang sản phẩm khác (trừ khi đi thẳng tới tab đánh giá)
     const params = new URLSearchParams(location.search);
     if (params.get('tab') !== 'reviews') {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
+    const inventoryIdParam = params.get('inventoryId');
+    const storeIdParam = params.get('storeId');
+
     const fetchProductData = async () => {
       setLoading(true);
       try {
         const allProds = await marketplaceService.getMarketplaceProducts();
+        if (isCancelled) return;
         const safeAllProds = Array.isArray(allProds) ? allProds : [];
 
-        let found = safeAllProds.find(
-          (p) => String(p.sanPhamId) === String(productId) || String(p.id) === String(productId)
-        );
+        let found = null;
 
+        // Ưu tiên 1: Tìm chính xác theo mã bản ghi tồn kho (inventoryId) và mã shop (storeId)
+        if (inventoryIdParam) {
+          found =
+            safeAllProds.find(
+              (p) =>
+                p.id != null &&
+                String(p.id) === String(inventoryIdParam) &&
+                (!storeIdParam || String(getItemStoreId(p) ?? '') === String(storeIdParam))
+            ) ||
+            safeAllProds.find((p) => p.id != null && String(p.id) === String(inventoryIdParam)) ||
+            null;
+        }
+
+        // Ưu tiên 2: Tìm theo sanPhamId kết hợp storeId (tránh nhầm khi nhiều shop bán cùng mã sản phẩm)
+        if (!found && storeIdParam) {
+          found =
+            safeAllProds.find(
+              (p) =>
+                p.sanPhamId != null &&
+                String(p.sanPhamId) === String(productId) &&
+                String(getItemStoreId(p) ?? '') === String(storeIdParam)
+            ) || null;
+        }
+
+        // Ưu tiên 3: Tách riêng tìm theo sanPhamId TRƯỚC, không thấy mới kiểm tra sang p.id
+        // (Khắc phục hoàn toàn lỗi p.id của sản phẩm này trùng với sanPhamId của sản phẩm khác)
+        if (!found) {
+          found =
+            safeAllProds.find(
+              (p) => p.sanPhamId != null && String(p.sanPhamId) === String(productId)
+            ) ||
+            safeAllProds.find((p) => p.id != null && String(p.id) === String(productId)) ||
+            null;
+        }
+
+        // Ưu tiên 4: Gọi trực tiếp API lấy sản phẩm theo ID nếu chưa có trong danh sách sàn
         if (!found) {
           const directProd = await marketplaceService.getProductById(productId);
+          if (isCancelled) return;
           if (directProd) {
             found = {
               id: directProd.id,
@@ -614,20 +708,62 @@ const ProductDetail = () => {
         if (found) {
           // Tạo danh sách sản phẩm tương tự từ dữ liệu hiện có trên sàn
           const relatedList = buildSimilarProducts(found, safeAllProds, SIMILAR_MAX_ITEMS);
-          setSimilarProducts(relatedList);
 
           const itemKey = String(found.sku || found.id || '');
           setWishlisted(
             marketplaceService.getWishlist().some((w) => String(w.maHangHoa || w.id) === itemKey)
           );
 
-          const storeId = found.khoHangId;
-          const [apiRevs, storeRes, storeProdsRes, storeReviewsRes] = await Promise.all([
-            found.sku ? marketplaceService.getReviews(found.sku) : Promise.resolve([]),
-            storeId ? marketplaceService.getStoreById(storeId) : Promise.resolve(null),
-            storeId ? marketplaceService.getProductsByStore(storeId) : Promise.resolve([]),
-            storeId ? marketplaceService.getStoreReviews(storeId) : Promise.resolve([]),
-          ]);
+          const storeId = getItemStoreId(found);
+
+          // Lấy danh sách mã shop duy nhất của các sản phẩm tương tự để tải tên & avatar chuẩn xác
+          const similarStoreIds = [
+            ...new Set(
+              relatedList
+                .map((item) => getItemStoreId(item))
+                .filter((sid) => sid !== null && sid !== undefined && sid !== '')
+                .map(String)
+            ),
+          ];
+          const extraStoreIds = similarStoreIds.filter((sid) => String(storeId ?? '') !== sid);
+
+          const [apiRevs, storeRes, storeProdsRes, storeReviewsRes, extraStoreEntries] =
+            await Promise.all([
+              found.sku ? marketplaceService.getReviews(found.sku).catch(() => []) : Promise.resolve([]),
+              storeId ? marketplaceService.getStoreById(storeId).catch(() => null) : Promise.resolve(null),
+              storeId ? marketplaceService.getProductsByStore(storeId).catch(() => []) : Promise.resolve([]),
+              storeId ? marketplaceService.getStoreReviews(storeId).catch(() => []) : Promise.resolve([]),
+              Promise.all(
+                extraStoreIds.map(async (sid) => {
+                  try {
+                    const info = await marketplaceService.getStoreById(sid);
+                    return [sid, info || null];
+                  } catch {
+                    return [sid, null];
+                  }
+                })
+              ),
+            ]);
+
+          if (isCancelled) return;
+
+          // Tạo bảng tra cứu thông tin gian hàng theo storeId
+          const storeLookup = new Map(extraStoreEntries);
+          if (storeId != null && storeRes) {
+            storeLookup.set(String(storeId), storeRes);
+          }
+
+          // Bổ sung đúng tên shop và avatar shop vào từng ô sản phẩm tương tự
+          const enrichedSimilarProducts = relatedList.map((item) => {
+            const itemStoreId = getItemStoreId(item);
+            const matchedStore = itemStoreId != null ? storeLookup.get(String(itemStoreId)) : null;
+            return {
+              ...item,
+              _shopName: resolveShopName(item, matchedStore),
+              _shopAvatar: resolveShopAvatar(item, matchedStore),
+            };
+          });
+          setSimilarProducts(enrichedSimilarProducts);
 
           marketplaceService.trackRecentlyViewed({
             id: found.id,
@@ -635,8 +771,8 @@ const ProductDetail = () => {
             tenHangHoa: found.tenSanPham,
             giaBanLe: found.giaBanHienTai ?? found.giaBan,
             hinhAnh: found.hinhAnh,
-            cuaHangId: found.khoHangId,
-            tenGianHang: storeRes?.tenKho || found.tenShop,
+            cuaHangId: storeId,
+            tenGianHang: resolveShopName(found, storeRes),
           });
 
           const currentCustomer = getCurrentCustomerProfile();
@@ -658,15 +794,25 @@ const ProductDetail = () => {
           });
         } else {
           setSimilarProducts([]);
+          setStoreInfo(null);
+          setReviews([]);
         }
       } catch (err) {
-        console.error('Lỗi tải sản phẩm:', err);
+        if (!isCancelled) {
+          console.error('Lỗi tải sản phẩm:', err);
+        }
       } finally {
-        setLoading(false);
+        if (!isCancelled) {
+          setLoading(false);
+        }
       }
     };
 
     fetchProductData();
+
+    return () => {
+      isCancelled = true;
+    };
   }, [productId, location.search]);
 
   // Tự động cuộn xuống khu vực Đánh Giá khi đi từ trang OrderReview (?tab=reviews)
@@ -714,12 +860,13 @@ const ProductDetail = () => {
   };
 
   const handleOpenChatWithShop = () => {
-    if (!product?.khoHangId) return;
+    const targetStoreId = getItemStoreId(product);
+    if (!targetStoreId) return;
     navigate('/profile', {
       state: {
         activeTab: 'chat',
-        targetStoreId: product.khoHangId,
-        storeName: storeInfo?.tenKho || product.tenShop || product.tenKho,
+        targetStoreId,
+        storeName: resolveShopName(product, storeInfo),
       },
     });
   };
@@ -736,8 +883,8 @@ const ProductDetail = () => {
       tenHangHoa: product.tenSanPham,
       giaBanLe: price,
       hinhAnh: product.hinhAnh,
-      cuaHangId: product.khoHangId,
-      tenGianHang: storeInfo?.tenKho || product.tenShop,
+      cuaHangId: getItemStoreId(product),
+      tenGianHang: resolveShopName(product, storeInfo),
     });
     const itemKey = String(product.sku || product.id || '');
     setWishlisted(next.some((w) => String(w.maHangHoa || w.id) === itemKey));
@@ -806,10 +953,10 @@ const ProductDetail = () => {
         : { label: 'Thông số', value: line };
     });
 
-  const shopDisplayName =
-    storeInfo?.tenKho || product.tenShop || product.tenKho || 'Gian Hàng Chính Hãng';
-  const shopLogo = storeInfo?.anhDaiDienShop || product.logoShop || FALLBACK_SHOP_IMG;
+  const shopDisplayName = resolveShopName(product, storeInfo);
+  const shopLogo = resolveShopAvatar(product, storeInfo);
   const shopLocation = storeInfo?.diaChi || 'Kho Tổng & Cửa Hàng CTUT';
+  const mainStoreId = getItemStoreId(product);
 
   const displayedSimilarProducts = similarProducts.slice(0, visibleSimilarCount);
   const hasMoreSimilar = visibleSimilarCount < similarProducts.length;
@@ -1002,7 +1149,14 @@ const ProductDetail = () => {
         {/* 2. Thanh Thông Tin Gian Hàng Kiểu Shopee */}
         <section className="shopee-shop-strip-card">
           <div className="shop-strip-left">
-            <img src={shopLogo} alt={shopDisplayName} className="shop-strip-avatar" />
+            <img
+              src={shopLogo}
+              alt={shopDisplayName}
+              className="shop-strip-avatar"
+              onError={(e) => {
+                e.currentTarget.src = FALLBACK_SHOP_IMG;
+              }}
+            />
             <div className="shop-strip-identity">
               <h3 className="shop-strip-name">{shopDisplayName}</h3>
               <span className="shop-strip-online">
@@ -1012,7 +1166,7 @@ const ProductDetail = () => {
                 <button type="button" className="btn-shopee-chat" onClick={handleOpenChatWithShop}>
                   <FiMessageSquare size={14} /> Chat Ngay
                 </button>
-                <Link to={`/stores/${product.khoHangId}`} className="btn-shopee-view-shop">
+                <Link to={`/stores/${mainStoreId}`} className="btn-shopee-view-shop">
                   <FiShoppingBag size={14} /> Xem Shop
                 </Link>
               </div>
@@ -1255,7 +1409,6 @@ const ProductDetail = () => {
 
             <div className="shopee-similar-grid">
               {displayedSimilarProducts.map((item) => {
-                const targetId = item.sanPhamId ?? item.id;
                 const itemSalePrice = getSalePrice(item);
                 const itemOrigPrice = getOriginalPrice(item);
                 const discountPercent =
@@ -1266,11 +1419,13 @@ const ProductDetail = () => {
                 const itemSold = item.soLuongDaBan ?? 0;
                 const itemName = item.tenSanPham || item.tenHangHoa || 'Sản phẩm công nghệ';
                 const itemCat = getCategoryName(item);
+                const itemShopName = item._shopName || resolveShopName(item, null);
+                const itemShopAvatar = item._shopAvatar || resolveShopAvatar(item, null);
 
                 return (
                   <Link
-                    key={`${targetId}-${item.sku || ''}`}
-                    to={getProductDetailPath(targetId)}
+                    key={`${item.id ?? item.sanPhamId}-${getItemStoreId(item) ?? ''}-${item.sku || ''}`}
+                    to={buildSimilarProductPath(item)}
                     className="similar-product-card"
                   >
                     <div className="similar-card-image-wrap">
@@ -1316,6 +1471,20 @@ const ProductDetail = () => {
                         <span className="similar-card-sold">
                           Đã bán {formatSoldCount(itemSold)}
                         </span>
+                      </div>
+
+                      {/* Thông tin Gian hàng (Avatar + Tên shop) */}
+                      <div className="similar-card-shop" title={itemShopName}>
+                        <img
+                          src={itemShopAvatar}
+                          alt={itemShopName}
+                          className="similar-shop-avatar"
+                          loading="lazy"
+                          onError={(e) => {
+                            e.currentTarget.src = FALLBACK_SHOP_IMG;
+                          }}
+                        />
+                        <span className="similar-shop-name">{itemShopName}</span>
                       </div>
                     </div>
                   </Link>
