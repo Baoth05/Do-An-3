@@ -414,6 +414,9 @@ const normalizeReview = (raw, fallbackSku = '', currentUser = null) => {
     verified: raw?.daMuaHang ?? raw?.verified ?? true,
     sku: raw?.sku || raw?.maHangHoa || fallbackSku,
     orderCode: raw?.maDonHang || raw?.orderCode || '',
+    shopReply: String(raw?.phanHoiShop ?? raw?.shopReply ?? '').trim(),
+    shopReplyAt: raw?.ngayPhanHoi || raw?.shopReplyAt || '',
+    isAutoReply: Boolean(raw?.phanHoiTuDong ?? raw?.isAutoReply ?? false),
   };
 };
 
@@ -480,6 +483,9 @@ const mergeReviews = (apiReviews, localReviews, fallbackSku, currentUser) => {
         images: [...new Set([...prev.images, ...item.images])],
         createdAt: prev.createdAt || item.createdAt,
         verified: Boolean(prev.verified || item.verified),
+        shopReply: prev.shopReply || item.shopReply,
+        shopReplyAt: prev.shopReplyAt || item.shopReplyAt,
+        isAutoReply: prev.shopReply ? prev.isAutoReply : item.isAutoReply,
       });
     }
   }
@@ -1218,6 +1224,16 @@ const ProductDetail = () => {
                             <img src={imgUrl} alt={`Ảnh đánh giá ${imgIdx + 1}`} />
                           </button>
                         ))}
+                      </div>
+                    )}
+
+                    {r.shopReply && (
+                      <div className="shopee-seller-reply-box">
+                        <div className="seller-reply-header">
+                          <strong>Phản Hồi Của {shopDisplayName}</strong>
+                          {r.isAutoReply && <span className="seller-auto-thank-badge">Cảm ơn tự động</span>}
+                        </div>
+                        <p className="seller-reply-content">{r.shopReply}</p>
                       </div>
                     )}
                   </div>

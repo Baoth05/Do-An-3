@@ -13,6 +13,7 @@ import {
   FiHome,
   FiBox,
   FiShoppingBag,
+  FiStar,
   FiTag,
   FiSettings,
   FiArrowLeft,
@@ -42,6 +43,7 @@ const NAV_GROUPS = [
     items: [
       { path: '/seller/orders', label: 'Quản Lý Đơn Hàng', icon: FiShoppingBag },
       { path: '/seller/products', label: 'Hàng Hóa & Đăng Bán', icon: FiBox },
+      { path: '/seller/reviews', label: 'Đánh Giá Sản Phẩm', icon: FiStar },
       { path: '/seller/contracts', label: 'Hợp Đồng Cung Ứng', icon: FiFileText },
       { path: '/seller/vouchers', label: 'Voucher Khuyến Mãi', icon: FiTag },
     ],

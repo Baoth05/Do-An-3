@@ -1152,6 +1152,45 @@
   color: #ee4d2d;
 }
 
+/* Phản hồi / Lời cảm ơn tự động từ Người Bán dưới mỗi đánh giá */
+.shopee-seller-reply-box {
+  margin-top: 12px;
+  padding: 12px 14px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-left: 3px solid #ee4d2d;
+  border-radius: 6px;
+}
+
+.seller-reply-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+
+.seller-reply-header strong {
+  font-size: 13px;
+  color: #0f172a;
+}
+
+.seller-auto-thank-badge {
+  font-size: 11px;
+  font-weight: 700;
+  color: #c2410c;
+  background: #ffedd5;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.seller-reply-content {
+  margin: 0;
+  font-size: 13.5px;
+  color: #475569;
+  line-height: 1.55;
+}
+
 @media (max-width: 1140px) {
   .action-buttons-group {
     grid-template-columns: 1fr 1fr;

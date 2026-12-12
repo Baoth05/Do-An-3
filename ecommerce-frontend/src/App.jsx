@@ -26,6 +26,7 @@ import SellerDashboard from './pages/Seller/SellerDashboard';
 import SellerProducts from './pages/Seller/SellerProducts';
 import SellerProductEdit from './pages/Seller/SellerProductEdit';
 import SellerOrders from './pages/Seller/SellerOrders';
+import SellerReviews from './pages/Seller/SellerReviews';
 import SellerVouchers from './pages/Seller/SellerVouchers';
 import SellerShopSettings from './pages/Seller/SellerShopSettings';
 import SellerRegister from './pages/Seller/SellerRegister';
@@ -82,6 +83,7 @@ function AppContent() {
             <Route path="products" element={<SellerProducts />} />
             <Route path="products/:inventoryId/edit" element={<SellerProductEdit />} />
             <Route path="orders" element={<SellerOrders />} />
+            <Route path="reviews" element={<SellerReviews />} />
             <Route path="vouchers" element={<SellerVouchers />} />
             <Route path="settings" element={<SellerShopSettings />} />
           </Route>

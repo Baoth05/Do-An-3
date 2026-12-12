@@ -90,6 +90,10 @@ const normalizeReview = (raw = {}) => {
     }
   }
 
+  const shopReply = String(raw.phanHoiShop ?? raw.shopReply ?? '').trim();
+  const shopReplyAt = raw.ngayPhanHoi ?? raw.shopReplyAt ?? '';
+  const isAutoReply = Boolean(raw.phanHoiTuDong ?? raw.isAutoReply ?? false);
+
   return {
     // Trường chuẩn hóa (tiếng Anh)
     id: raw.id ?? null,
@@ -105,6 +109,9 @@ const normalizeReview = (raw = {}) => {
     images,
     verifiedPurchase: daMuaHang,
     createdAt,
+    shopReply,
+    shopReplyAt,
+    isAutoReply,
 
     // Trường gốc tiếng Việt (tương thích ngược với ProductDetail.jsx)
     maHangHoa,
@@ -115,6 +122,9 @@ const normalizeReview = (raw = {}) => {
     noiDung: comment,
     ngayTao: createdAt,
     daMuaHang,
+    phanHoiShop: shopReply,
+    ngayPhanHoi: shopReplyAt,
+    phanHoiTuDong: isAutoReply,
   };
 };
 

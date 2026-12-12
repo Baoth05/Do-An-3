@@ -281,6 +281,26 @@ export const marketplaceService = {
     return await api.post('/interactions/danh-gia', reviewData);
   },
 
+  // Chủ shop phản hồi / chỉnh sửa lời cảm ơn cho 1 đánh giá
+  replyToReview: async (reviewId, phanHoiShop) => {
+    return await api.put(`/interactions/danh-gia/${reviewId}/reply`, { phanHoiShop });
+  },
+
+  // Lấy cấu hình tự động cảm ơn khi khách đánh giá của Gian hàng
+  getReviewAutoReplyConfig: async (cuaHangId) => {
+    return await api.get(`/interactions/danh-gia/shop/${cuaHangId}/auto-reply`);
+  },
+
+  // Lưu cấu hình tự động cảm ơn khi khách đánh giá của Gian hàng
+  saveReviewAutoReplyConfig: async (cuaHangId, configData) => {
+    return await api.put(`/interactions/danh-gia/shop/${cuaHangId}/auto-reply`, configData);
+  },
+
+  // Gửi cảm ơn tự động hàng loạt cho các đánh giá chưa có phản hồi của shop
+  autoThankPendingReviews: async (cuaHangId) => {
+    return await api.post(`/interactions/danh-gia/shop/${cuaHangId}/auto-thank-pending`);
+  },
+
   // Lấy bình luận thật
   getComments: async (maHangHoa) => {
     try {

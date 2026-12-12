@@ -51,4 +51,14 @@ public class DanhGia extends BaseEntity {
     // CHỜ DUYỆT, ĐÃ DUYỆT, ẨN
     @Column(name = "trang_thai")
     private String trangThai = "ĐÃ DUYỆT";
+
+    // Phản hồi / Lời cảm ơn của Chủ gian hàng (tự động hoặc nhập tay)
+    @Column(name = "phan_hoi_shop", columnDefinition = "TEXT")
+    private String phanHoiShop;
+
+    @Column(name = "ngay_phan_hoi")
+    private java.time.LocalDateTime ngayPhanHoi;
+
+    @Column(name = "phan_hoi_tu_dong")
+    private Boolean phanHoiTuDong = false;
 }

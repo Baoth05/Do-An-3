@@ -338,6 +338,7 @@ const OrderReview = () => {
       // ĐÃ SỬA: Thêm await để chờ lưu đánh giá hoàn tất và bắt lỗi chính xác nếu thất bại
       const savedRaw = await reviewService.submitOrderReviews({
         orderId: order.id || order.maDonHang,
+        cuaHangId: order.cuaHangId ?? order.storeId ?? null,
         maDonHang: order.maDonHang,
         customer,
         items: preparedItems,
@@ -385,6 +386,28 @@ const OrderReview = () => {
               Đánh giá cho đơn hàng <strong>#{order?.maDonHang}</strong> đã được đăng thành công và
               hiển thị công khai tại trang chi tiết sản phẩm.
             </p>
+
+            {(firstReviewed?.shopReply || firstReviewed?.phanHoiShop) && (
+              <div
+                style={{
+                  margin: '16px auto 20px',
+                  maxWidth: '520px',
+                  textAlign: 'left',
+                  padding: '14px 16px',
+                  borderRadius: '10px',
+                  background: '#fff7ed',
+                  border: '1px solid #fed7aa',
+                  borderLeft: '4px solid #ea580c',
+                }}
+              >
+                <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#c2410c', marginBottom: '5px' }}>
+                  Lời cảm ơn từ {order?.tenShop || 'Gian hàng'}:
+                </div>
+                <div style={{ fontSize: '13.5px', color: '#334155', lineHeight: 1.55 }}>
+                  {firstReviewed.shopReply || firstReviewed.phanHoiShop}
+                </div>
+              </div>
+            )}
 
             <div className="success-actions">
               {targetProductId && (
