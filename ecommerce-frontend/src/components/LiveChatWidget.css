@@ -838,6 +838,14 @@
 }
 
 @media (max-width: 720px) {
+  .live-chat-floating-wrapper {
+    bottom: 14px;
+    right: 14px;
+  }
+  .chat-window-card {
+    max-width: calc(100vw - 24px);
+    max-height: calc(100vh - 96px);
+  }
   .widget-shopee-chat {
     flex-direction: column;
   }

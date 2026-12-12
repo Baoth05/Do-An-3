@@ -94,10 +94,14 @@ public class VoucherService {
     private final VoucherRepository voucherRepository;
 
     /**
-     * Lấy danh sách toàn bộ voucher của các cửa hàng.
+     * Lấy danh sách toàn bộ voucher đang còn hiệu lực của các cửa hàng.
      */
     public List<Voucher> findAllStoreVouchers() {
-        return voucherRepository.findByCuaHangIdIsNotNull();
+        LocalDateTime now = LocalDateTime.now();
+        return voucherRepository.findByCuaHangIdIsNotNull().stream()
+                .filter(v -> v.getSoLuongConLai() != null && v.getSoLuongConLai() > 0)
+                .filter(v -> v.getNgayHetHan() == null || !v.getNgayHetHan().isBefore(now))
+                .toList();
     }
 
     /**

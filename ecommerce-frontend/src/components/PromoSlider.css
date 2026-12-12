@@ -24,8 +24,9 @@
 .main-slider-box {
   position: relative;
   width: 100%;
-  /* Đã tăng từ 2.8 lên 3.3 để banner trải dài ra chiều ngang hơn */
-  aspect-ratio: 3.3 / 1; 
+  /* Đã tăng từ 2.8 lên 3.3 để banner trải dài ra chiều ngang hơn, giới hạn chiều cao khi zoom out */
+  aspect-ratio: 3.3 / 1;
+  max-height: clamp(220px, 28vw, 440px);
   background: #f5f5f5;
   border-radius: 4px;
   overflow: hidden;

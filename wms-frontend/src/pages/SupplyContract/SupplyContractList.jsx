@@ -108,19 +108,19 @@ const SupplyContractList = () => {
   const renderStatusBadge = (status) => {
     switch (status) {
       case 'CHO_ADMIN_DUYET':
-        return <span className="wms-sc-badge pending"><FiClock /> 1. Chờ Admin Duyệt V1</span>;
+        return <span className="wms-sc-badge pending"><FiClock /> Chờ Admin Duyệt V1</span>;
       case 'CHO_SHOP_KY':
-        return <span className="wms-sc-badge blue"><FiShield /> 2. Chờ Shop Ký Số</span>;
+        return <span className="wms-sc-badge blue"><FiShield /> Chờ Shop Ký Số</span>;
       case 'DA_KY_CHO_DUYET_KHO':
-        return <span className="wms-sc-badge purple"><FiCheckCircle /> 3. Đã Ký • Chờ Admin Chuyển Kho</span>;
+        return <span className="wms-sc-badge purple"><FiCheckCircle /> Đã Ký • Chờ Admin Chuyển Kho</span>;
       case 'CHUYEN_QUA_KHO':
-        return <span className="wms-sc-badge orange-alert"><FiBox /> 4. Chờ Thủ Kho Duyệt Lệnh</span>;
+        return <span className="wms-sc-badge orange-alert"><FiBox /> Chờ Thủ Kho Duyệt Lệnh</span>;
       case 'THU_KHO_DA_DUYET':
-        return <span className="wms-sc-badge teal-alert"><FiTruck /> 5. Thủ Kho Đã Duyệt • Chờ NV Lên Đơn</span>;
+        return <span className="wms-sc-badge teal-alert"><FiTruck /> Thủ Kho Đã Duyệt • Chờ NV Lên Đơn</span>;
       case 'DANG_GIAO_HANG':
-        return <span className="wms-sc-badge shipping"><FiTruck /> 6. Đang Giao Sang Shop</span>;
+        return <span className="wms-sc-badge shipping"><FiTruck /> Đang Giao Sang Shop</span>;
       case 'HOAN_THANH':
-        return <span className="wms-sc-badge completed"><FiCheck /> 7. Hoàn Tất (Shop Đã Nhận)</span>;
+        return <span className="wms-sc-badge completed"><FiCheck /> Đã Nhận</span>;
       case 'TU_CHOI':
         return <span className="wms-sc-badge rejected"><FiX /> Đã Từ Chối</span>;
       default:

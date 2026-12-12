@@ -18,8 +18,10 @@
 }
 
 .vouchers-container {
-  max-width: 1200px;
+  width: 100%;
+  max-width: var(--container-max, clamp(1200px, 88vw, 2400px));
   margin: 0 auto;
+  padding: 0 var(--container-pad, clamp(12px, 1.8vw, 28px));
 }
 
 /* ================= HERO HEADER ================= */
@@ -188,8 +190,8 @@
   position: relative;
   display: flex;
   align-items: center;
-  min-width: 280px;
-  flex: 0 1 320px;
+  min-width: min(100%, 240px);
+  flex: 0 1 340px;
 }
 
 .voucher-search-box .search-icon {
@@ -239,8 +241,8 @@
 /* ================= GRID VOUCHER CARDS ================= */
 .vouchers-list-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(430px, 1fr));
-  gap: 20px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
+  gap: clamp(14px, 1.4vw, 22px);
 }
 
 .big-voucher-card {

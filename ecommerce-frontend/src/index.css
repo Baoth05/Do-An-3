@@ -1,14 +1,36 @@
 /* src/index.css */
-* {
+:root {
+  /* Khung chứa co giãn linh hoạt: gọn trên mobile/zoom-in, mở rộng cân đối trên desktop/zoom-out */
+  --container-max: clamp(1200px, 88vw, 2400px);
+  --container-pad: clamp(12px, 1.8vw, 28px);
+}
+
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
+html,
 body {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
   margin: 0;
   padding: 0;
   background-color: #f8fafc;
   color: #0f172a;
   -webkit-font-smoothing: antialiased;
+}
+
+#root {
+  width: 100%;
+  min-height: 100vh;
+}
+
+img,
+video {
+  max-width: 100%;
 }
 
 button {

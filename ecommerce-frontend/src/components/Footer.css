@@ -47,9 +47,10 @@
 }
 
 .footer-container {
-  max-width: 1200px;
+  width: 100%;
+  max-width: var(--container-max, clamp(1200px, 88vw, 2400px));
   margin: 0 auto;
-  padding: 0 16px;
+  padding: 0 var(--container-pad, clamp(12px, 1.8vw, 28px));
 }
 
 /* ==========================================================================

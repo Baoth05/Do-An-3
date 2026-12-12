@@ -47,9 +47,10 @@
 }
 
 .cart-container {
-  max-width: 1240px;
+  width: 100%;
+  max-width: var(--container-max, clamp(1200px, 88vw, 2400px));
   margin: 0 auto;
-  padding: 0 20px;
+  padding: 0 var(--container-pad, clamp(12px, 1.8vw, 28px));
 }
 
 .tabular-num {
@@ -126,8 +127,8 @@
    ========================= */
 .cart-layout-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 368px;
-  gap: 24px;
+  grid-template-columns: minmax(0, 1fr) clamp(320px, 28vw, 440px);
+  gap: clamp(16px, 1.8vw, 28px);
   align-items: start;
 }
 

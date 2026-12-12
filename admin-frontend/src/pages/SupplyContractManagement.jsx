@@ -119,19 +119,19 @@ const SupplyContractManagement = () => {
   const renderStatusBadge = (status) => {
     switch (status) {
       case 'CHO_ADMIN_DUYET':
-        return <span className="admin-contract-badge pending-round1"><FiClock /> 1. Chờ Admin Duyệt Yêu Cầu</span>;
+        return <span className="admin-contract-badge pending-round1"><FiClock /> Chờ Admin Duyệt Yêu Cầu</span>;
       case 'CHO_SHOP_KY':
-        return <span className="admin-contract-badge pending-sign"><FiShield /> 2. Chờ Shop Ký Số</span>;
+        return <span className="admin-contract-badge pending-sign"><FiShield /> Chờ Shop Ký Số</span>;
       case 'DA_KY_CHO_DUYET_KHO':
-        return <span className="admin-contract-badge pending-round2"><FiCheckCircle /> 3. Đã Ký - Chờ Duyệt Chuyển Kho</span>;
+        return <span className="admin-contract-badge pending-round2"><FiCheckCircle /> Đã Ký - Chờ Duyệt Chuyển Kho</span>;
       case 'CHUYEN_QUA_KHO':
-        return <span className="admin-contract-badge warehouse"><FiBox /> 4. Đã Chuyển Kho - Chờ Thủ Kho Duyệt</span>;
+        return <span className="admin-contract-badge warehouse"><FiBox /> Đã Chuyển Kho - Chờ Thủ Kho Duyệt</span>;
       case 'THU_KHO_DA_DUYET':
-        return <span className="admin-contract-badge warehouse" style={{ background: '#ecfdf5', color: '#059669', borderColor: '#a7f3d0' }}><FiCheckCircle /> 5. Thủ Kho Đã Duyệt • Chờ Lên Đơn</span>;
+        return <span className="admin-contract-badge warehouse" style={{ background: '#ecfdf5', color: '#059669', borderColor: '#a7f3d0' }}><FiCheckCircle /> Thủ Kho Đã Duyệt • Chờ Lên Đơn</span>;
       case 'DANG_GIAO_HANG':
-        return <span className="admin-contract-badge shipping"><FiTruck /> 6. Đang Giao Sang Shop</span>;
+        return <span className="admin-contract-badge shipping"><FiTruck /> Đang Giao Sang Shop</span>;
       case 'HOAN_THANH':
-        return <span className="admin-contract-badge completed"><FiCheck /> 7. Hoàn Thành & Đã Nhập Kho</span>;
+        return <span className="admin-contract-badge completed"><FiCheck /> Đã Nhận</span>;
       case 'TU_CHOI':
         return <span className="admin-contract-badge rejected"><FiX /> Bị Từ Chối</span>;
       default:

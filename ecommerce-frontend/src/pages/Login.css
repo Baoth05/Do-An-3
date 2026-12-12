@@ -128,12 +128,15 @@
 }
 
 .utility-inner {
-    max-width: 1240px;
+    width: 100%;
+    max-width: var(--container-max, clamp(1200px, 88vw, 2400px));
     margin: 0 auto;
-    padding: 7px 24px;
+    padding: 7px var(--container-pad, clamp(12px, 1.8vw, 28px));
     display: flex;
     justify-content: space-between;
     align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
 }
 
 .utility-left {
@@ -182,12 +185,14 @@
 }
 
 .nav-inner {
-    max-width: 1240px;
+    width: 100%;
+    max-width: var(--container-max, clamp(1200px, 88vw, 2400px));
     margin: 0 auto;
-    padding: 12px 24px;
+    padding: 12px var(--container-pad, clamp(12px, 1.8vw, 28px));
     display: flex;
     justify-content: space-between;
     align-items: center;
+    flex-wrap: wrap;
     gap: 16px;
 }
 

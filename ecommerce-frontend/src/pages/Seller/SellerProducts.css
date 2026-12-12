@@ -105,7 +105,9 @@
   border: 1px solid #cbd5e1;
   padding: 8px 14px;
   border-radius: 8px;
-  width: 340px;
+  width: min(100%, 340px);
+  flex: 1 1 220px;
+  max-width: 400px;
 }
 
 .search-filter-box input {
@@ -122,6 +124,7 @@
 
 .status-filter-pills {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 

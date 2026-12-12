@@ -504,6 +504,128 @@ const getProductBrand = (product) => {
   return matchedBrand || DEFAULT_BRAND;
 };
 
+const PRICE_RANGE_OPTIONS = [
+  { value: 'ALL', label: 'Tất cả mức giá' },
+  { value: '1K_10K', label: 'Từ 1.000 đ - 10.000 đ' },
+  { value: '1K_3K', label: '1.000 đ - 3.000 đ' },
+  { value: '4K_6K', label: '4.000 đ - 6.000 đ' },
+  { value: '7K_10K', label: '7.000 đ - 10.000 đ' },
+  { value: 'OVER_10K', label: 'Trên 10.000 đ' },
+];
+
+const getPriceRangeLabel = (value) =>
+  PRICE_RANGE_OPTIONS.find((opt) => opt.value === value)?.label || '';
+
+/**
+ * Xen kẽ sản phẩm đều giữa các gian hàng (Weighted Smooth Interleaving)
+ * giúp tránh hiển thị liên tiếp nhiều sản phẩm của cùng một người bán
+ * và tránh đặt 2 thẻ trùng mã sản phẩm cạnh nhau.
+ */
+const interleaveProductsBySeller = (items) => {
+  if (!Array.isArray(items) || items.length <= 1) return items;
+
+  const bucketsMap = new Map();
+  items.forEach((item) => {
+    const sellerKey = String(item.khoHangId ?? item.cuaHangId ?? item.tenShop ?? 'default');
+    if (!bucketsMap.has(sellerKey)) {
+      bucketsMap.set(sellerKey, []);
+    }
+    bucketsMap.get(sellerKey).push(item);
+  });
+
+  if (bucketsMap.size <= 1) return [...items];
+
+  const buckets = Array.from(bucketsMap.entries()).map(([sellerKey, list]) => {
+    // Bên trong mỗi shop, rải đều theo danh mục/nhóm sản phẩm để không lặp loại liên tiếp
+    const catMap = new Map();
+    list.forEach((item) => {
+      const catKey = String(item.danhMuc || 'other').toLowerCase();
+      if (!catMap.has(catKey)) catMap.set(catKey, []);
+      catMap.get(catKey).push(item);
+    });
+    const catQueues = Array.from(catMap.values()).map((q) => ({
+      items: q,
+      idx: 0,
+      total: q.length,
+    }));
+    const mixedList = [];
+    while (mixedList.length < list.length) {
+      let bestCat = null;
+      let bestCatScore = Infinity;
+      for (const cq of catQueues) {
+        if (cq.idx >= cq.total) continue;
+        const score = (cq.idx + 0.5) / cq.total;
+        if (score < bestCatScore) {
+          bestCatScore = score;
+          bestCat = cq;
+        }
+      }
+      if (!bestCat) break;
+      mixedList.push(bestCat.items[bestCat.idx++]);
+    }
+
+    return {
+      sellerKey,
+      items: mixedList,
+      idx: 0,
+      total: mixedList.length,
+    };
+  });
+
+  // Sắp xếp shop nhiều sản phẩm hơn lên trước để phân phối nhịp đều
+  buckets.sort((a, b) => b.total - a.total);
+
+  const result = [];
+  let lastSeller = null;
+  let lastProductId = null;
+
+  while (result.length < items.length) {
+    const available = buckets.filter((b) => b.idx < b.total);
+    if (available.length === 0) break;
+
+    available.sort((a, b) => {
+      const scoreA = (a.idx + 0.5) / a.total;
+      const scoreB = (b.idx + 0.5) / b.total;
+      if (Math.abs(scoreA - scoreB) > 1e-6) return scoreA - scoreB;
+      if (a.sellerKey === lastSeller && b.sellerKey !== lastSeller) return 1;
+      if (b.sellerKey === lastSeller && a.sellerKey !== lastSeller) return -1;
+      return b.total - a.total;
+    });
+
+    let chosen = available[0];
+    // Nếu shop đứng đầu trùng với shop vừa hiển thị và có shop khác bám sát nhịp, ưu tiên đảo shop
+    if (chosen.sellerKey === lastSeller && available.length > 1) {
+      const alt = available[1];
+      const chosenScore = (chosen.idx + 0.5) / chosen.total;
+      const altScore = (alt.idx + 0.5) / alt.total;
+      if (altScore - chosenScore < 0.08) {
+        chosen = alt;
+      }
+    }
+
+    // Tránh đặt 2 thẻ cùng sanPhamId đứng ngay cạnh nhau nếu còn sản phẩm khác trong cùng shop
+    let nextItem = chosen.items[chosen.idx];
+    const nextPid = String(nextItem?.sanPhamId ?? '');
+    if (nextPid && nextPid === lastProductId && chosen.idx + 1 < chosen.total) {
+      const swapIdx = chosen.items.findIndex(
+        (cand, i) => i > chosen.idx && String(cand?.sanPhamId ?? '') !== lastProductId
+      );
+      if (swapIdx !== -1) {
+        chosen.items[chosen.idx] = chosen.items[swapIdx];
+        chosen.items[swapIdx] = nextItem;
+        nextItem = chosen.items[chosen.idx];
+      }
+    }
+
+    chosen.idx += 1;
+    result.push(nextItem);
+    lastSeller = chosen.sellerKey;
+    lastProductId = String(nextItem?.sanPhamId ?? '');
+  }
+
+  return result;
+};
+
 const MarketplaceHome = () => {
   const [products, setProducts] = useState([]);
   const [stores, setStores] = useState([]);
@@ -749,19 +871,25 @@ const MarketplaceHome = () => {
         matchQuery = nameMatch || skuMatch || shopMatch || catMatch;
       }
 
-      const price = p.giaBanHienTai || p.giaBan || 0;
+      const price = Number(p.giaBanHienTai ?? p.giaBan ?? 0);
       let matchPrice = true;
-      if (priceRange === 'UNDER_5M') matchPrice = price < 5000000;
-      else if (priceRange === '5M_20M') matchPrice = price >= 5000000 && price <= 20000000;
-      else if (priceRange === 'OVER_20M') matchPrice = price > 20000000;
+      if (priceRange === '1K_10K') matchPrice = price >= 1000 && price <= 10000;
+      else if (priceRange === '1K_3K') matchPrice = price >= 1000 && price <= 3000;
+      else if (priceRange === '4K_6K') matchPrice = price > 3000 && price <= 6000;
+      else if (priceRange === '7K_10K') matchPrice = price > 6000 && price <= 10000;
+      else if (priceRange === 'OVER_10K') matchPrice = price > 10000;
 
       return matchCat && matchStore && matchQuery && matchPrice;
     });
 
+    // Luôn xen kẽ đều theo gian hàng trước; nếu có tiêu chí sắp xếp cụ thể thì sort ổn định
+    // để các sản phẩm đồng hạng (vd cùng mức giá) vẫn giữ thứ tự xen kẽ người bán.
+    result = interleaveProductsBySeller(result);
+
     if (sortBy === 'PRICE_ASC') {
-      result.sort((a, b) => (a.giaBanHienTai || a.giaBan) - (b.giaBanHienTai || b.giaBan));
+      result.sort((a, b) => Number(a.giaBanHienTai ?? a.giaBan ?? 0) - Number(b.giaBanHienTai ?? b.giaBan ?? 0));
     } else if (sortBy === 'PRICE_DESC') {
-      result.sort((a, b) => (b.giaBanHienTai || b.giaBan) - (a.giaBanHienTai || a.giaBan));
+      result.sort((a, b) => Number(b.giaBanHienTai ?? b.giaBan ?? 0) - Number(a.giaBanHienTai ?? a.giaBan ?? 0));
     } else if (sortBy === 'SOLD') {
       result.sort((a, b) => (b.soLuongDaBan || 0) - (a.soLuongDaBan || 0));
     } else if (sortBy === 'RATING') {
@@ -1186,10 +1314,11 @@ const MarketplaceHome = () => {
                   <FiFilter /> Mức giá:
                 </label>
                 <select value={priceRange} onChange={(e) => setPriceRange(e.target.value)}>
-                  <option value="ALL">Tất cả mức giá</option>
-                  <option value="UNDER_5M">Dưới 5 triệu</option>
-                  <option value="5M_20M">Từ 5 - 20 triệu</option>
-                  <option value="OVER_20M">Trên 20 triệu</option>
+                  {PRICE_RANGE_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
                 </select>
               </div>
 
@@ -1214,6 +1343,12 @@ const MarketplaceHome = () => {
               <span className="active-filter-badge">
                 Danh mục: {activeCategoryObj.label}{' '}
                 <FiX onClick={() => setSelectedCategory('ALL')} />
+              </span>
+            )}
+            {priceRange !== 'ALL' && (
+              <span className="active-filter-badge">
+                Mức giá: {getPriceRangeLabel(priceRange)}{' '}
+                <FiX onClick={() => setPriceRange('ALL')} />
               </span>
             )}
             {selectedStore !== 'ALL' && (

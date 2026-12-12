@@ -458,7 +458,7 @@
 
 .shopee-category-grid {
   display: grid;
-  grid-template-columns: repeat(8, 1fr);
+  grid-template-columns: repeat(auto-fill, minmax(clamp(112px, 10.5vw, 160px), 1fr));
 }
 
 .shopee-cat-item {
@@ -640,8 +640,8 @@
    ========================================================================== */
 .shopee-products-grid {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(clamp(175px, 15.5vw, 235px), 1fr));
+  gap: clamp(8px, 1vw, 14px);
 }
 
 .shopee-product-card {
@@ -1097,18 +1097,9 @@
   .official-stores-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .shopee-category-grid {
-    grid-template-columns: repeat(4, 1fr);
-  }
-  .shopee-products-grid {
-    grid-template-columns: repeat(4, 1fr);
-  }
 }
 
 @media (max-width: 860px) {
-  .shopee-products-grid {
-    grid-template-columns: repeat(3, 1fr);
-  }
   .trust-subtitle,
   .trust-divider:last-of-type {
     display: none;
@@ -1326,7 +1317,7 @@
    ========================================================================== */
 .daily-voucher-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
   gap: 14px;
   padding: 18px 20px 20px;
 }
@@ -1595,20 +1586,9 @@
   cursor: default;
 }
 
-@media (max-width: 1180px) {
-  .daily-voucher-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 760px) {
-  .daily-voucher-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
 @media (max-width: 480px) {
   .daily-voucher-grid {
     grid-template-columns: 1fr;
+    padding: 14px;
   }
 }

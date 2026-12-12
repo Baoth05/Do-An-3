@@ -22,4 +22,5 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     List<Order> findByCuaHangIdOrderByCreatedAtDesc(Long cuaHangId);
     List<Order> findByMaGiaoDichGoc(String maGiaoDichGoc);
     List<Order> findByTrangThaiDonHangAndCreatedAtBefore(String trangThaiDonHang, LocalDateTime createdBefore);
+    boolean existsByVoucherId(Long voucherId);
 }

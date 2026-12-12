@@ -163,16 +163,7 @@ const buildSimilarProducts = (currentProduct, allProducts, limit = SIMILAR_MAX_I
       else if (diffRatio <= 0.6) score += 8;
     }
 
-    // 4. Cùng gian hàng (điểm cộng nhẹ)
-    if (
-      currentProduct.khoHangId != null &&
-      item.khoHangId != null &&
-      String(currentProduct.khoHangId) === String(item.khoHangId)
-    ) {
-      score += 5;
-    }
-
-    // 5. Ưu tiên sản phẩm còn hàng và có lượt bán tốt
+    // 4. Ưu tiên sản phẩm còn hàng và có lượt bán tốt
     const stock = item.soLuongKhaDung ?? item.soLuongThucTe ?? item.soLuongTon ?? 0;
     if (stock > 0) score += 5;
     const sold = Number(item.soLuongDaBan || 0);
@@ -185,14 +176,41 @@ const buildSimilarProducts = (currentProduct, allProducts, limit = SIMILAR_MAX_I
     });
   }
 
-  return scored
-    .sort((a, b) => {
-      if (b._similarityScore !== a._similarityScore) {
-        return b._similarityScore - a._similarityScore;
+  const ranked = scored.sort((a, b) => {
+    if (b._similarityScore !== a._similarityScore) {
+      return b._similarityScore - a._similarityScore;
+    }
+    return Number(b.soLuongDaBan || 0) - Number(a.soLuongDaBan || 0);
+  });
+
+  // Xen kẽ nhẹ giữa các gian hàng để danh sách sản phẩm tương tự đa dạng người bán
+  const sellerQueues = [];
+  const sellerMap = new Map();
+  for (const item of ranked) {
+    const key = String(item.khoHangId ?? item.cuaHangId ?? item.tenShop ?? 'default');
+    if (!sellerMap.has(key)) {
+      const q = [];
+      sellerMap.set(key, q);
+      sellerQueues.push(q);
+    }
+    sellerMap.get(key).push(item);
+  }
+
+  const interleaved = [];
+  let round = 0;
+  while (interleaved.length < limit) {
+    let added = false;
+    for (const q of sellerQueues) {
+      if (round < q.length && interleaved.length < limit) {
+        interleaved.push(q[round]);
+        added = true;
       }
-      return Number(b.soLuongDaBan || 0) - Number(a.soLuongDaBan || 0);
-    })
-    .slice(0, limit);
+    }
+    if (!added) break;
+    round += 1;
+  }
+
+  return interleaved;
 };
 
 /**
@@ -742,10 +760,13 @@ const ProductDetail = () => {
   const originalPrice = getOriginalPrice(product);
   const hasDiscount = originalPrice > price;
 
-  const avgRating =
-    reviews.length > 0
-      ? (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1)
-      : '5.0';
+  const hasReviews = reviews.length > 0;
+  const avgRatingValue = hasReviews
+    ? reviews.reduce((sum, r) => sum + Number(r.rating || 0), 0) / reviews.length
+    : 0;
+  const avgRating = hasReviews ? avgRatingValue.toFixed(1) : '0';
+  const filledStars = hasReviews ? Math.min(5, Math.max(0, Math.round(avgRatingValue))) : 0;
+  const starDisplay = '★'.repeat(filledStars) + '☆'.repeat(5 - filledStars);
 
   const countByStar = (star) => reviews.filter((r) => r.rating === star).length;
   const countWithComment = reviews.filter((r) => r.comment.length > 0).length;
@@ -865,8 +886,10 @@ const ProductDetail = () => {
             <h2 className="detail-title">{product.tenSanPham}</h2>
 
             <div className="detail-rating-meta">
-              <span className="rating-num shopee-accent">{avgRating}</span>
-              <span className="stars">{'★'.repeat(Math.round(Number(avgRating)))}</span>
+              <span className={`rating-num ${hasReviews ? 'shopee-accent' : 'no-rating'}`}>
+                {avgRating}
+              </span>
+              <span className={`stars ${hasReviews ? '' : 'empty-stars'}`}>{starDisplay}</span>
               <span className="divider">|</span>
               <span className="reviews-count-meta">
                 <strong>{reviews.length}</strong> Đánh Giá
@@ -1098,11 +1121,11 @@ const ProductDetail = () => {
           {/* Khung Điểm Trung Bình & Bộ Lọc Sao */}
           <div className="shopee-rating-overview-box">
             <div className="rating-score-col">
-              <div className="score-big-row">
+              <div className={`score-big-row ${hasReviews ? '' : 'no-rating'}`}>
                 <strong>{avgRating}</strong> <span>trên 5</span>
               </div>
-              <div className="score-stars-row">
-                {'★'.repeat(Math.round(Number(avgRating)))}
+              <div className={`score-stars-row ${hasReviews ? '' : 'empty-stars'}`}>
+                {starDisplay}
               </div>
             </div>
 

@@ -101,12 +101,14 @@
 }
 
 .header-inner {
-  max-width: 1200px;
+  width: 100%;
+  max-width: var(--container-max, clamp(1200px, 88vw, 2400px));
   margin: 0 auto;
-  padding: 12px 24px;
+  padding: 12px var(--container-pad, clamp(12px, 1.8vw, 28px));
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 16px;
 }
 

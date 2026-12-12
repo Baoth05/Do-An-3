@@ -82,6 +82,7 @@ const SellerVouchers = () => {
       alert(err.message);
       return;
     }
+    setVouchers((prev) => prev.filter((item) => item.maVoucher !== maVoucher));
     setAlertNotice(`Đã hủy phát hành mã "${maVoucher}"!`);
     setTimeout(() => setAlertNotice(''), 3000);
     await fetchVouchers();

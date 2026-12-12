@@ -5,8 +5,10 @@
 }
 
 .profile-edit-shell {
-  max-width: 1120px;
+  width: 100%;
+  max-width: var(--container-max, clamp(1200px, 88vw, 2400px));
   margin: 0 auto;
+  padding: 0 var(--container-pad, clamp(12px, 1.8vw, 28px));
 }
 
 .profile-edit-topbar {
@@ -44,8 +46,8 @@
 
 .profile-edit-grid {
   display: grid;
-  grid-template-columns: 320px 1fr;
-  gap: 24px;
+  grid-template-columns: clamp(280px, 26vw, 380px) minmax(0, 1fr);
+  gap: clamp(16px, 2vw, 28px);
   align-items: start;
 }
 

@@ -164,7 +164,7 @@
 
 .six-steps-bar {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr));
   gap: 10px;
   position: relative;
 }
@@ -779,4 +779,13 @@
   background: #ffffff;
   border-radius: 14px;
   border: 1px solid #e2e8f0;
+}
+
+@media (max-width: 960px) {
+  .signing-body-grid,
+  .contract-info-grid,
+  .parties-sign-grid {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
 }

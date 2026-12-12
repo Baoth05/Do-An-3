@@ -10,7 +10,7 @@
 
 /* ==================== 1. SIDEBAR TỐI HIỆN ĐẠI (SLATE 900) ==================== */
 .seller-sidebar {
-  width: 276px;
+  width: clamp(228px, 18vw, 286px);
   background: linear-gradient(180deg, #0f172a 0%, #111c33 100%);
   color: #e2e8f0;
   display: flex;
@@ -348,18 +348,19 @@
 }
 
 .seller-top-navbar {
-  height: 66px;
+  min-height: 66px;
   background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid #e2e8f0;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 28px;
+  flex-wrap: wrap;
+  padding: 8px clamp(14px, 2vw, 28px);
   position: sticky;
   top: 0;
   z-index: 15;
-  gap: 16px;
+  gap: 10px 16px;
 }
 
 .navbar-left {
@@ -513,8 +514,9 @@
 
 /* ==================== 6. NỘI DUNG CHÍNH ==================== */
 .seller-content-body {
-  padding: 24px 28px 36px 28px;
+  padding: clamp(16px, 2vw, 28px) clamp(14px, 2.2vw, 32px) 36px;
   flex: 1;
+  min-width: 0;
 }
 
 .seller-error-alert {
