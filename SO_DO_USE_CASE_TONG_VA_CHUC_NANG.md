@@ -2,7 +2,7 @@
 
 > **Hệ thống:** CTUT Gear — Quản trị Kho vận 2 tầng kết hợp Sàn TMĐT đa gian hàng (`DA-TMDT-04`)  
 > **Định dạng:** Mermaid Diagrams (render trực tiếp trên GitHub, VS Code, hoặc xuất ảnh PNG/SVG tại `https://mermaid.live`)  
-> **Cập nhật theo mã nguồn:** 01/12/2026
+> **Cập nhật theo mã nguồn:** 12/12/2026
 
 ---
 
@@ -13,7 +13,8 @@
 4. [Use Case Phân Hệ 3: Ví CTUT Pay, Chuyển Khoản VietQR, P2P & Webhook (`payment-service`)](#4-use-case-phân-hệ-3-ví-ctut-pay-chuyển-khoản-vietqr-p2p--webhook-payment-service)
 5. [Use Case Phân Hệ 4: Kênh Người Bán & Hợp Đồng Cung Ứng B2B 7 Bước (`wms-core-service`)](#5-use-case-phân-hệ-4-kênh-người-bán--hợp-đồng-cung-ứng-b2b-7-bước-wms-core-service)
 6. [Use Case Phân Hệ 5: Kho Tổng WMS, Thẻ Kho & Báo Cáo Tài Chính (`wms-core-service`)](#6-use-case-phân-hệ-5-kho-tổng-wms-thẻ-kho--báo-cáo-tài-chính-wms-core-service)
-7. [Use Case Phân Hệ 6: Bình Luận Hỏi Đáp & Đánh Giá Sản Phẩm (`interaction-service`)](#7-use-case-phân-hệ-6-bình-luận-hỏi-đáp--đánh-giá-sản-phẩm-interaction-service)
+7. [Use Case Phân Hệ 6: Bình Luận Hỏi Đáp, Đánh Giá & Chat Shop (`interaction-service`)](#7-use-case-phân-hệ-6-bình-luận-hỏi-đáp-đánh-giá--chat-shop-interaction-service)
+8. [Use Case Phân Hệ 7: Cầu Nối Đơn Vị Vận Chuyển (`shipping_frontend :5176`)](#8-use-case-phân-hệ-7-cầu-nối-đơn-vị-vận-chuyển-shipping_frontend-5176)
 
 ---
 
@@ -39,7 +40,7 @@ flowchart LR
         end
 
         subgraph UC_SHOP["2. Sàn TMĐT & Đơn hàng"]
-            UC06(["UC-06 Xem sàn theo hãng, tìm kiếm & vào chi tiết mới thêm giỏ"])
+            UC06(["UC-06 Xem sàn xen kẽ đa shop, lọc giá 1k–10k & chi tiết SP responsive"])
             UC07(["UC-07 Quản lý giỏ hàng đa shop"])
             UC08(["UC-08 Đặt hàng tách đơn & Áp Voucher 2 tầng / 5 mã ngày"])
             UC09(["UC-09 Theo dõi & Hủy đơn chưa xuất kho"])
@@ -58,9 +59,9 @@ flowchart LR
         subgraph UC_SELLER["4. Kênh Người Bán & HĐ B2B"]
             UC17(["UC-17 Quản lý hồ sơ & Giao diện gian hàng"])
             UC18(["UC-18 Lập & Ký số Hợp đồng cung ứng B2B"])
-            UC19(["UC-19 Xác nhận nhận hàng vào kho shop"])
-            UC20(["UC-20 Chỉnh sửa nhiều ảnh, định giá & mở bán"])
-            UC21(["UC-21 Tạo & Ngừng phát hành Voucher shop"])
+            UC19(["UC-19 Xác nhận nhận hàng vào kho shop (Trạng thái Đã Nhận)"])
+            UC20(["UC-20 Chỉnh sửa nhiều ảnh, thông số kỹ thuật, định giá & mở bán"])
+            UC21(["UC-21 Tạo & Xóa/Hủy phát hành Voucher shop (lọc ẩn mã hết hạn)"])
             UC22(["UC-22 Xử lý đơn shop & Bàn giao ĐVVC"])
         end
 
@@ -142,17 +143,17 @@ flowchart LR
     Job(["PaymentTimeoutJob\n(Mỗi 5 phút)"])
 
     subgraph SUB_ORDER["Phân hệ Mua sắm, Đơn hàng & Voucher (Port 8082 - order_db)"]
-        O1(["Xem sản phẩm mở bán, trang shop & tìm kiếm"])
+        O1(["Xem sản phẩm xen kẽ đa shop, lọc giá 1.000đ–10.000đ & xem chi tiết (0 sao mặc định)"])
         O2(["Lưu sản phẩm Yêu thích & Lịch sử đã xem"])
         O3(["Thêm sản phẩm vào Giỏ hàng đa shop\n(Bắt buộc đăng nhập)"])
-        O4(["Lưu & Sử dụng Voucher toàn sàn / Voucher shop / 5 mã ngày"])
+        O4(["Lưu & Sử dụng Voucher toàn sàn / Voucher shop còn hiệu lực / 5 mã ngày"])
         O5(["Đặt hàng Checkout đa gian hàng\n(Tách đơn DH-* theo từng shop)"])
         O6(["Tra giá & Tồn khả dụng thật từ wms-core"])
         O7(["Phân bổ giảm giá sàn theo tỷ trọng\n& Khóa @Version trừ lượt Voucher"])
         O8(["Tạo Phiếu xuất kho giữ chỗ (Sau commit)"])
         O9(["Xem đơn mua (/profile, /my-orders)"])
         O10(["Hủy đơn chưa xuất kho thực tế\n(Nhả tồn & Hoàn lượt Voucher)"])
-        O11(["Tạo / Ngừng phát hành Voucher gian hàng"])
+        O11(["Tạo & Xóa/Hủy phát hành Voucher gian hàng\n(Xóa hẳn nếu chưa dùng / Hủy mềm nếu đã gắn đơn)"])
         O12(["Tạo / Ngừng Voucher toàn sàn & Sinh 5 voucher theo Thứ 2–CN"])
         O13(["Tự động hủy đơn online quá hạn 30 phút"])
     end
@@ -218,6 +219,7 @@ flowchart LR
     Admin(["Quản trị viên\n(ADMIN)"])
     Manager(["Thủ kho\n(THUKHO / WAREHOUSE_MANAGER)"])
     Staff(["Nhân viên kho\n(NVKHO / WAREHOUSE_STAFF)"])
+    Shipper(["Đơn vị vận chuyển\n(SHIPPER / CARRIER)"])
 
     subgraph SUB_SELLER["Phân hệ Kênh Người Bán & Hợp đồng B2B (Port 8081 - wms_core_db)"]
         S1(["Cập nhật thông tin & ảnh bìa/avatar Gian hàng"])
@@ -227,17 +229,19 @@ flowchart LR
         S5(["(API dự phòng) Admin duyệt chuyển qua Kho Tổng"])
         S6(["Bước 5: Thủ kho duyệt xuống cho NV lên đơn\n(Chặn NVKHO duyệt thay)"])
         S7(["Bước 6: Xuất hàng Kho Tổng tại /actual-exports\n(NV kho hoặc Thủ kho xuất kho)"])
-        S8(["Bước 7: Chủ shop xác nhận đã nhận hàng\n(Cộng tồn kho shop + Ghi Thẻ kho)"])
+        S7B(["Cầu nối ĐVVC (:5176): Xác nhận nhận từ Kho Tổng\n→ Đang giao → Giao thành công (DA_GIAO_THANH_CONG)"])
+        S8(["Bước 7: Chủ shop xác nhận đã nhận hàng\n(Trạng thái Đã Nhận • Cộng tồn kho shop + Ghi Thẻ kho)"])
         S9(["Từ chối / Rút hợp đồng trước bước 6"])
-        S10(["Định giá bán lẻ, thêm nhiều ảnh & Bật đăng bán"])
+        S10(["Định giá bán lẻ, nhiều ảnh, thông số kỹ thuật & Bật đăng bán"])
         S11(["Tiếp nhận đơn shop (CONFIRMED)"])
         S12(["Bàn giao ĐVVC & Hoàn tất đơn\n(Kiểm tra WMS đã xuất kho HOÀN THÀNH)"])
     end
 
     Seller --> S1 & S2 & S4 & S8 & S9 & S10 & S11 & S12
-    Admin --> S3 & S5 & S6 & S7 & S9
+    Admin --> S3 & S5 & S6 & S7 & S7B & S9
     Manager --> S6 & S7 & S9
     Staff --> S7 & S9
+    Shipper --> S7B
 ```
 
 ---
@@ -269,7 +273,7 @@ flowchart LR
 
 ---
 
-## 7. USE CASE PHÂN HỆ 6: BÌNH LUẬN HỎI ĐÁP & ĐÁNH GIÁ SẢN PHẨM (`interaction-service`)
+## 7. USE CASE PHÂN HỆ 6: BÌNH LUẬN HỎI ĐÁP, ĐÁNH GIÁ & CHAT SHOP (`interaction-service`)
 
 ```mermaid
 flowchart LR
@@ -279,7 +283,7 @@ flowchart LR
     OrderSvc(["order-service\n(GET /orders/purchased)"])
 
     subgraph SUB_INTER["Phân hệ Tương tác & Chat Shop (Port 8083 - inter_db)"]
-        I1(["Xem bình luận & đánh giá theo Sản phẩm / Shop"])
+        I1(["Xem bình luận & đánh giá theo Sản phẩm / Shop\n(Hiển thị 0 sao nếu chưa có đánh giá)"])
         I2(["Gửi bình luận hỏi đáp mới"])
         I3(["Trả lời bình luận (Cây cha-con parent_id)"])
         I4(["Gửi đánh giá 1-5 sao"])
@@ -292,4 +296,33 @@ flowchart LR
     Seller --> I3 & I6
     I4 -. "<<include>>" .-> I5
     I5 --> OrderSvc
+```
+
+---
+
+## 8. USE CASE PHÂN HỆ 7: CẦU NỐI ĐƠN VỊ VẬN CHUYỂN (`shipping_frontend :5176`)
+
+```mermaid
+flowchart LR
+    Shipper(["Đơn vị vận chuyển\n(SHIPPER / CARRIER)"])
+    Admin(["Quản trị viên\n(ADMIN)"])
+    WMS(["wms-core-service (:8081)\n/supply-contracts/carrier"])
+    OrderSvc(["order-service (:8082)\n/orders/carrier"])
+
+    subgraph SUB_SHIP["Phân hệ Điều Phối Đơn Vị Vận Chuyển (Port 5176)"]
+        SH1(["Đăng nhập cổng vận chuyển (JWT role SHIPPER / ADMIN)"])
+        SH2(["Xem tổng quan vận đơn 2 luồng\n(B2B Kho Tổng → Shop & Bán lẻ Shop → Khách)"])
+        SH3(["Bước 1: Xác nhận đã lấy hàng từ Kho Tổng / Chủ Shop\n(CONFIRM_PICKUP → DA_NHAN_TU_KHO / PICKED_UP)"])
+        SH4(["Bước 2: Bắt đầu giao hàng tới điểm nhận\n(START_DELIVERY → DANG_GIAO / DELIVERING)"])
+        SH5(["Bước 3: Xác nhận giao hàng thành công\n(CONFIRM_DELIVERED → DA_GIAO_THANH_CONG / DELIVERED)"])
+        SH6(["Ghi dấu vết minh bạch người xác nhận & mốc thời gian\n(van_chuyen_nguoi_xac_nhan, *_ngay)"])
+    end
+
+    Shipper --> SH1 & SH2 & SH3 & SH4 & SH5
+    Admin --> SH1 & SH2 & SH3 & SH4 & SH5
+    SH3 -. "<<include>>" .-> SH6
+    SH4 -. "<<include>>" .-> SH6
+    SH5 -. "<<include>>" .-> SH6
+    SH2 --> WMS & OrderSvc
+    SH6 --> WMS & OrderSvc
 ```

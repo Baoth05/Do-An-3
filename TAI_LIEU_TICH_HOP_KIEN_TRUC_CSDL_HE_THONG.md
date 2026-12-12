@@ -159,7 +159,8 @@ flowchart LR
     S1["[1] Shop lập HĐ\nCHO_SHOP_KY\n(giá sỉ +1..5%, tự duyệt V1)"] --> S3["[3] Chủ shop ký số PIN\nCHUYEN_QUA_KHO\n(SHA-256, tự duyệt V2)"]
     S3 --> S5["[5] Thủ kho duyệt xuống\nTHU_KHO_DA_DUYET\n(chặn NVKHO duyệt thay)"]
     S5 --> S6["[6] Xuất tại /actual-exports\nDANG_GIAO_HANG\n(NV kho hoặc Thủ kho xuất Kho Tổng)"]
-    S6 --> S7["[7] Chủ shop nhận hàng\nHOAN_THANH\n(cộng tồn shop + Thẻ kho)"]
+    S6 --> S6B["[ĐVVC :5176] 3 bước giao nhận\nDA_NHAN_TU_KHO → DANG_GIAO\n→ DA_GIAO_THANH_CONG"]
+    S6B --> S7["[7] Chủ shop nhận hàng\nHOAN_THANH (Đã Nhận)\n(cộng tồn shop + Thẻ kho)"]
 ```
 
 ---
@@ -174,8 +175,9 @@ flowchart LR
     Seller(["🏪 Chủ cửa hàng\nSTORE_OWNER"])
     Staff(["📦 Nhân viên kho\nNVKHO / WAREHOUSE_STAFF"])
     Manager(["🛡️ Thủ kho\nTHUKHO / WAREHOUSE_MANAGER"])
+    Shipper(["🚚 Đơn vị vận chuyển\nSHIPPER / CARRIER"])
     Admin(["👑 Quản trị viên\nADMIN"])
-    Sys(["⚙️ Hệ thống tự động\nMoMo IPN & Scheduler"])
+    Sys(["⚙️ Hệ thống tự động\nBank Webhook, MoMo IPN & Scheduler"])
 
     subgraph UC_AUTH["Phân hệ Định danh & Hồ sơ (identity-service)"]
         UC1(["UC-01 Đăng ký / Đăng nhập JWT"])
@@ -222,11 +224,16 @@ flowchart LR
         UC30(["UC-30 Xem Báo cáo Tài chính tách luồng B2B & GMV"])
     end
 
+    subgraph UC_SHIP["Phân hệ Cầu nối Đơn vị vận chuyển (shipping_frontend :5176)"]
+        UC31(["UC-31 Xác nhận lấy hàng, giao hàng & giao thành công (B2B & Bán lẻ)"])
+    end
+
     Customer --> UC1 & UC2 & UC3 & UC4 & UC5 & UC7 & UC8 & UC9 & UC10 & UC11 & UC13 & UC14 & UC15 & UC16
     Seller --> UC1 & UC2 & UC3 & UC4 & UC13 & UC14 & UC15 & UC16 & UC19 & UC20 & UC21 & UC22 & UC23 & UC24
     Staff --> UC1 & UC25 & UC26 & UC28 & UC29
     Manager --> UC1 & UC25 & UC26 & UC27 & UC28 & UC29
-    Admin --> UC1 & UC6 & UC17 & UC20 & UC23 & UC25 & UC27 & UC30
+    Shipper --> UC1 & UC31
+    Admin --> UC1 & UC6 & UC17 & UC20 & UC23 & UC25 & UC27 & UC30 & UC31
     Sys --> UC12 & UC18
 ```
 
@@ -941,6 +948,13 @@ erDiagram
         varchar ky_ma_chu_ky_so
         bigint xuat_phieu_id
         varchar xuat_ma_phieu
+        varchar xuat_don_vi_van_chuyen
+        varchar van_chuyen_trang_thai
+        varchar van_chuyen_nguoi_xac_nhan
+        timestamp van_chuyen_nhan_ngay
+        timestamp van_chuyen_giao_ngay
+        timestamp van_chuyen_hoan_thanh_ngay
+        text van_chuyen_ghi_chu
         timestamp ngay_tao
         timestamp ngay_hoan_thanh
     }
@@ -1011,6 +1025,10 @@ erDiagram
         varchar trang_thai_don_hang
         varchar trang_thai_thanh_toan
         varchar trang_thai_giao_hang
+        varchar van_chuyen_nguoi_xac_nhan
+        timestamp van_chuyen_nhan_ngay
+        timestamp van_chuyen_giao_ngay
+        timestamp van_chuyen_giao_thanh_cong_ngay
         timestamp created_at
         timestamp updated_at
     }

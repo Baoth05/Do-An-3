@@ -3,7 +3,7 @@
 > **Hệ thống:** CTUT Gear — Quản trị Kho vận 2 tầng kết hợp Sàn TMĐT đa gian hàng (`DA-TMDT-04`)  
 > **Kiến trúc:** 5 Microservices + 5 Database PostgreSQL độc lập (26 Entity + 1 bảng trung gian = 27 bảng)  
 > **Định dạng:** Mermaid Diagrams (render trực tiếp trên GitHub, VS Code, hoặc xuất ảnh PNG/SVG tại `https://mermaid.live`)  
-> **Cập nhật theo mã nguồn:** 07/12/2026
+> **Cập nhật theo mã nguồn:** 12/12/2026
 
 ---
 
@@ -526,9 +526,21 @@ classDiagram
         +getChartData() List~Map~
         +getStrategicReport() Map
     }
+    class VoucherController {
+        +getAllVouchers() ResponseEntity
+        +getDailyVouchers() ResponseEntity
+        +getGlobalVouchers() ResponseEntity
+        +getStoreVouchers(Long) ResponseEntity
+        +getAllStoreVouchers() ResponseEntity
+        +checkVoucher(String) ResponseEntity
+        +createVoucher(Voucher) ResponseEntity
+        +deactivateVoucher(String) ResponseEntity
+    }
     class VoucherService {
         +ensureDailyVouchers(LocalDate) List~Voucher~
-        +getDailyVouchers() List~Voucher~
+        +getTodayDailyVouchers() List~Voucher~
+        +getActiveGlobalVouchers() List~Voucher~
+        +findAllStoreVouchers() List~Voucher~
     }
     class ChatMessageService {
         +getCustomerMessages(Long) List~ChatMessage~
@@ -543,11 +555,13 @@ classDiagram
     }
 
     AuthenticationFilter ..> AuthController : routes /auth/**
-    AuthenticationFilter ..> OrderController : routes /orders/**, /vouchers/**
+    AuthenticationFilter ..> OrderController : routes /orders/**
+    AuthenticationFilter ..> VoucherController : routes /vouchers/**
     AuthenticationFilter ..> PaymentController : routes /payments/**
     AuthenticationFilter ..> WalletController : routes /payments/wallet/**
     AuthController --> AuthService
     OrderController --> OrderService
+    VoucherController --> VoucherService
     PaymentTimeoutJob --> OrderService : cancel expired orders
     PaymentController --> PaymentService
     PaymentController --> CryptoPaymentService
@@ -646,10 +660,14 @@ erDiagram
     }
     kho_va_cua_hang {
         bigint id PK
-        varchar ma_kho UK
+        varchar ma_kho_cua_hang UK
         varchar ten_kho_cua_hang
-        varchar dia_chi
+        text dia_chi
+        varchar so_dien_thoai
+        varchar email
+        int suc_chua_toi_da
         varchar loai_hinh
+        text mo_ta_gian_hang
         bigint quan_ly_id "LFK -> nguoi_dung.id"
         bigint kho_cha_id FK
         text anh_dai_dien_shop
@@ -660,11 +678,12 @@ erDiagram
         text chinh_sach_giao_hang
         text hinh_anh_cua_hang
         varchar trang_thai
+        timestamp ngay_tao
     }
     ton_kho {
         bigint id PK
         bigint san_pham_id FK
-        bigint kho_hang_id FK
+        bigint kho_cua_hang_id FK
         int so_luong_thuc_te
         int so_luong_kha_dung
         int so_luong_canh_bao
@@ -738,18 +757,31 @@ erDiagram
         varchar ma_hop_dong UK
         bigint cua_hang_id FK
         bigint kho_tong_id FK
-        bigint nguoi_tao_id "LFK -> nguoi_dung.id"
+        bigint nguoi_yeu_cau_id "LFK -> nguoi_dung.id"
+        varchar nguoi_yeu_cau
         varchar trang_thai
         decimal tong_tien
         int so_luong_mat_hang
         int tong_so_luong_hang
-        varchar ky_ten_nguoi_gui
+        varchar duyet1_nguoi
+        varchar ky_nguoi
         varchar ky_ma_chu_ky_so
-        timestamp ky_thoi_gian
+        timestamp ky_ngay
+        varchar duyet2_nguoi
+        varchar thu_kho_duyet_nguoi
         bigint xuat_phieu_id
-        text ghi_chu
+        varchar xuat_ma_phieu
+        varchar xuat_don_vi_van_chuyen
+        varchar van_chuyen_trang_thai
+        varchar van_chuyen_nguoi_xac_nhan
+        timestamp van_chuyen_nhan_ngay
+        timestamp van_chuyen_giao_ngay
+        timestamp van_chuyen_hoan_thanh_ngay
+        text van_chuyen_ghi_chu
+        timestamp ngay_hoan_thanh
+        varchar nguoi_nhan_hang
+        text ly_do_tu_choi
         timestamp ngay_tao
-        timestamp ngay_cap_nhat
     }
     chi_tiet_hop_dong_cung_ung {
         bigint id PK
@@ -796,6 +828,10 @@ erDiagram
         varchar trang_thai_don_hang
         varchar trang_thai_thanh_toan
         varchar trang_thai_giao_hang
+        varchar van_chuyen_nguoi_xac_nhan
+        timestamp van_chuyen_nhan_ngay
+        timestamp van_chuyen_giao_ngay
+        timestamp van_chuyen_giao_thanh_cong_ngay
         timestamp created_at
         timestamp updated_at
     }
