@@ -79,7 +79,7 @@ const SellerReviews = () => {
     try {
       const [reviewList, invList, cfg] = await Promise.all([
         reviewService.getReviewsByStore(storeId),
-        marketplaceService.getStoreInventory(storeId).catch(() => []),
+        marketplaceService.getSellerInventory(storeId).catch(() => []),
         marketplaceService.getReviewAutoReplyConfig(storeId).catch(() => null),
       ]);
 

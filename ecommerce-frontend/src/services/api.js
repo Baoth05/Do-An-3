@@ -13,7 +13,7 @@ const resolveGatewayUrl = () => {
 
 const api = axios.create({
   baseURL: resolveGatewayUrl(),
-  timeout: 10000,
+  timeout: 30000,
 
   headers: {
     'Content-Type': 'application/json',
